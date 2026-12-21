@@ -34,6 +34,34 @@ export interface AdjustmentPayload {
   remark?: string
 }
 
+/** `factor`: 1 current base unit = factor new base units (1 ลัง = 12 ขวด -> 12). */
+export interface BaseUnitChangePayload {
+  ingredientId: string
+  newBaseUnitId: string
+  factor?: number
+  dryRun?: boolean
+}
+
+export interface BaseUnitChangeFields {
+  unitConversions: Array<{ unitId: string; factor: number }>
+  defaultCost: number
+  minimumStock: number
+  maximumStock: number
+}
+
+export interface BaseUnitChangePlan {
+  ingredient: { id: string; code: string; name: string }
+  fromUnit: { id: string; code: string; name: string }
+  toUnit: { id: string; code: string; name: string }
+  suggestedFactor: number | null
+  factor: number | null
+  zones: Array<{ zoneId: string; zoneName: string; before: number; after: number | null }>
+  before: BaseUnitChangeFields
+  after: BaseUnitChangeFields | null
+  blockers: Array<{ code: string; message: string }>
+  applied: boolean
+}
+
 export interface StockMovementFilter {
   ingredientId?: string
   zoneId?: string
@@ -53,6 +81,8 @@ export const inventoryApi = {
     axiosClient.post<StockMovement>('/inventory/adjust', payload).then((response) => response.data),
   exportFile: (format: 'csv' | 'pdf', params?: { zoneId?: string; ingredientId?: string }) =>
     downloadFile('/inventory/balances/export', { ...params, format }),
+  changeBaseUnit: (payload: BaseUnitChangePayload) =>
+    axiosClient.post<BaseUnitChangePlan>('/inventory/base-unit-change', payload).then((response) => response.data),
 }
 
 export const stockMovementsApi = {

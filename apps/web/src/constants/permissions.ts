@@ -35,6 +35,7 @@ export const PERMISSIONS = {
   REQUISITION_REJECT: 'requisition.reject',
   REQUISITION_FULFILL: 'requisition.fulfill',
   REQUISITION_CANCEL: 'requisition.cancel',
+  REQUISITION_REVERSE: 'requisition.reverse',
 
   TRANSFER_READ: 'transfer.read',
   TRANSFER_CREATE: 'transfer.create',

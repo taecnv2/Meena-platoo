@@ -5,13 +5,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { Unit, UnitDocument, UnitType } from '../units/schemas/unit.schema';
 import {
   CreateIngredientDto,
   IngredientUnitConversionDto,
 } from './dto/create-ingredient.dto';
 import { UpdateIngredientDto } from './dto/update-ingredient.dto';
+import type { BaseUnitChangeFields } from './base-unit-change.util';
 import { Ingredient, IngredientDocument } from './schemas/ingredient.schema';
 import { resolveConversionFactor, roundQuantity } from './unit-conversion.util';
 
@@ -147,6 +148,13 @@ export class IngredientsService {
   async update(id: string, dto: UpdateIngredientDto): Promise<Ingredient> {
     if (dto.unitConversions || dto.baseUnitId) {
       const current = await this.findById(id);
+      if (dto.baseUnitId && dto.baseUnitId !== current.baseUnitId.toString()) {
+        // Stock, cost and pack sizes are all stored per base unit -- changing it here would
+        // silently reinterpret them. POST /inventory/base-unit-change converts everything.
+        throw new BadRequestException(
+          'เปลี่ยนหน่วยหลักผ่านปุ่ม "เปลี่ยนหน่วยหลัก" เพื่อให้ระบบแปลงสต๊อกและต้นทุนให้',
+        );
+      }
       await this.assertValidConversions(
         dto.baseUnitId ?? current.baseUnitId.toString(),
         dto.unitConversions ??
@@ -167,6 +175,41 @@ export class IngredientsService {
       throw new NotFoundException('ไม่พบวัตถุดิบนี้');
     }
     return updated;
+  }
+
+  /**
+   * Swaps the base unit inside the caller's transaction, only if it is still `fromBaseUnitId`
+   * (a concurrent change makes this throw instead of converting twice). Called by
+   * BaseUnitChangeService together with the ZoneStock conversion.
+   */
+  async applyBaseUnitChange(
+    id: string,
+    fromBaseUnitId: string,
+    toBaseUnitId: string,
+    fields: BaseUnitChangeFields,
+    session: ClientSession,
+  ): Promise<void> {
+    const result = await this.ingredientModel.updateOne(
+      { _id: id, baseUnitId: fromBaseUnitId },
+      {
+        $set: {
+          baseUnitId: new Types.ObjectId(toBaseUnitId),
+          unitConversions: fields.unitConversions.map((conversion) => ({
+            unitId: new Types.ObjectId(conversion.unitId),
+            factor: conversion.factor,
+          })),
+          defaultCost: fields.defaultCost,
+          minimumStock: fields.minimumStock,
+          maximumStock: fields.maximumStock,
+        },
+      },
+      { session },
+    );
+    if (result.matchedCount === 0) {
+      throw new ConflictException(
+        'หน่วยหลักของวัตถุดิบนี้ถูกเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่',
+      );
+    }
   }
 
   private async assertValidConversions(

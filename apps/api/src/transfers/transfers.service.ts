@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, QueryFilter, Model } from 'mongoose';
+import { ClientSession, QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -18,6 +18,8 @@ export interface ExecuteTransferInput {
   items: Array<{ ingredientId: string; quantity: number; unitId?: string }>;
   requisitionId: string | null;
   performedBy: string;
+  /** Written on both movements, e.g. why a requisition was reversed. */
+  remark?: string | null;
 }
 
 export interface FindTransfersFilter {
@@ -93,7 +95,14 @@ export class TransfersService {
   }
 
   /** Creates + completes a transfer atomically. Called directly, and internally by RequisitionsService.fulfill(). */
-  async executeTransfer(input: ExecuteTransferInput): Promise<Transfer> {
+  async executeTransfer(
+    input: ExecuteTransferInput,
+    /** Runs inside the same transaction after the stock moved (e.g. flip the requisition's status). */
+    inSameTransaction?: (
+      session: ClientSession,
+      transfer: Transfer & { _id: Types.ObjectId },
+    ) => Promise<void>,
+  ): Promise<Transfer> {
     const resolvedItems = await Promise.all(
       input.items.map(async (item) => {
         const resolved = await this.ingredientsService.resolveQuantity(
@@ -148,6 +157,7 @@ export class TransfersService {
               performedBy: input.performedBy,
               inputQuantity: item.inputQuantity,
               inputUnit: item.inputUnit,
+              remark: input.remark ?? null,
             },
             session,
           );
@@ -164,6 +174,7 @@ export class TransfersService {
               performedBy: input.performedBy,
               inputQuantity: item.inputQuantity,
               inputUnit: item.inputUnit,
+              remark: input.remark ?? null,
             },
             session,
           );
@@ -172,6 +183,9 @@ export class TransfersService {
         transferDoc.status = 'COMPLETED';
         transferDoc.completedAt = new Date();
         await transferDoc.save({ session });
+        if (inSameTransaction) {
+          await inSameTransaction(session, transferDoc.toObject());
+        }
 
         return transferDoc.toObject();
       })

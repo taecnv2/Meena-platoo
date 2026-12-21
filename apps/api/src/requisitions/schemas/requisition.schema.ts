@@ -99,6 +99,19 @@ export class Requisition {
 
   @Prop({ type: Date, default: null })
   fulfilledAt!: Date | null;
+
+  /** Set when a fulfilled requisition was undone (stock moved back by `reversalTransferId`). */
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User', default: null })
+  reversedBy!: Types.ObjectId | null;
+
+  @Prop({ type: Date, default: null })
+  reversedAt!: Date | null;
+
+  @Prop({ type: String, default: null })
+  reversalReason!: string | null;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Transfer', default: null })
+  reversalTransferId!: Types.ObjectId | null;
 }
 
 export const RequisitionSchema = SchemaFactory.createForClass(Requisition);

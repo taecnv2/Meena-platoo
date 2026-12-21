@@ -45,6 +45,7 @@ export const PERMISSION_CODES = {
   REQUISITION_REJECT: 'requisition.reject',
   REQUISITION_FULFILL: 'requisition.fulfill',
   REQUISITION_CANCEL: 'requisition.cancel',
+  REQUISITION_REVERSE: 'requisition.reverse',
 
   TRANSFER_READ: 'transfer.read',
   TRANSFER_CREATE: 'transfer.create',
@@ -369,6 +370,13 @@ export const PERMISSION_REGISTRY: PermissionRegistryEntry[] = [
     name: 'ยกเลิกใบเบิกสินค้า',
     module: 'REQUISITION',
     description: 'Allows user to cancel requisitions',
+  },
+  {
+    code: PERMISSION_CODES.REQUISITION_REVERSE,
+    name: 'ยกเลิกใบเบิกที่จ่ายแล้ว (คืนของ)',
+    module: 'REQUISITION',
+    description:
+      'Allows user to undo a fulfilled requisition by moving the stock back',
   },
 
   {

@@ -22,6 +22,8 @@ export const AUDIT_ACTIONS = [
   'PRODUCTION_CREATED',
   'DATA_EXPORTED',
   'SUPPLIER_DELETED',
+  'INGREDIENT_BASE_UNIT_CHANGED',
+  'REQUISITION_REVERSED',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
