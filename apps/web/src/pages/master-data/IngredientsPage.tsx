@@ -4,7 +4,7 @@ import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link } from 'react-router-dom'
-import { Plus, Pencil, Trash2, Upload } from 'lucide-react'
+import { ArrowLeftRight, Plus, Pencil, Trash2, Upload } from 'lucide-react'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { categoriesApi } from '@/api/endpoints/categories'
 import { unitsApi } from '@/api/endpoints/units'
@@ -23,6 +23,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import type { ExcelColumn } from '@/utils/excel'
 import type { Ingredient, Unit } from '@/types/entities'
+import { BaseUnitChangeModal } from './components/BaseUnitChangeModal'
 
 const formSchema = z
   .object({
@@ -84,6 +85,7 @@ export function IngredientsPage() {
   const canImport = usePermission(PERMISSIONS.INGREDIENTS_IMPORT)
   const canExport = usePermission(PERMISSIONS.INGREDIENTS_EXPORT)
   const [editing, setEditing] = useState<Ingredient | 'new' | null>(null)
+  const [changingUnit, setChangingUnit] = useState<Ingredient | null>(null)
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
 
@@ -338,13 +340,42 @@ export function IngredientsPage() {
             error={errors.categoryId?.message}
             {...register('categoryId')}
           />
-          <Select
-            label="หน่วยหลัก (หน่วยที่ใช้นับสต๊อก)"
-            placeholder="เลือกหน่วยหลัก"
-            options={(units ?? []).map((u) => ({ value: u._id, label: u.name }))}
-            error={errors.baseUnitId?.message}
-            {...register('baseUnitId')}
-          />
+          {editing === 'new' ? (
+            <Select
+              label="หน่วยหลัก (หน่วยที่ใช้นับสต๊อก)"
+              placeholder="เลือกหน่วยหลัก"
+              options={(units ?? []).map((u) => ({ value: u._id, label: u.name }))}
+              error={errors.baseUnitId?.message}
+              {...register('baseUnitId')}
+            />
+          ) : (
+            // Not registered: a disabled registered field submits as undefined. The value stays in
+            // form state from reset(); changing it goes through BaseUnitChangeModal.
+            <Select
+              label="หน่วยหลัก (หน่วยที่ใช้นับสต๊อก)"
+              id="ingredient-base-unit-readonly"
+              options={(units ?? []).map((u) => ({ value: u._id, label: u.name }))}
+              value={baseUnitId ?? ''}
+              disabled
+              onChange={() => undefined}
+            />
+          )}
+          {editing && editing !== 'new' ? (
+            <div className="-mt-2 flex flex-wrap items-center gap-2 text-sm text-text-secondary">
+              <span>เปลี่ยนหน่วยหลักแล้วระบบจะแปลงสต๊อกทุก Zone ให้</span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setChangingUnit(editing)
+                  setEditing(null)
+                }}
+              >
+                <ArrowLeftRight className="size-4" /> เปลี่ยนหน่วยหลัก
+              </Button>
+            </div>
+          ) : null}
 
           <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-3">
             <legend className="px-1 text-sm font-medium text-text-primary">หน่วยแพ็ค / หน่วยแปลง</legend>
@@ -417,6 +448,13 @@ export function IngredientsPage() {
           </Button>
         </form>
       </Modal>
+
+      <BaseUnitChangeModal
+        ingredient={changingUnit}
+        units={units ?? []}
+        onClose={() => setChangingUnit(null)}
+        onChanged={() => queryClient.invalidateQueries()}
+      />
     </div>
   )
 }

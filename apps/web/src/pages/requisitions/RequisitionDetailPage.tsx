@@ -31,6 +31,7 @@ export function RequisitionDetailPage() {
   const canReject = usePermission(PERMISSIONS.REQUISITION_REJECT)
   const canFulfill = usePermission(PERMISSIONS.REQUISITION_FULFILL)
   const canCancel = usePermission(PERMISSIONS.REQUISITION_CANCEL)
+  const canReverse = usePermission(PERMISSIONS.REQUISITION_REVERSE)
 
   const [isRejecting, setIsRejecting] = useState(false)
   const [rejectionReason, setRejectionReason] = useState('')
@@ -38,6 +39,8 @@ export function RequisitionDetailPage() {
   const [fulfillQuantities, setFulfillQuantities] = useState<Record<string, number>>({})
   const [isConfirmingApprove, setIsConfirmingApprove] = useState(false)
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
+  const [isReversing, setIsReversing] = useState(false)
+  const [reversalReason, setReversalReason] = useState('')
   const [isMutating, setIsMutating] = useState(false)
 
   const { data: requisition, isLoading } = useQuery({
@@ -109,6 +112,22 @@ export function RequisitionDetailPage() {
       toast.show('success', 'ยกเลิกใบเบิกสำเร็จ')
       await invalidate()
       setIsConfirmingCancel(false)
+    } catch (error) {
+      toast.show('error', getErrorMessage(error))
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleReverse = async () => {
+    if (!requisition || !reversalReason.trim()) return
+    setIsMutating(true)
+    try {
+      await requisitionsApi.reverse(requisition._id, reversalReason.trim())
+      toast.show('success', 'ยกเลิกใบเบิกและโอนของคืนเรียบร้อย')
+      await Promise.all([invalidate(), queryClient.invalidateQueries({ queryKey: ['transfers'] })])
+      setIsReversing(false)
+      setReversalReason('')
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     } finally {
@@ -194,6 +213,11 @@ export function RequisitionDetailPage() {
               ยกเลิก
             </Button>
           ) : null}
+          {canReverse && ['FULFILLED', 'PARTIALLY_FULFILLED'].includes(requisition.status) ? (
+            <Button variant="danger" onClick={() => setIsReversing(true)}>
+              ยกเลิกและคืนของ
+            </Button>
+          ) : null}
           <Button variant="ghost" onClick={() => navigate('/requisitions')}>
             กลับ
           </Button>
@@ -203,6 +227,15 @@ export function RequisitionDetailPage() {
       {requisition.status === 'REJECTED' && requisition.rejectionReason ? (
         <Card>
           <CardBody className="text-sm text-danger">เหตุผลที่ปฏิเสธ: {requisition.rejectionReason}</CardBody>
+        </Card>
+      ) : null}
+
+      {requisition.reversedAt ? (
+        <Card>
+          <CardBody className="text-sm text-danger">
+            ยกเลิกหลังจ่ายของ และโอนของคืน {zoneMap.get(requisition.fromZoneId) ?? '-'} แล้ว เมื่อ {formatDateTime(requisition.reversedAt)}
+            {requisition.reversalReason ? ` · เหตุผล: ${requisition.reversalReason}` : ''}
+          </CardBody>
         </Card>
       ) : null}
 
@@ -254,6 +287,34 @@ export function RequisitionDetailPage() {
         onConfirm={() => void handleCancel()}
         onCancel={() => setIsConfirmingCancel(false)}
       />
+
+      <Modal isOpen={isReversing} onClose={() => setIsReversing(false)} title="ยกเลิกใบเบิกและคืนของ">
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-text-secondary">
+            ระบบจะโอนของที่จ่ายไปแล้วทั้งหมดจาก {zoneMap.get(requisition.toZoneId) ?? '-'} กลับไป {zoneMap.get(requisition.fromZoneId) ?? '-'} และเปลี่ยนใบเบิก{' '}
+            {requisition.code} เป็นยกเลิก ประวัติเดิมยังเก็บไว้ตรวจย้อนหลังได้
+          </p>
+          <ul className="flex flex-col gap-1 rounded-lg border border-border p-3 text-sm">
+            {requisition.items
+              .filter((item) => item.fulfilledQuantity > 0)
+              .map((item) => (
+                <li key={item.ingredientId} className="flex justify-between gap-3">
+                  <span>{ingredientById.get(item.ingredientId)?.name ?? '-'}</span>
+                  <span className="font-medium">คืน {formatQuantity(item.fulfilledQuantity, unitByCode.get(item.unit) ?? item.unit)}</span>
+                </li>
+              ))}
+          </ul>
+          <Input
+            label="เหตุผล"
+            placeholder="เช่น กดจ่ายผิด"
+            value={reversalReason}
+            onChange={(event) => setReversalReason(event.target.value)}
+          />
+          <Button variant="danger" isLoading={isMutating} disabled={!reversalReason.trim()} onClick={() => void handleReverse()}>
+            ยืนยันยกเลิกและคืนของ
+          </Button>
+        </div>
+      </Modal>
 
       <Modal isOpen={isRejecting} onClose={() => setIsRejecting(false)} title="ปฏิเสธใบเบิก">
         <div className="flex flex-col gap-4">

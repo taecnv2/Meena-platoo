@@ -22,7 +22,7 @@ import {
   formatWeight,
 } from './components/inventoryFormat'
 
-const INCOMING_TYPES: MovementType[] = ['STOCK_IN', 'TRANSFER_IN', 'ADJUSTMENT_IN', 'PRODUCTION_IN']
+const INCOMING_TYPES: MovementType[] = ['STOCK_IN', 'TRANSFER_IN', 'ADJUSTMENT_IN', 'PRODUCTION_IN', 'UNIT_CHANGE_IN']
 
 export function MovementsPage() {
   const canExport = usePermission(PERMISSIONS.INVENTORY_EXPORT)

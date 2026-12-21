@@ -7,6 +7,7 @@ export type NotificationDocument = HydratedDocument<Notification>;
 export const NOTIFICATION_TYPES = [
   'REQUISITION_APPROVED',
   'REQUISITION_REJECTED',
+  'REQUISITION_REVERSED',
   'PURCHASE_APPROVED',
   'PURCHASE_REJECTED',
   'WASTE_APPROVED',

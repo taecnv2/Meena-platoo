@@ -116,6 +116,8 @@ export const MOVEMENT_TYPES = [
   'AUTO_DEDUCTION',
   'PRODUCTION_IN',
   'PRODUCTION_OUT',
+  'UNIT_CHANGE_IN',
+  'UNIT_CHANGE_OUT',
 ] as const
 export type MovementType = (typeof MOVEMENT_TYPES)[number]
 
@@ -201,6 +203,11 @@ export interface Requisition {
   cancelledBy: string | null
   approvedAt: string | null
   fulfilledAt: string | null
+  /** Set when a fulfilled requisition was undone and its stock moved back. */
+  reversedBy?: string | null
+  reversedAt?: string | null
+  reversalReason?: string | null
+  reversalTransferId?: string | null
   createdAt: string
 }
 
@@ -364,6 +371,7 @@ export interface AuditLog {
 export const NOTIFICATION_TYPES = [
   'REQUISITION_APPROVED',
   'REQUISITION_REJECTED',
+  'REQUISITION_REVERSED',
   'PURCHASE_APPROVED',
   'PURCHASE_REJECTED',
   'WASTE_APPROVED',

@@ -78,6 +78,8 @@ export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
   AUTO_DEDUCTION: 'หักอัตโนมัติ',
   PRODUCTION_IN: 'ได้จากแปรรูป',
   PRODUCTION_OUT: 'ใช้แปรรูป',
+  UNIT_CHANGE_IN: 'เปลี่ยนหน่วยหลัก (เพิ่ม)',
+  UNIT_CHANGE_OUT: 'เปลี่ยนหน่วยหลัก (ลด)',
 }
 
 export const STOCK_OUT_REASON_LABEL: Record<StockOutReason, string> = {

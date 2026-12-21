@@ -36,6 +36,9 @@ export const requisitionsApi = {
   fulfill: (id: string, payload: FulfillRequisitionPayload) =>
     axiosClient.patch<Requisition>(`/requisitions/${id}/fulfill`, payload).then((response) => response.data),
   cancel: (id: string) => axiosClient.patch<Requisition>(`/requisitions/${id}/cancel`, {}).then((response) => response.data),
+  /** Undo a fulfilled requisition: stock handed over goes back to the source zone, status -> CANCELLED. */
+  reverse: (id: string, reason: string) =>
+    axiosClient.patch<Requisition>(`/requisitions/${id}/reverse`, { reason }).then((response) => response.data),
   exportFile: (format: 'csv' | 'pdf', filter?: RequisitionsFilter) =>
     downloadFile('/requisitions/export', { ...filter, format }),
 }

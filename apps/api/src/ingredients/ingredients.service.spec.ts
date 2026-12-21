@@ -102,4 +102,22 @@ describe('IngredientsService', () => {
       ).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('update', () => {
+    it('refuses a base unit change so stock is never silently reinterpreted', async () => {
+      ingredientModel.findById.mockImplementationOnce(
+        () =>
+          ({
+            lean: () =>
+              Promise.resolve({ ...ingredient, baseUnitId: bottle._id }),
+          }) as never,
+      );
+
+      await expect(
+        service.update(ingredient._id.toString(), {
+          baseUnitId: caseUnit._id.toString(),
+        }),
+      ).rejects.toThrow('เปลี่ยนหน่วยหลัก');
+    });
+  });
 });
