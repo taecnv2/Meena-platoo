@@ -21,6 +21,7 @@ import { ApproveRequisitionDto } from './dto/approve-requisition.dto';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
 import { FulfillRequisitionDto } from './dto/fulfill-requisition.dto';
 import { RejectRequisitionDto } from './dto/reject-requisition.dto';
+import { ReverseRequisitionDto } from './dto/reverse-requisition.dto';
 import { buildRequisitionExportColumns } from './requisition-export.columns';
 import { RequisitionsService } from './requisitions.service';
 import {
@@ -171,5 +172,21 @@ export class RequisitionsController {
     @CurrentUser() user: RequestUser,
   ): Promise<Requisition> {
     return this.requisitionsService.cancel(id, user.id);
+  }
+
+  /** Same zone rule as fulfill: whoever may hand stock out of the source zone may take it back. */
+  @RequirePermission(PERMISSION_CODES.REQUISITION_REVERSE)
+  @ZoneScope({
+    source: 'entity',
+    field: 'fromZoneId',
+    lookupService: RequisitionsService,
+  })
+  @Patch(':id/reverse')
+  reverse(
+    @Param('id') id: string,
+    @Body() dto: ReverseRequisitionDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<Requisition> {
+    return this.requisitionsService.reverse(id, dto, user.id);
   }
 }

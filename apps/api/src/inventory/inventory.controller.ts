@@ -20,7 +20,12 @@ import { Unit } from '../units/schemas/unit.schema';
 import { ZonesService } from '../zones/zones.service';
 import { Zone } from '../zones/schemas/zone.schema';
 import { StockMovement } from '../stock-movements/schemas/stock-movement.schema';
+import {
+  BaseUnitChangeService,
+  type BaseUnitChangePlan,
+} from './base-unit-change.service';
 import { AdjustmentDto } from './dto/adjustment.dto';
+import { BaseUnitChangeDto } from './dto/base-unit-change.dto';
 import { StockInDto } from './dto/stock-in.dto';
 import { StockOutDto } from './dto/stock-out.dto';
 import { InventoryService } from './inventory.service';
@@ -39,6 +44,7 @@ export class InventoryController {
     private readonly zonesService: ZonesService,
     private readonly unitsService: UnitsService,
     private readonly exportService: ExportService,
+    private readonly baseUnitChangeService: BaseUnitChangeService,
   ) {}
 
   @RequirePermission(PERMISSION_CODES.INVENTORY_READ)
@@ -130,5 +136,19 @@ export class InventoryController {
     @CurrentUser() user: RequestUser,
   ): Promise<StockMovement> {
     return this.inventoryService.adjust(dto, user.id);
+  }
+
+  /**
+   * Changes an ingredient's base unit and converts its stock in every zone. Not a single-zone
+   * route, so @ZoneScope can't express it: the service requires access to every zone that
+   * holds stock (and inventory.adjust) when any exists.
+   */
+  @RequirePermission(PERMISSION_CODES.INGREDIENTS_UPDATE)
+  @Post('base-unit-change')
+  changeBaseUnit(
+    @Body() dto: BaseUnitChangeDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<BaseUnitChangePlan> {
+    return this.baseUnitChangeService.change(dto, user);
   }
 }

@@ -16,6 +16,7 @@ describe('RequisitionsService', () => {
     create: jest.Mock;
     findById: jest.Mock;
     countDocuments: jest.Mock;
+    updateOne: jest.Mock;
   };
   let ingredientsService: {
     findByIdWithUnit: jest.Mock;
@@ -25,6 +26,7 @@ describe('RequisitionsService', () => {
   let zonesService: {
     getWarehouseZoneId: jest.Mock;
     isStockSource: jest.Mock;
+    findById: jest.Mock;
   };
   let auditLogsService: { log: jest.Mock };
   let notificationsService: { create: jest.Mock };
@@ -68,6 +70,7 @@ describe('RequisitionsService', () => {
       create: jest.fn(),
       findById: jest.fn(),
       countDocuments: jest.fn().mockResolvedValue(0),
+      updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
     };
     ingredientsService = {
       findByIdWithUnit: jest.fn().mockResolvedValue({
@@ -104,6 +107,7 @@ describe('RequisitionsService', () => {
         .mockImplementation((id: string) =>
           Promise.resolve(id === warehouseZoneId),
         ),
+      findById: jest.fn().mockResolvedValue({ name: 'Front of House' }),
     };
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
     notificationsService = { create: jest.fn().mockResolvedValue(undefined) };
@@ -391,6 +395,144 @@ describe('RequisitionsService', () => {
         (result.items[0] as { fulfilledQuantity: number }).fulfilledQuantity,
       ).toBe(10);
       expect(result.fulfilledAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('reverse', () => {
+    const fulfilledDoc = (overrides: Record<string, unknown> = {}) =>
+      buildRequisitionDoc({
+        status: 'FULFILLED',
+        items: [
+          {
+            ingredientId: new Types.ObjectId(ingredientId),
+            requestedQuantity: 24,
+            approvedQuantity: 24,
+            fulfilledQuantity: 24,
+            unit: 'kg',
+            unitCost: 0,
+          },
+        ],
+        ...overrides,
+      });
+    /** getMutableOrThrow awaits findById directly; findById() afterwards calls .lean(). */
+    const mockFind = (doc: ReturnType<typeof buildRequisitionDoc>) => {
+      requisitionModel.findById
+        .mockReturnValueOnce(Promise.resolve(doc))
+        .mockReturnValueOnce({
+          lean: () => Promise.resolve({ ...doc, status: 'CANCELLED' }),
+        });
+    };
+
+    it('moves the handed-over stock back and cancels in the same transaction', async () => {
+      const reqId = new Types.ObjectId();
+      const doc = fulfilledDoc({ _id: reqId });
+      mockFind(doc);
+      const transferId = new Types.ObjectId();
+      transfersService.executeTransfer.mockImplementation(
+        async (
+          _input: unknown,
+          inSameTransaction: (s: unknown, t: unknown) => Promise<void>,
+        ) => {
+          await inSameTransaction({ session: true }, { _id: transferId });
+        },
+      );
+
+      const result = await service.reverse(
+        reqId.toString(),
+        { reason: ' กดผิด ' },
+        userId,
+      );
+
+      expect(transfersService.executeTransfer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fromZoneId: toZoneId,
+          toZoneId: warehouseZoneId,
+          items: [{ ingredientId, quantity: 24 }],
+          requisitionId: reqId.toString(),
+          remark: 'ยกเลิกใบเบิก REQ-2026-0001: กดผิด',
+        }),
+        expect.any(Function),
+      );
+      expect(requisitionModel.updateOne).toHaveBeenCalledWith(
+        { _id: reqId.toString(), status: 'FULFILLED', reversedAt: null },
+        {
+          $set: expect.objectContaining({
+            status: 'CANCELLED',
+            reversalReason: 'กดผิด',
+            reversalTransferId: transferId,
+          }) as Record<string, unknown>,
+        },
+        { session: { session: true } },
+      );
+      expect(result.status).toBe('CANCELLED');
+      expect(auditLogsService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'REQUISITION_REVERSED' }),
+      );
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'REQUISITION_REVERSED' }),
+      );
+    });
+
+    it('refuses a requisition that has not been fulfilled', async () => {
+      requisitionModel.findById.mockResolvedValueOnce(
+        buildRequisitionDoc({ status: 'APPROVED' }),
+      );
+
+      await expect(
+        service.reverse('id', { reason: 'x' }, userId),
+      ).rejects.toThrow(BadRequestException);
+      expect(transfersService.executeTransfer).not.toHaveBeenCalled();
+    });
+
+    it('refuses when the base unit changed since it was handed over', async () => {
+      requisitionModel.findById.mockResolvedValueOnce(
+        fulfilledDoc({
+          items: [
+            {
+              ingredientId: new Types.ObjectId(ingredientId),
+              requestedQuantity: 2,
+              approvedQuantity: 2,
+              fulfilledQuantity: 2,
+              unit: 'CASE',
+              unitCost: 0,
+            },
+          ],
+        }),
+      );
+
+      await expect(
+        service.reverse('id', { reason: 'x' }, userId),
+      ).rejects.toThrow(/หน่วยหลัก/);
+      expect(transfersService.executeTransfer).not.toHaveBeenCalled();
+    });
+
+    it('explains when the requester zone no longer has enough to give back', async () => {
+      requisitionModel.findById.mockResolvedValueOnce(fulfilledDoc());
+      transfersService.executeTransfer.mockRejectedValue(
+        new ConflictException('สต๊อกไม่เพียงพอ'),
+      );
+
+      await expect(
+        service.reverse('id', { reason: 'x' }, userId),
+      ).rejects.toThrow(/Front of House เหลือของไม่พอ/);
+      expect(notificationsService.create).not.toHaveBeenCalled();
+    });
+
+    it('rolls back when the requisition changed meanwhile', async () => {
+      requisitionModel.findById.mockResolvedValueOnce(fulfilledDoc());
+      requisitionModel.updateOne.mockResolvedValue({ modifiedCount: 0 });
+      transfersService.executeTransfer.mockImplementation(
+        async (
+          _input: unknown,
+          inSameTransaction: (s: unknown, t: unknown) => Promise<void>,
+        ) => {
+          await inSameTransaction({}, { _id: new Types.ObjectId() });
+        },
+      );
+
+      await expect(
+        service.reverse('id', { reason: 'x' }, userId),
+      ).rejects.toThrow(ConflictException);
     });
   });
 });
