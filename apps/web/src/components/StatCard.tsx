@@ -45,27 +45,30 @@ export function StatCard({ label, value, icon: Icon, trend, tone = 'default', sp
         </div>
         <span className="num text-2xl font-bold text-text-primary sm:text-[1.7rem]">{value}</span>
         {trend || sparkline || footer ? (
-          <div className="mt-auto flex items-end justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              {trend ? (
-                <span
-                  className={cn(
-                    'num inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
-                    isNeutral
-                      ? 'bg-slate-100 text-slate-700'
-                      : isGood
-                        ? 'bg-success-light text-green-700'
-                        : 'bg-danger-light text-red-700',
-                  )}
-                >
-                  <TrendIcon className="size-3" />
-                  {isUp ? '+' : ''}
-                  {trend.value.toFixed(1)}% <span className="font-normal">{trend.label ?? ''}</span>
-                </span>
-              ) : null}
-              {footer ? <span className="text-xs text-text-secondary">{footer}</span> : null}
-            </div>
-            {sparkline ? <Sparkline values={sparkline.values} color={sparkline.color} label={sparkline.label} /> : null}
+          <div className="mt-auto flex flex-col gap-1">
+            {/* On its own line: beside the sparkline a narrow card squeezed it into three. */}
+            {trend ? (
+              <span
+                className={cn(
+                  'num inline-flex w-fit max-w-full items-center whitespace-nowrap gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
+                  isNeutral
+                    ? 'bg-slate-100 text-slate-700'
+                    : isGood
+                      ? 'bg-success-light text-green-700'
+                      : 'bg-danger-light text-red-700',
+                )}
+              >
+                <TrendIcon className="size-3" />
+                {isUp ? '+' : ''}
+                {trend.value.toFixed(1)}% <span className="font-normal">{trend.label ?? ''}</span>
+              </span>
+            ) : null}
+            {footer || sparkline ? (
+              <div className="flex items-end justify-between gap-3">
+                <span className="min-w-0 text-xs text-text-secondary">{footer}</span>
+                {sparkline ? <Sparkline values={sparkline.values} color={sparkline.color} label={sparkline.label} /> : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </CardBody>

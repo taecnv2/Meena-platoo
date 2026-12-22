@@ -28,6 +28,7 @@ export interface AppConfig {
     ownerPassword: string;
     demoData: boolean;
     replaceIngredients: boolean;
+    resetRoles: boolean;
   };
 }
 
@@ -59,5 +60,6 @@ export default (): AppConfig => ({
     ownerPassword: process.env.SEED_OWNER_PASSWORD ?? 'ChangeMe123!',
     demoData: process.env.SEED_DEMO_DATA === 'true',
     replaceIngredients: process.env.SEED_REPLACE_INGREDIENTS === 'true',
+    resetRoles: process.env.SEED_RESET_ROLES === 'true',
   },
 });

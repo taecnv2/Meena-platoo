@@ -159,6 +159,7 @@ export class AuthService {
     const user: Omit<AuthContext, 'status'> = {
       id: authContext.id,
       username: authContext.username,
+      name: authContext.name,
       roleId: authContext.roleId,
       roleName: authContext.roleName,
       permissions: authContext.permissions,

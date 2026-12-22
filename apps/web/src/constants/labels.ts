@@ -185,6 +185,8 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   STOCK_ADJUSTED: 'ปรับปรุงสต๊อก',
   PURCHASE_RECEIVED: 'รับสินค้าตามใบสั่งซื้อ',
   WASTE_CREATED: 'บันทึกของเสีย',
+  WASTE_APPROVED: 'อนุมัติของเสีย',
+  WASTE_REJECTED: 'ไม่อนุมัติของเสีย',
   INGREDIENTS_IMPORTED: 'นำเข้าวัตถุดิบจาก Excel',
   PRODUCTION_CREATED: 'บันทึกการแปรรูป/แบ่ง Portion',
   DATA_EXPORTED: 'ส่งออกข้อมูล',

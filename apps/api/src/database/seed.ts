@@ -28,6 +28,7 @@ import {
 import { Unit, UnitDocument } from '../units/schemas/unit.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Zone, ZoneDocument, ZoneType } from '../zones/schemas/zone.schema';
+import { planRolePermissions } from './role-seed.util';
 import { CATEGORY_SEEDS, UNIT_SEEDS } from './seed-data/master-data';
 import { MASTER_INGREDIENTS } from './seed-data/master-ingredients';
 
@@ -81,6 +82,44 @@ async function seed(): Promise<void> {
   const zoneModel = app.get<Model<ZoneDocument>>(getModelToken(Zone.name));
   const userModel = app.get<Model<UserDocument>>(getModelToken(User.name));
 
+  console.log('Seeding roles...');
+  // Before the permissions: a run that stops halfway still knows next time which codes are new.
+  const knownCodes = new Set<string>(await permissionModel.distinct('code'));
+  const newCodes = new Set<string>(
+    PERMISSION_REGISTRY.map((permission) => permission.code).filter(
+      (code) => !knownCodes.has(code),
+    ),
+  );
+  const reset = configService.get('seed.resetRoles', { infer: true });
+  const roleIdByName = new Map<string, string>();
+  for (const role of ROLE_DEFINITIONS) {
+    const existing = await roleModel.findOne({ name: role.name }).lean();
+    const permissions = planRolePermissions({
+      current: existing?.permissions ?? null,
+      defaults: role.permissions,
+      newCodes,
+      isOwner: role.name === ROLE_NAMES.OWNER,
+      reset,
+    });
+    const updated = await roleModel.findOneAndUpdate(
+      { name: role.name },
+      {
+        $set: { permissions },
+        $setOnInsert: {
+          description: role.description,
+          allZoneAccess: role.allZoneAccess,
+          status: 'ACTIVE',
+        },
+      },
+      { upsert: true, returnDocument: 'after' },
+    );
+    roleIdByName.set(role.name, updated._id.toString());
+    const added = permissions.length - (existing?.permissions.length ?? 0);
+    console.log(
+      `  ${role.name}: ${permissions.length} permissions${added > 0 ? ` (+${added})` : ''}`,
+    );
+  }
+
   console.log('Seeding permissions...');
   for (const permission of PERMISSION_REGISTRY) {
     await permissionModel.updateOne(
@@ -98,38 +137,20 @@ async function seed(): Promise<void> {
   }
   console.log(`  ${PERMISSION_REGISTRY.length} permissions upserted.`);
 
-  console.log('Seeding roles...');
-  const roleIdByName = new Map<string, string>();
-  for (const role of ROLE_DEFINITIONS) {
-    const updated = await roleModel.findOneAndUpdate(
-      { name: role.name },
-      {
-        $set: {
-          description: role.description,
-          permissions: role.permissions,
-          allZoneAccess: role.allZoneAccess,
-          status: 'ACTIVE',
-        },
-      },
-      { upsert: true, returnDocument: 'after' },
-    );
-    roleIdByName.set(role.name, updated._id.toString());
-  }
-  console.log(`  ${ROLE_DEFINITIONS.length} roles upserted.`);
-
   console.log('Seeding zones...');
   const zoneIdByCode = new Map<string, string>();
   for (const zone of ZONE_SEEDS) {
     const updated = await zoneModel.findOneAndUpdate(
       { code: zone.code },
       {
-        $set: {
+        // Only new zones: names and status belong to the restaurant once the zone exists.
+        $setOnInsert: {
           name: zone.name,
           type: zone.type,
           description: zone.description,
           status: 'ACTIVE',
+          allowReceiving: zone.allowReceiving ?? false,
         },
-        $setOnInsert: { allowReceiving: zone.allowReceiving ?? false },
       },
       { upsert: true, returnDocument: 'after' },
     );
@@ -142,7 +163,7 @@ async function seed(): Promise<void> {
     }
     zoneIdByCode.set(zone.code, updated._id.toString());
   }
-  console.log(`  ${ZONE_SEEDS.length} zones upserted.`);
+  console.log(`  ${ZONE_SEEDS.length} zones ensured.`);
 
   console.log('Seeding master categories and units...');
   const categoryModel = app.get<Model<CategoryDocument>>(

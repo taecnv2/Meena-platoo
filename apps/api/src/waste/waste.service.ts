@@ -192,6 +192,7 @@ export class WasteService {
     waste.approvedAt = new Date();
     await waste.save();
     const approved = waste.toObject();
+    await this.logDecision('WASTE_APPROVED', approved, userId);
     await this.notificationsService.create({
       userId: approved.reportedBy.toString(),
       type: 'WASTE_APPROVED',
@@ -221,6 +222,7 @@ export class WasteService {
     waste.rejectionReason = dto.rejectionReason;
     await waste.save();
     const rejected = waste.toObject();
+    await this.logDecision('WASTE_REJECTED', rejected, userId);
     await this.notificationsService.create({
       userId: rejected.reportedBy.toString(),
       type: 'WASTE_REJECTED',
@@ -230,6 +232,29 @@ export class WasteService {
       entityId: rejected._id.toString(),
     });
     return rejected;
+  }
+
+  private logDecision(
+    action: 'WASTE_APPROVED' | 'WASTE_REJECTED',
+    waste: Waste & { _id: Types.ObjectId },
+    userId: string,
+  ): Promise<void> {
+    return this.auditLogsService.log({
+      userId,
+      action,
+      entity: 'Waste',
+      entityId: waste._id.toString(),
+      before: { status: 'PENDING_APPROVAL' },
+      after: {
+        code: waste.code,
+        zoneId: waste.zoneId,
+        ingredientId: waste.ingredientId,
+        quantity: waste.quantity,
+        unit: waste.unit,
+        status: waste.status,
+        reason: waste.rejectionReason ?? waste.reason,
+      },
+    });
   }
 
   private async assertLotCanBeDiscarded(

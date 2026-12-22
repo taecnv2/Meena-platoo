@@ -1,6 +1,8 @@
 export interface AuthUser {
   id: string
   username: string
+  /** Display name; missing while an older API version is running. */
+  name?: string
   roleId: string
   roleName: string
   permissions: string[]
