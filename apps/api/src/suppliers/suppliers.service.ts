@@ -13,6 +13,10 @@ import {
   StockMovement,
   StockMovementDocument,
 } from '../stock-movements/schemas/stock-movement.schema';
+import {
+  SupplierBill,
+  type SupplierBillDocument,
+} from '../supplier-bills/schemas/supplier-bill.schema';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { Supplier, SupplierDocument } from './schemas/supplier.schema';
@@ -26,6 +30,8 @@ export class SuppliersService {
     private readonly purchaseOrderModel: Model<PurchaseOrderDocument>,
     @InjectModel(StockMovement.name)
     private readonly stockMovementModel: Model<StockMovementDocument>,
+    @InjectModel(SupplierBill.name)
+    private readonly supplierBillModel: Model<SupplierBillDocument>,
   ) {}
 
   findAll(): Promise<Supplier[]> {
@@ -65,8 +71,8 @@ export class SuppliersService {
   }
 
   /**
-   * Hard-deletes a supplier that nothing references. A supplier on any purchase order or
-   * stock-in movement must stay, because supplier statements and purchase reports read those
+   * Hard-deletes a supplier that nothing references. A supplier on any purchase order,
+   * stock-in movement or bill must stay, because supplier statements and purchase reports read those
    * records by supplierId -- deactivate it (status INACTIVE) instead.
    */
   async remove(id: string): Promise<Supplier> {
@@ -74,14 +80,16 @@ export class SuppliersService {
     if (!supplier) {
       throw new NotFoundException('ไม่พบ Supplier นี้');
     }
-    const [purchaseOrders, movements] = await Promise.all([
+    const [purchaseOrders, movements, bills] = await Promise.all([
       this.purchaseOrderModel.countDocuments({ supplierId: supplier._id }),
       this.stockMovementModel.countDocuments({ supplierId: supplier._id }),
+      this.supplierBillModel.countDocuments({ supplierId: supplier._id }),
     ]);
-    if (purchaseOrders > 0 || movements > 0) {
+    if (purchaseOrders > 0 || movements > 0 || bills > 0) {
       const used = [
         purchaseOrders > 0 ? `ใบสั่งซื้อ ${purchaseOrders} ใบ` : null,
         movements > 0 ? `รายการรับสินค้า ${movements} รายการ` : null,
+        bills > 0 ? `บิล ${bills} ใบ` : null,
       ]
         .filter(Boolean)
         .join(' และ ');

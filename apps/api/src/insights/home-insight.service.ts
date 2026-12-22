@@ -27,6 +27,10 @@ import {
   StockMovement,
   type StockMovementDocument,
 } from '../stock-movements/schemas/stock-movement.schema';
+import {
+  SupplierBillsService,
+  type BillTotals,
+} from '../supplier-bills/supplier-bills.service';
 import type { Unit } from '../units/schemas/unit.schema';
 import { UnitsService } from '../units/units.service';
 import type { Zone } from '../zones/schemas/zone.schema';
@@ -68,6 +72,8 @@ export interface HomeInsight {
     /** 0 = due today; null when never counted, or for a recount. */
     overdueDays: number | null;
   }>;
+  /** Unpaid bills, for whoever records payments; null for everyone else. */
+  bills: { overdue: BillTotals; dueSoon: BillTotals } | null;
   /** Running out in a zone (the warehouse excepted: it is restocked by purchasing). */
   lowStock: Array<{
     ingredientId: string;
@@ -94,6 +100,7 @@ export class HomeInsightService {
     private readonly inventoryService: InventoryService,
     private readonly stockExpiryService: StockExpiryService,
     private readonly countRoundsService: CountRoundsService,
+    private readonly supplierBillsService: SupplierBillsService,
   ) {}
 
   async get(user: RequestUser): Promise<HomeInsight> {
@@ -108,23 +115,37 @@ export class HomeInsightService {
     // The warehouse is restocked by purchasing, not by requisition.
     const supplied = own.filter((zone) => zone.code !== WAREHOUSE_ZONE_CODE);
     const warehouse = zones.find((zone) => zone.code === WAREHOUSE_ZONE_CODE);
-    const [requisitions, expiring, counts, lowStock] = await Promise.all([
-      can(PERMISSION_CODES.REQUISITION_READ)
-        ? this.getRequisitions(idsOf(supplied), today)
-        : [],
-      can(PERMISSION_CODES.INVENTORY_READ) ? this.getExpiring(idsOf(own)) : [],
-      can(PERMISSION_CODES.STOCK_COUNT_CREATE)
-        ? this.getCounts(idsOf(own), today)
-        : [],
-      // All-zone users have the restaurant-wide list on the overview instead.
-      warehouse &&
-      !user.isSuperScope &&
-      can(PERMISSION_CODES.INVENTORY_READ) &&
-      can(PERMISSION_CODES.REQUISITION_CREATE)
-        ? this.getLowStock(idsOf(supplied), warehouse._id.toString())
-        : [],
-    ]);
-    return { today, requisitions, expiring, counts, lowStock };
+    const [requisitions, expiring, counts, lowStock, bills] = await Promise.all(
+      [
+        can(PERMISSION_CODES.REQUISITION_READ)
+          ? this.getRequisitions(idsOf(supplied), today)
+          : [],
+        can(PERMISSION_CODES.INVENTORY_READ)
+          ? this.getExpiring(idsOf(own))
+          : [],
+        can(PERMISSION_CODES.STOCK_COUNT_CREATE)
+          ? this.getCounts(idsOf(own), today)
+          : [],
+        // All-zone users have the restaurant-wide list on the overview instead.
+        warehouse &&
+        !user.isSuperScope &&
+        can(PERMISSION_CODES.INVENTORY_READ) &&
+        can(PERMISSION_CODES.REQUISITION_CREATE)
+          ? this.getLowStock(idsOf(supplied), warehouse._id.toString())
+          : [],
+        can(PERMISSION_CODES.PURCHASING_APPROVE)
+          ? this.supplierBillsService.getSummary(today)
+          : null,
+      ],
+    );
+    return {
+      today,
+      requisitions,
+      expiring,
+      counts,
+      lowStock,
+      bills: bills && { overdue: bills.overdue, dueSoon: bills.dueSoon },
+    };
   }
 
   private async getRequisitions(

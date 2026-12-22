@@ -22,6 +22,7 @@ import { StockMovementsModule } from './stock-movements/stock-movements.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { TransfersModule } from './transfers/transfers.module';
 import { RequisitionsModule } from './requisitions/requisitions.module';
+import { SupplierBillsModule } from './supplier-bills/supplier-bills.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
 import { ProcurementModule } from './procurement/procurement.module';
 import { StockCountsModule } from './stock-counts/stock-counts.module';
@@ -63,6 +64,7 @@ import { AnnouncementsModule } from './announcements/announcements.module';
     TransfersModule,
     RequisitionsModule,
     PurchasingModule,
+    SupplierBillsModule,
     ProcurementModule,
     StockCountsModule,
     DashboardModule,

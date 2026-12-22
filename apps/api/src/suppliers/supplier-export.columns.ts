@@ -16,5 +16,10 @@ export const SUPPLIER_EXPORT_COLUMNS: Array<ExportColumn<Supplier>> = [
     value: (row) => row.contactName || '-',
   },
   { key: 'phone', header: 'เบอร์โทร', value: (row) => row.phone || '-' },
+  {
+    key: 'creditDays',
+    header: 'เครดิต (วัน)',
+    value: (row) => row.creditDays ?? 'จ่ายตอนรับของ',
+  },
   { key: 'status', header: 'สถานะ', value: (row) => STATUS_LABEL[row.status] },
 ];
