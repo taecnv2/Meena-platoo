@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { StockMovementsService } from '../stock-movements/stock-movements.service';
 import { TransfersService } from './transfers.service';
 import { Transfer } from './schemas/transfer.schema';
 
@@ -27,6 +28,8 @@ describe('TransfersService', () => {
   const userId = new Types.ObjectId().toString();
   const transferId = new Types.ObjectId();
   const sessionMock = { id: 'session' };
+
+  const sumTransferCosts = jest.fn();
 
   beforeEach(async () => {
     transferModel = {
@@ -86,6 +89,10 @@ describe('TransfersService', () => {
         { provide: getModelToken(Transfer.name), useValue: transferModel },
         { provide: InventoryService, useValue: inventoryService },
         { provide: IngredientsService, useValue: ingredientsService },
+        {
+          provide: StockMovementsService,
+          useValue: { sumTransferCosts },
+        },
         { provide: AuditLogsService, useValue: auditLogsService },
       ],
     }).compile();
@@ -193,5 +200,21 @@ describe('TransfersService', () => {
         }),
       );
     });
+  });
+
+  it('lists transfers with the value recorded on their movements', async () => {
+    const priced = { _id: new Types.ObjectId() };
+    const unpriced = { _id: new Types.ObjectId() };
+    const query = {
+      sort: () => query,
+      limit: () => query,
+      lean: () => Promise.resolve([priced, unpriced]),
+    };
+    Object.assign(transferModel, { find: jest.fn(() => query) });
+    sumTransferCosts.mockResolvedValue(new Map([[priced._id.toString(), 150]]));
+
+    const rows = await service.findAll({});
+
+    expect(rows.map((row) => row.totalCost)).toEqual([150, 0]);
   });
 });

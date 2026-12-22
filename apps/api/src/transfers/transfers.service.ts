@@ -9,6 +9,7 @@ import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { StockMovementsService } from '../stock-movements/stock-movements.service';
 import { CreateTransferDto } from './dto/create-transfer.dto';
 import { Transfer, TransferDocument } from './schemas/transfer.schema';
 
@@ -29,6 +30,9 @@ export interface FindTransfersFilter {
   limit?: number;
 }
 
+/** `totalCost` in baht; 0 when the goods had no price yet. */
+export type TransferWithCost = Transfer & { totalCost: number };
+
 @Injectable()
 export class TransfersService {
   constructor(
@@ -37,9 +41,10 @@ export class TransfersService {
     private readonly inventoryService: InventoryService,
     private readonly ingredientsService: IngredientsService,
     private readonly auditLogsService: AuditLogsService,
+    private readonly stockMovementsService: StockMovementsService,
   ) {}
 
-  findAll(filter: FindTransfersFilter): Promise<Transfer[]> {
+  async findAll(filter: FindTransfersFilter): Promise<TransferWithCost[]> {
     const query: QueryFilter<TransferDocument> = {};
     if (filter.zoneIds) {
       query.$or = [
@@ -51,11 +56,18 @@ export class TransfersService {
     if (createdAt) {
       query.createdAt = createdAt;
     }
-    return this.transferModel
+    const transfers = await this.transferModel
       .find(query)
       .sort({ createdAt: -1 })
       .limit(filter.limit ?? 200)
       .lean();
+    const costs = await this.stockMovementsService.sumTransferCosts(
+      transfers.map((transfer) => transfer._id),
+    );
+    return transfers.map((transfer) => ({
+      ...transfer,
+      totalCost: costs.get(transfer._id.toString()) ?? 0,
+    }));
   }
 
   async findById(id: string): Promise<Transfer> {

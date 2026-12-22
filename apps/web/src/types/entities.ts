@@ -116,7 +116,7 @@ export interface ZoneStock {
 export interface StockOverviewRow {
   ingredientId: string
   /** Zones the user can see that hold it. */
-  zones: Array<{ zoneId: string; quantity: number }>
+  zones: Array<{ zoneId: string; quantity: number; lastMovedAt?: string | null }>
   quantity: number
   value: number
   /** Judged on the whole restaurant's total. */
@@ -127,6 +127,8 @@ export interface StockOverviewRow {
   isIdle: boolean
   /** False when it was never received into any zone. */
   isStocked: boolean
+  /** Latest movement in the user's zones. */
+  lastMovedAt?: string | null
   lastPurchaseCost: number | null
 }
 
@@ -199,6 +201,13 @@ export const IN_MOVEMENT_TYPES: readonly MovementType[] = [
 export const STOCK_OUT_REASONS = ['KITCHEN_USE', 'SALE', 'STAFF_MEAL', 'COMPLIMENTARY', 'OTHER'] as const
 export type StockOutReason = (typeof STOCK_OUT_REASONS)[number]
 
+/** The document behind a movement; `code` is the business date for a sales day. */
+export interface MovementDocument {
+  type: 'PURCHASE_ORDER' | 'REQUISITION' | 'STOCK_COUNT' | 'WASTE' | 'PRODUCTION' | 'SALES'
+  id: string
+  code: string
+}
+
 export interface StockMovement {
   _id: string
   ingredientId: string
@@ -220,6 +229,8 @@ export interface StockMovement {
   weight?: number | null
   supplierId?: string | null
   invoiceNo?: string | null
+  /** Only in the movement list; null for manual entries. */
+  document?: MovementDocument | null
   createdAt: string
 }
 
@@ -239,6 +250,8 @@ export interface Transfer {
   status: TransferStatus
   items: TransferItem[]
   requisitionId: string | null
+  /** Baht, only in the list; 0 when the goods had no price. */
+  totalCost?: number
   performedBy: string
   completedAt: string | null
   createdAt: string

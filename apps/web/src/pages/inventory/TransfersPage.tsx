@@ -24,10 +24,14 @@ import { usePermission } from '@/hooks/usePermission'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { PERMISSIONS } from '@/constants/permissions'
 import { TRANSFER_STATUS_LABEL } from '@/constants/labels'
-import { formatDateTime, formatQuantity } from '@/utils/format'
+import { formatShortDateTime } from '@/utils/calendarDate'
+import { formatCurrency, formatQuantity } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import type { Transfer } from '@/types/entities'
-import { buildUnitNameByCode, useResetUnitOnIngredientChange } from './components/inventoryFormat'
+import { useUserNames } from '@/hooks/useUserNames'
+import { useUsableStock } from '@/hooks/useUsableStock'
+import { getUnitOptions } from '@/utils/units'
+import { buildUnitNameByCode, getBaseUnitName, useResetUnitOnIngredientChange } from './components/inventoryFormat'
 import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
@@ -42,6 +46,7 @@ type FormValues = z.infer<typeof formSchema>
 export function TransfersPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const userNames = useUserNames()
   const canCreate = usePermission(PERMISSIONS.TRANSFER_CREATE)
   const canExport = usePermission(PERMISSIONS.TRANSFER_EXPORT)
   const accessibleZoneIds = useAccessibleZoneIds()
@@ -74,9 +79,18 @@ export function TransfersPage() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { unitId: '' } })
 
+  const fromZoneId = watch('fromZoneId') ?? ''
+  const { isLoaded, stockById } = useUsableStock(isCreating ? fromZoneId : '')
   const selectedIngredient = ingredientMap.get(watch('ingredientId') ?? '')
   const quantity = Number(watch('quantity')) || 0
   useResetUnitOnIngredientChange(selectedIngredient, units, (unitId) => setValue('unitId', unitId))
+
+  const factor = getUnitOptions(selectedIngredient, units).find((option) => option.unitId === watch('unitId'))?.factor ?? 1
+  const available = selectedIngredient ? (stockById.get(selectedIngredient._id) ?? 0) : 0
+  const remaining = Math.round((available - quantity * factor) * 10000) / 10000
+  const baseUnit = getBaseUnitName(selectedIngredient, units)
+  const value = quantity * factor * (selectedIngredient?.defaultCost ?? 0)
+  const isTooMuch = isLoaded && Boolean(selectedIngredient) && remaining < 0
 
   const openCreate = () => {
     reset({ fromZoneId: '', toZoneId: '', ingredientId: '', quantity: 0, unitId: '' })
@@ -84,6 +98,9 @@ export function TransfersPage() {
   }
 
   const onSubmit = async (values: FormValues) => {
+    if (isTooMuch) {
+      return
+    }
     try {
       await transfersApi.create({
         fromZoneId: values.fromZoneId,
@@ -103,7 +120,7 @@ export function TransfersPage() {
   }
 
   const columns: Array<DataTableColumn<Transfer>> = [
-    { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
+    { key: 'date', header: 'วันที่', className: 'whitespace-nowrap', render: (row) => formatShortDateTime(row.createdAt) },
     { key: 'from', header: 'จาก', render: (row) => zoneMap.get(row.fromZoneId) ?? '-' },
     { key: 'to', header: 'ถึง', render: (row) => zoneMap.get(row.toZoneId) ?? '-' },
     {
@@ -117,6 +134,8 @@ export function TransfersPage() {
           )
           .join(', '),
     },
+    { key: 'value', header: 'มูลค่า', className: 'num', render: (row) => (row.totalCost ? formatCurrency(row.totalCost) : '-') },
+    { key: 'performedBy', header: 'ผู้โอน', className: 'whitespace-nowrap', render: (row) => userNames.get(row.performedBy) ?? '-' },
     {
       key: 'status',
       header: 'สถานะ',
@@ -191,7 +210,16 @@ export function TransfersPage() {
               {...register('unitId')}
             />
           </div>
-          <Button type="submit" isLoading={isSubmitting}>
+          {selectedIngredient && isLoaded ? (
+            <p className={isTooMuch ? 'text-sm font-medium text-danger' : 'text-sm text-text-secondary'} role={isTooMuch ? 'alert' : undefined}>
+              {available <= 0
+                ? 'โซนต้นทางไม่มีของรายการนี้'
+                : isTooMuch
+                  ? `เกินของที่มี โซนต้นทางมี ${formatQuantity(available, baseUnit)}`
+                  : `โซนต้นทางมี ${formatQuantity(available, baseUnit)}${quantity > 0 ? ` · จะเหลือ ${formatQuantity(remaining, baseUnit)}` : ''}${value > 0 ? ` · มูลค่า ${formatCurrency(value)}` : ''}`}
+            </p>
+          ) : null}
+          <Button type="submit" isLoading={isSubmitting} disabled={isTooMuch}>
             บันทึกการโอน
           </Button>
         </form>

@@ -9,7 +9,6 @@ import { suppliersApi } from '@/api/endpoints/suppliers'
 import { unitsApi } from '@/api/endpoints/units'
 import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
-import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -19,6 +18,7 @@ import { IngredientAdder } from '@/components/IngredientAdder'
 import { Input } from '@/components/Input'
 import { LinkButton } from '@/components/LinkButton'
 import { LoadingState } from '@/components/LoadingState'
+import { PriceChange } from '@/components/PriceChange'
 import { PageHeader } from '@/components/PageHeader'
 import { Select } from '@/components/Select'
 import { UnitSelect } from '@/components/UnitSelect'
@@ -676,20 +676,5 @@ function ExpiryField({ id, value, shelfLifeDays, error, onChange }: ExpiryFieldP
         </span>
       ) : null}
     </div>
-  )
-}
-
-function PriceChange({ current, previous }: { current: number | undefined; previous: number | null }) {
-  if (!current || !previous) {
-    return null
-  }
-  const percent = ((current - previous) / previous) * 100
-  if (Math.abs(percent) < 0.05) {
-    return <Badge>เท่าเดิม</Badge>
-  }
-  return percent > 0 ? (
-    <Badge color="danger">แพงขึ้น {percent.toFixed(1)}%</Badge>
-  ) : (
-    <Badge color="success">ถูกลง {Math.abs(percent).toFixed(1)}%</Badge>
   )
 }
