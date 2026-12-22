@@ -40,7 +40,7 @@ export function ProductionDetailModal({ batch, zoneName, ingredientName, unitNam
         <div className="flex flex-col gap-4">
           <dl className="divide-y divide-border">
             <DetailRow label="วันที่">{formatDateTime(batch.createdAt)}</DetailRow>
-            <DetailRow label="Zone">{zoneName}</DetailRow>
+            <DetailRow label="โซน">{zoneName}</DetailRow>
             <DetailRow label="Yield">{batch.yieldPercent !== null ? `${formatNumber(batch.yieldPercent)}%` : '-'}</DetailRow>
             <DetailRow label="ต้นทุนรวม">{formatCurrency(batch.totalCost)}</DetailRow>
           </dl>

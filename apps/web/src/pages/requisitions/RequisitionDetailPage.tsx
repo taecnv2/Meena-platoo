@@ -63,7 +63,7 @@ export function RequisitionDetailPage() {
     return (
       <div className="flex flex-col">
         <span>{formatQuantity(quantity, unitByCode.get(item.unit) ?? item.unit)}</span>
-        {breakdown ? <span className="text-xs text-text-secondary">({breakdown})</span> : null}
+        {breakdown ? <span className="text-sm text-text-secondary">({breakdown})</span> : null}
       </div>
     )
   }

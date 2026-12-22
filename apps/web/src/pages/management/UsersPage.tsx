@@ -20,6 +20,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { UserAccount } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 
 const createSchema = z.object({
   username: z.string().min(3, 'อย่างน้อย 3 ตัวอักษร'),
@@ -87,6 +88,17 @@ export function UsersPage() {
     }
   }
 
+  const [deactivating, setDeactivating] = useState<UserAccount | null>(null)
+
+  /** Turning off asks first (it locks people out / hides the zone); turning back on does not. */
+  const requestToggleStatus = (user: UserAccount) => {
+    if (user.status === 'ACTIVE') {
+      setDeactivating(user)
+    } else {
+      void toggleStatus(user)
+    }
+  }
+
   const toggleStatus = async (user: UserAccount) => {
     try {
       await usersApi.setStatus(user._id, user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')
@@ -113,7 +125,7 @@ export function UsersPage() {
     { key: 'username', header: 'ชื่อผู้ใช้งาน', render: (row) => row.username },
     { key: 'name', header: 'ชื่อ-นามสกุล', render: (row) => row.name },
     { key: 'role', header: 'บทบาท', render: (row) => roleMap.get(row.roleId) ?? '-' },
-    { key: 'zones', header: 'Zone', render: (row) => row.zoneIds.map((id) => zoneMap.get(id)).filter(Boolean).join(', ') || 'ทั้งหมด' },
+    { key: 'zones', header: 'โซน', render: (row) => row.zoneIds.map((id) => zoneMap.get(id)).filter(Boolean).join(', ') || 'ทั้งหมด' },
     { key: 'status', header: 'สถานะ', render: (row) => <Badge color={row.status === 'ACTIVE' ? 'success' : 'gray'}>{row.status === 'ACTIVE' ? 'ใช้งาน' : 'ปิดใช้งาน'}</Badge> },
     {
       key: 'actions',
@@ -131,7 +143,7 @@ export function UsersPage() {
             </button>
           ) : null}
           {canDisable ? (
-            <button type="button" className="row-action text-text-secondary" onClick={() => void toggleStatus(row)}>
+            <button type="button" className="row-action text-text-secondary" onClick={() => requestToggleStatus(row)}>
               {row.status === 'ACTIVE' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
             </button>
           ) : null}
@@ -144,7 +156,7 @@ export function UsersPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="ผู้ใช้งาน"
-        description="จัดการผู้ใช้งาน บทบาท และ Zone ที่เข้าถึงได้"
+        description="จัดการผู้ใช้งาน บทบาท และโซนที่เข้าถึงได้"
         actions={
           <>
             {canExport ? <ExportButton onExport={(format) => usersApi.exportFile(format)} /> : null}
@@ -179,7 +191,7 @@ export function UsersPage() {
             {...register('roleId')}
           />
           <div>
-            <p className="mb-1.5 text-sm font-medium text-text-primary">Zone ที่เข้าถึงได้</p>
+            <p className="mb-1.5 text-sm font-medium text-text-primary">โซนที่เข้าถึงได้</p>
             <Controller
               control={control}
               name="zoneIds"
@@ -189,6 +201,7 @@ export function UsersPage() {
                     <label key={zone._id} className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"
+                        className="size-5"
                         checked={field.value?.includes(zone._id) ?? false}
                         onChange={(event) => {
                           const current = field.value ?? []
@@ -222,6 +235,20 @@ export function UsersPage() {
           </Button>
         </div>
       </Modal>
+      <ConfirmDialog
+        isOpen={deactivating !== null}
+        title="ปิดใช้งานผู้ใช้"
+        message={`ปิดใช้งานผู้ใช้ ${deactivating?.username ?? ''}? ผู้ใช้นี้จะเข้าสู่ระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง ข้อมูลที่เคยบันทึกไว้ยังอยู่ครบ`}
+        confirmLabel="ปิดใช้งาน"
+        danger
+        onConfirm={() => {
+          if (deactivating) {
+            void toggleStatus(deactivating)
+          }
+          setDeactivating(null)
+        }}
+        onCancel={() => setDeactivating(null)}
+      />
     </div>
   )
 }

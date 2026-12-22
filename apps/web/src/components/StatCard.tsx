@@ -9,8 +9,11 @@ interface StatCardProps {
   label: string
   value: string
   icon?: LucideIcon
-  /** `upIsGood: false` for costs like waste, where a drop is the good news. */
-  trend?: { value: number; label?: string; upIsGood?: boolean }
+  /**
+   * `upIsGood: false` for costs like waste, where a drop is the good news; `null` when a change
+   * is neither good nor bad (e.g. purchase volume), which shows it in neutral grey.
+   */
+  trend?: { value: number; label?: string; upIsGood?: boolean | null }
   tone?: 'default' | 'success' | 'warning' | 'danger'
   sparkline?: { values: number[]; color?: string; label?: string }
   footer?: ReactNode
@@ -25,6 +28,7 @@ const TONE_ICON_CLASSES: Record<NonNullable<StatCardProps['tone']>, string> = {
 
 export function StatCard({ label, value, icon: Icon, trend, tone = 'default', sparkline, footer }: StatCardProps) {
   const isUp = trend ? trend.value >= 0 : false
+  const isNeutral = trend?.upIsGood === null || trend?.value === 0
   const isGood = trend ? (trend.upIsGood === false ? trend.value <= 0 : isUp) : false
   const TrendIcon = isUp ? TrendingUp : TrendingDown
 
@@ -47,7 +51,11 @@ export function StatCard({ label, value, icon: Icon, trend, tone = 'default', sp
                 <span
                   className={cn(
                     'num inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
-                    isGood ? 'bg-success-light text-green-700' : 'bg-danger-light text-red-700',
+                    isNeutral
+                      ? 'bg-slate-100 text-slate-700'
+                      : isGood
+                        ? 'bg-success-light text-green-700'
+                        : 'bg-danger-light text-red-700',
                   )}
                 >
                   <TrendIcon className="size-3" />

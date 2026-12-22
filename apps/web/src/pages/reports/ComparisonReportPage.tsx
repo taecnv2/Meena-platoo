@@ -10,10 +10,23 @@ import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { COMPARISON_METRIC_LABEL, COMPARISON_PERIOD_LABEL } from '@/constants/labels'
+import type { ComparisonMetric } from '@/types/entities'
 import { formatCurrency, formatDate } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { COMPARISON_PERIOD_TYPES, type ComparisonPeriodType } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+
+/** Whether a rise is good news: less waste and lower cost are better; volumes are neutral. */
+const METRIC_UP_IS_GOOD: Record<ComparisonMetric, boolean | null> = {
+  STOCK_VALUE: null,
+  PURCHASE: null,
+  STOCK_USAGE: null,
+  REQUISITION: null,
+  WASTE: false,
+  TRANSFER: null,
+  ADJUSTMENT: false,
+  COST: false,
+}
 
 export function ComparisonReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
@@ -72,7 +85,11 @@ export function ComparisonReportPage() {
                 key={row.metric}
                 label={COMPARISON_METRIC_LABEL[row.metric]}
                 value={formatCurrency(row.currentValue)}
-                trend={{ value: row.percentageChange, label: `เทียบกับ ${formatCurrency(row.previousValue)}` }}
+                trend={{
+                  value: row.percentageChange,
+                  label: `เทียบกับ ${formatCurrency(row.previousValue)}`,
+                  upIsGood: METRIC_UP_IS_GOOD[row.metric],
+                }}
               />
             ))}
           </div>

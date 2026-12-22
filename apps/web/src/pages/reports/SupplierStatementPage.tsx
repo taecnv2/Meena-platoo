@@ -51,7 +51,7 @@ const EXPORT_COLUMNS: Array<ExcelColumn<ExportRow>> = [
   { header: 'จำนวนเงิน', value: (row) => row.amount, width: 14 },
   { header: 'เลขที่บิล', value: (row) => row.invoiceNo, width: 16 },
   { header: 'อ้างอิง', value: (row) => row.reference, width: 16 },
-  { header: 'รับเข้า Zone', value: (row) => row.zone, width: 16 },
+  { header: 'รับเข้าโซน', value: (row) => row.zone, width: 16 },
 ]
 
 export function SupplierStatementPage() {

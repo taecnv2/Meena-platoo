@@ -18,6 +18,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Role } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { PERMISSION_MODULE_LABEL } from '@/constants/labels'
 
 const formSchema = z.object({
   name: z.string().min(1, 'กรุณากรอกชื่อบทบาท'),
@@ -125,8 +126,8 @@ export function RolesPage() {
           <Input label="ชื่อบทบาท" error={errors.name?.message} {...register('name')} />
           <Input label="คำอธิบาย" {...register('description')} />
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...register('allZoneAccess')} />
-            เข้าถึงได้ทุก Zone (สำหรับ Owner)
+            <input type="checkbox" className="size-5" {...register('allZoneAccess')} />
+            เข้าถึงได้ทุกโซน (สำหรับเจ้าของร้าน)
           </label>
           <div>
             <p className="mb-1.5 text-sm font-medium text-text-primary">สิทธิ์การใช้งาน</p>
@@ -137,12 +138,13 @@ export function RolesPage() {
                 <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-lg border border-border p-3">
                   {Array.from(permissionsByModule.entries()).map(([module, modulePermissions]) => (
                     <div key={module}>
-                      <p className="mb-1 text-xs font-semibold uppercase text-text-secondary">{module}</p>
+                      <p className="mb-1 text-sm font-semibold text-text-secondary">{PERMISSION_MODULE_LABEL[module] ?? module}</p>
                       <div className="grid grid-cols-2 gap-1">
                         {(modulePermissions ?? []).map((permission) => (
                           <label key={permission._id} className="flex items-center gap-2 text-sm">
                             <input
                               type="checkbox"
+                              className="size-5"
                               checked={field.value.includes(permission.code)}
                               onChange={(event) => {
                                 field.onChange(

@@ -233,6 +233,6 @@ describe('ImportsService', () => {
       { ...owner, isSuperScope: false, zoneIds: [] },
     );
     expect(result.rows[0].action).toBe('ERROR');
-    expect(result.rows[0].messages[0]).toContain('ไม่มีสิทธิ์เข้าถึง Zone');
+    expect(result.rows[0].messages[0]).toContain('ไม่มีสิทธิ์เข้าถึงโซน');
   });
 });

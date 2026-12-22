@@ -82,7 +82,7 @@ export class TransfersService {
   ): Promise<Transfer> {
     if (dto.fromZoneId === dto.toZoneId) {
       throw new BadRequestException(
-        'Zone ต้นทางและปลายทางต้องไม่ใช่ Zone เดียวกัน',
+        'โซนต้นทางและปลายทางต้องไม่ใช่โซนเดียวกัน',
       );
     }
     return this.executeTransfer({

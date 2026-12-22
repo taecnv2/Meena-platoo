@@ -37,7 +37,7 @@ import {
 
 const formSchema = z.object({
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
-  zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
+  zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
   quantity: z.coerce.number().positive('กรุณากรอกจำนวนที่มากกว่า 0'),
   unitId: z.string().optional(),
   unitCost: optionalAmountSchema,
@@ -152,7 +152,7 @@ export function StockInPage() {
   const historyColumns: Array<DataTableColumn<StockMovement>> = [
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     { key: 'quantity', header: 'จำนวน', render: (row) => formatKeyedQuantity(row, unitNameByCode) },
     { key: 'unitCost', header: 'ต้นทุนต่อหน่วยหลัก', render: (row) => row.unitCost.toFixed(2) },
     { key: 'supplier', header: 'Supplier', render: (row) => (row.supplierId ? (supplierMap.get(row.supplierId) ?? '-') : '-') },
@@ -163,19 +163,19 @@ export function StockInPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="รับสินค้า" description="
-          บันทึกการรับวัตถุดิบเข้าคลังสินค้าหรือ Zone ที่รับของได้ เลือกหน่วยที่รับจริงได้ (เช่น ลัง) ระบบจะแปลงเป็นหน่วยหลักให้
+          บันทึกการรับวัตถุดิบเข้าคลังสินค้าหรือโซนที่รับของได้ เลือกหน่วยที่รับจริงได้ (เช่น ลัง) ระบบจะแปลงเป็นหน่วยหลักให้
         " />
       {isZonesError ? (
         <Card className="max-w-lg">
           <CardBody>
-            <p className="text-sm text-danger">โหลดรายการ Zone ไม่สำเร็จ กรุณารีเฟรชหน้านี้อีกครั้ง</p>
+            <p className="text-sm text-danger">โหลดรายการ โซน ไม่สำเร็จ กรุณารีเฟรชหน้านี้อีกครั้ง</p>
           </CardBody>
         </Card>
       ) : !isZonesLoading && receivableZones.length === 0 ? (
         <Card className="max-w-lg">
           <CardBody>
             <p className="text-sm text-text-secondary">
-              คุณไม่มีสิทธิ์เข้าถึงคลังสินค้าหรือ Zone ที่รับสินค้าได้ จึงไม่สามารถรับสินค้าได้
+              คุณไม่มีสิทธิ์เข้าถึงคลังสินค้าหรือโซนที่รับสินค้าได้ จึงไม่สามารถรับสินค้าได้
             </p>
           </CardBody>
         </Card>
@@ -184,7 +184,7 @@ export function StockInPage() {
           <CardBody>
             <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
               <Select
-                label="รับเข้า Zone"
+                label="รับเข้าโซน"
                 options={receivableZones.map((z) => ({ value: z._id, label: z.name }))}
                 error={errors.zoneId?.message}
                 {...register('zoneId')}

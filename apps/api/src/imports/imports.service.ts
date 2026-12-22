@@ -295,13 +295,13 @@ export class ImportsService {
       if (row.openingQuantity !== undefined) {
         const zone = lookups.zones.get(normalizeKey(row.zone));
         if (!row.zone?.trim()) {
-          errors.push('มียอดยกมา แต่ไม่ได้ระบุ Zone');
+          errors.push('มียอดยกมา แต่ไม่ได้ระบุโซน');
         } else if (!zone) {
-          errors.push(`ไม่พบ Zone "${row.zone}"`);
+          errors.push(`ไม่พบโซน "${row.zone}"`);
         } else if (!can(PERMISSION_CODES.INVENTORY_ADJUST)) {
           errors.push('ไม่มีสิทธิ์ปรับสต๊อก จึงนำเข้ายอดยกมาไม่ได้');
         } else if (!user.isSuperScope && !user.zoneIds.includes(zone.id)) {
-          errors.push(`ไม่มีสิทธิ์เข้าถึง Zone "${zone.name}"`);
+          errors.push(`ไม่มีสิทธิ์เข้าถึงโซน "${zone.name}"`);
         } else {
           zoneId = zone.id;
           const current = existing

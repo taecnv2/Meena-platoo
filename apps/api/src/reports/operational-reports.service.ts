@@ -160,7 +160,7 @@ export class OperationalReportsService {
 
     for (const id of [params.zoneId, params.categoryId]) {
       if (id && !Types.ObjectId.isValid(id)) {
-        throw new BadRequestException('ตัวกรอง Zone หรือหมวดหมู่ไม่ถูกต้อง');
+        throw new BadRequestException('ตัวกรองโซน หรือหมวดหมู่ไม่ถูกต้อง');
       }
     }
     const ingredientFilter: Record<string, unknown> = {};

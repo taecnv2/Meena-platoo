@@ -57,7 +57,7 @@ export const INVENTORY_REPORT_EXPORT_COLUMNS: Array<
 
 /** Transliterated from apps/web/src/pages/reports/ZoneReportPage.tsx's `columns` array. */
 export const ZONE_REPORT_EXPORT_COLUMNS: Array<ExportColumn<ZoneReportRow>> = [
-  { key: 'zone', header: 'Zone', value: (row) => row.zoneName },
+  { key: 'zone', header: 'โซน', value: (row) => row.zoneName },
   {
     key: 'stockQuantity',
     header: 'สต๊อกคงเหลือ',

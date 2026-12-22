@@ -289,7 +289,7 @@ describe('PurchasingService', () => {
           isSuperScope: false,
           zoneIds: [],
         }),
-      ).rejects.toThrow('คุณไม่มีสิทธิ์เข้าถึง Zone นี้');
+      ).rejects.toThrow('คุณไม่มีสิทธิ์เข้าถึงโซนนี้');
       expect(inventoryService.increment).not.toHaveBeenCalled();
     });
 

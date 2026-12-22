@@ -71,7 +71,7 @@ export function ProductionPage() {
   const columns: Array<DataTableColumn<ProductionBatch>> = [
     { key: 'code', header: 'เลขที่', render: (row) => <span className="font-medium">{row.code}</span> },
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
-    { key: 'zone', header: 'Zone', render: (row) => zoneName(row.zoneId) },
+    { key: 'zone', header: 'โซน', render: (row) => zoneName(row.zoneId) },
     {
       key: 'input',
       header: 'วัตถุดิบตั้งต้น',
@@ -95,7 +95,7 @@ export function ProductionPage() {
   const exportColumns: Array<ExcelColumn<ProductionBatch>> = [
     { header: 'เลขที่', value: (row) => row.code },
     { header: 'วันที่', value: (row) => formatDateTime(row.createdAt) },
-    { header: 'Zone', value: (row) => zoneName(row.zoneId) },
+    { header: 'โซน', value: (row) => zoneName(row.zoneId) },
     { header: 'วัตถุดิบตั้งต้น', value: (row) => ingredientName(String(row.input.ingredientId)), width: 24 },
     { header: 'จำนวน', value: (row) => row.input.inputQuantity },
     { header: 'หน่วย', value: (row) => unitName(row.input.inputUnit) },
@@ -120,7 +120,7 @@ export function ProductionPage() {
           formZones.length === 0 ? (
             <Card>
               <CardBody>
-                <EmptyState title="ไม่มี Zone ที่คุณบันทึกการแปรรูปได้" description="ติดต่อผู้ดูแลระบบเพื่อเพิ่มสิทธิ์เข้าถึง Zone" />
+                <EmptyState title="ไม่มีโซนที่คุณบันทึกการแปรรูปได้" description="ติดต่อผู้ดูแลระบบเพื่อเพิ่มสิทธิ์เข้าถึงโซน" />
               </CardBody>
             </Card>
           ) : (

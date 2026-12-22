@@ -18,12 +18,14 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = 'ยืนยัน',
-  cancelLabel = 'ยกเลิก',
+  cancelLabel,
   danger,
   isLoading,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  // When the action itself is a cancellation ("ยกเลิกใบเบิก"), the way out must not also read "ยกเลิก".
+  const dismissLabel = cancelLabel ?? (confirmLabel.startsWith('ยกเลิก') ? 'ไม่ยกเลิก' : 'ยกเลิก')
   return (
     <Modal
       isOpen={isOpen}
@@ -32,7 +34,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onCancel} disabled={isLoading}>
-            {cancelLabel}
+            {dismissLabel}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} isLoading={isLoading}>
             {confirmLabel}

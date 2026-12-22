@@ -7,7 +7,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
-import { AUDIT_ACTION_LABEL } from '@/constants/labels'
+import { AUDIT_ACTION_LABEL, AUDIT_ENTITY_LABEL } from '@/constants/labels'
 import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { AUDIT_ACTIONS, type AuditAction, type AuditLog } from '@/types/entities'
@@ -53,8 +53,16 @@ export function AuditLogListPage() {
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
     { key: 'user', header: 'ผู้ใช้งาน', render: (row) => userMap.get(row.userId) ?? row.userId },
     { key: 'action', header: 'การกระทำ', render: (row) => AUDIT_ACTION_LABEL[row.action] },
-    { key: 'entity', header: 'ประเภทข้อมูล', render: (row) => row.entity },
-    { key: 'entityId', header: 'รหัสอ้างอิง', render: (row) => row.entityId ?? '-' },
+    { key: 'entity', header: 'ประเภทข้อมูล', render: (row) => AUDIT_ENTITY_LABEL[row.entity] ?? row.entity },
+    {
+      key: 'entityId',
+      header: 'รหัสอ้างอิง',
+      render: (row) => (
+        <span className="num text-xs text-text-secondary" title={row.entityId ?? undefined}>
+          {row.entityId ? `…${row.entityId.slice(-6)}` : '-'}
+        </span>
+      ),
+    },
     { key: 'remark', header: 'หมายเหตุ', render: (row) => row.remark ?? '-' },
   ]
 
@@ -66,7 +74,7 @@ export function AuditLogListPage() {
         <Select
           label="ประเภทข้อมูล"
           placeholder="ทุกประเภท"
-          options={AUDIT_ENTITIES.map((entity) => ({ value: entity, label: entity }))}
+          options={AUDIT_ENTITIES.map((entity) => ({ value: entity, label: AUDIT_ENTITY_LABEL[entity] ?? entity }))}
           value={entityFilter}
           onChange={(event) => setEntityFilter(event.target.value)}
         />

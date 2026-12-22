@@ -22,7 +22,7 @@ export function buildUserExportColumns(
     },
     {
       key: 'zones',
-      header: 'Zone',
+      header: 'โซน',
       value: (row) =>
         row.zoneIds
           .map((id) => zoneMap.get(id.toString()))

@@ -25,7 +25,7 @@ export function ZoneReportPage() {
   })
 
   const columns: Array<DataTableColumn<ZoneReportRow>> = [
-    { key: 'zone', header: 'Zone', render: (row) => row.zoneName },
+    { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
     { key: 'stockQuantity', header: 'สต๊อกคงเหลือ', render: (row) => formatNumber(row.stockQuantity) },
     { key: 'stockValue', header: 'มูลค่าสต๊อก', render: (row) => formatCurrency(row.stockValue) },
     { key: 'usageValue', header: 'มูลค่าที่ใช้ไป', render: (row) => formatCurrency(row.usageValue) },
@@ -38,7 +38,7 @@ export function ZoneReportPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานตาม Zone" description="สต๊อก การใช้งาน การโอน และการเบิกสินค้าแยกตาม Zone" />
+        <PageHeader title="รายงานตามโซน" description="สต๊อก การใช้งาน การโอน และการเบิกสินค้าแยกตามโซน" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>

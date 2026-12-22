@@ -65,8 +65,8 @@ export function InventoryReportPage() {
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
         <div className="max-w-xs">
           <Select
-            label="Zone"
-            placeholder="ทุก Zone"
+            label="โซน"
+            placeholder="ทุกโซน"
             options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
             value={zoneFilter}
             onChange={(event) => setZoneFilter(event.target.value)}

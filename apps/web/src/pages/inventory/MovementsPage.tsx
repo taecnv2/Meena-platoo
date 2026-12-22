@@ -55,7 +55,7 @@ export function MovementsPage() {
   const columns: Array<DataTableColumn<StockMovement>> = [
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     {
       key: 'type',
       header: 'ประเภท',
@@ -100,8 +100,8 @@ export function MovementsPage() {
           onChange={(event) => setIngredientFilter(event.target.value)}
         />
         <Select
-          label="Zone"
-          placeholder="ทุก Zone"
+          label="โซน"
+          placeholder="ทุกโซน"
           options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
           value={zoneFilter}
           onChange={(event) => setZoneFilter(event.target.value)}

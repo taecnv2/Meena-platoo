@@ -24,7 +24,7 @@ export class ZonesService {
   async findById(id: string): Promise<Zone> {
     const zone = await this.zoneModel.findById(id).lean();
     if (!zone) {
-      throw new NotFoundException('ไม่พบ Zone นี้');
+      throw new NotFoundException('ไม่พบโซนนี้');
     }
     return zone;
   }
@@ -34,7 +34,7 @@ export class ZonesService {
       .findOne({ code: dto.code.toUpperCase() })
       .lean();
     if (existing) {
-      throw new ConflictException('มีรหัส Zone นี้อยู่แล้ว');
+      throw new ConflictException('มีรหัสโซนนี้อยู่แล้ว');
     }
     const created = await this.zoneModel.create({
       ...dto,
@@ -48,7 +48,7 @@ export class ZonesService {
       .findByIdAndUpdate(id, dto, { returnDocument: 'after' })
       .lean();
     if (!updated) {
-      throw new NotFoundException('ไม่พบ Zone นี้');
+      throw new NotFoundException('ไม่พบโซนนี้');
     }
     return updated;
   }
@@ -64,7 +64,7 @@ export class ZonesService {
       .findByIdAndUpdate(id, { status }, { returnDocument: 'after' })
       .lean();
     if (!updated) {
-      throw new NotFoundException('ไม่พบ Zone นี้');
+      throw new NotFoundException('ไม่พบโซนนี้');
     }
     return updated;
   }
@@ -73,11 +73,11 @@ export class ZonesService {
   async assertCanReceive(zoneId: string): Promise<Zone> {
     const zone = await this.findById(zoneId);
     if (zone.status !== 'ACTIVE') {
-      throw new BadRequestException('Zone นี้ปิดใช้งานอยู่');
+      throw new BadRequestException('โซนนี้ปิดใช้งานอยู่');
     }
     if (zone.code !== WAREHOUSE_ZONE_CODE && !zone.allowReceiving) {
       throw new BadRequestException(
-        `Zone "${zone.name}" ไม่ได้เปิดให้รับสินค้าเข้าโดยตรง (ตั้งค่าได้ที่หน้า Zone)`,
+        `โซน "${zone.name}" ไม่ได้เปิดให้รับสินค้าเข้าโดยตรง (ตั้งค่าได้ที่หน้า โซน)`,
       );
     }
     return zone;

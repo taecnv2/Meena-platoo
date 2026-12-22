@@ -30,7 +30,7 @@ import { WASTE_REASONS, WASTE_STATUSES, type Waste, type WasteStatus } from '@/t
 import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
-  zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
+  zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
   quantity: z.coerce.number().positive('กรุณากรอกจำนวนที่มากกว่า 0'),
   unitId: z.string().optional(),
@@ -130,7 +130,7 @@ export function WastePage() {
   const columns: Array<DataTableColumn<Waste>> = [
     { key: 'code', header: 'เลขที่', render: (row) => row.code },
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientById.get(row.ingredientId)?.name ?? '-' },
     { key: 'quantity', header: 'จำนวน', render: (row) => formatQuantity(row.quantity, unitNameByCode.get(row.unit) ?? row.unit) },
     { key: 'reason', header: 'สาเหตุ', render: (row) => WASTE_REASON_LABEL[row.reason] },
@@ -161,7 +161,7 @@ export function WastePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="ของเสีย" description="บันทึกและอนุมัติของเสียในแต่ละ Zone" />
+      <PageHeader title="ของเสีย" description="บันทึกและอนุมัติของเสียในแต่ละโซน" />
 
       {canCreate ? (
         <Card className="max-w-2xl">
@@ -169,8 +169,8 @@ export function WastePage() {
             <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Select
-                  label="Zone"
-                  placeholder="เลือก Zone"
+                  label="โซน"
+                  placeholder="เลือกโซน"
                   options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
                   error={errors.zoneId?.message}
                   {...register('zoneId')}
