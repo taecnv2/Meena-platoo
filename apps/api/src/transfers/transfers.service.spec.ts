@@ -1,3 +1,4 @@
+import { withBatchLookups } from '../../test/support/batch-lookups';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -88,7 +89,10 @@ describe('TransfersService', () => {
         TransfersService,
         { provide: getModelToken(Transfer.name), useValue: transferModel },
         { provide: InventoryService, useValue: inventoryService },
-        { provide: IngredientsService, useValue: ingredientsService },
+        {
+          provide: IngredientsService,
+          useValue: withBatchLookups(ingredientsService),
+        },
         {
           provide: StockMovementsService,
           useValue: { sumTransferCosts },

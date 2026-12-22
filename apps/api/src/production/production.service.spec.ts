@@ -1,3 +1,4 @@
+import { withBatchLookups } from '../../test/support/batch-lookups';
 import { BadRequestException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
@@ -71,7 +72,10 @@ describe('ProductionService', () => {
       providers: [
         ProductionService,
         { provide: getModelToken(ProductionBatch.name), useValue: batchModel },
-        { provide: IngredientsService, useValue: ingredientsService },
+        {
+          provide: IngredientsService,
+          useValue: withBatchLookups(ingredientsService),
+        },
         { provide: InventoryService, useValue: inventoryService },
         {
           provide: AuditLogsService,

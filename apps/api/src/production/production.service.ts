@@ -126,14 +126,8 @@ export class ProductionService {
       dto.inputQuantity,
       dto.inputUnitId,
     );
-    const outputs = await Promise.all(
-      dto.outputs.map((output) =>
-        this.ingredientsService.resolveQuantity(
-          output.ingredientId,
-          output.quantity,
-          output.unitId,
-        ),
-      ),
+    const outputs = await this.ingredientsService.resolveQuantities(
+      dto.outputs,
     );
 
     const inputUnitCost =

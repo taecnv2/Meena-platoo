@@ -162,16 +162,13 @@ export class InventoryService {
   ): Promise<StockMovement[]> {
     await this.zonesService.assertCanReceive(dto.zoneId);
     assertNotExpired(dto.items);
-    const lines = await Promise.all(
-      dto.items.map(async (item) => ({
-        item,
-        resolved: await this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.quantity,
-          item.unitId,
-        ),
-      })),
+    const resolvedItems = await this.ingredientsService.resolveQuantities(
+      dto.items,
     );
+    const lines = dto.items.map((item, index) => ({
+      item,
+      resolved: resolvedItems[index],
+    }));
     return this.withTransaction(async (session) => {
       const movements: StockMovement[] = [];
       for (const { item, resolved } of lines) {
@@ -224,16 +221,13 @@ export class InventoryService {
     dto: BulkStockOutDto,
     userId: string,
   ): Promise<StockMovement[]> {
-    const lines = await Promise.all(
-      dto.items.map(async (item) => ({
-        item,
-        resolved: await this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.quantity,
-          item.unitId,
-        ),
-      })),
+    const resolvedItems = await this.ingredientsService.resolveQuantities(
+      dto.items,
     );
+    const lines = dto.items.map((item, index) => ({
+      item,
+      resolved: resolvedItems[index],
+    }));
     return this.withTransaction(async (session) => {
       const movements: StockMovement[] = [];
       for (const { item, resolved } of lines) {
@@ -423,6 +417,21 @@ export class InventoryService {
     return rows.reduce((sum, row) => sum + row.quantity, 0);
   }
 
+  /** Whole-restaurant quantity of each ingredient. */
+  private async sumQuantities(
+    ingredientIds: string[],
+  ): Promise<Map<string, number>> {
+    const rows = await this.zoneStockModel
+      .find({ ingredientId: { $in: ingredientIds } })
+      .lean();
+    const totals = new Map<string, number>();
+    for (const row of rows) {
+      const id = row.ingredientId.toString();
+      totals.set(id, (totals.get(id) ?? 0) + row.quantity);
+    }
+    return totals;
+  }
+
   /** Atomic primitive: always increases stock, upserts the ZoneStock row. Requires a session. */
   async increment(
     input: MovementInput,
@@ -556,12 +565,17 @@ export class InventoryService {
       const reduced = [...changes].filter(([, delta]) => delta < 0);
       const low: string[] = [];
       const out: string[] = [];
+      const ids = reduced.map(([ingredientId]) => ingredientId);
+      if (ids.length === 0) {
+        return;
+      }
+      const [ingredients, totals] = await Promise.all([
+        this.ingredientsService.findManyWithUnit(ids),
+        this.sumQuantities(ids),
+      ]);
       for (const [ingredientId, delta] of reduced) {
-        const [ingredient, after] = await Promise.all([
-          this.ingredientsService.findById(ingredientId),
-          this.sumQuantity(ingredientId),
-        ]);
-        const total = roundQuantity(after);
+        const ingredient = ingredients.get(ingredientId)!;
+        const total = roundQuantity(totals.get(ingredientId) ?? 0);
         const status = resolveStockStatus(total, ingredient.minimumStock);
         const previous = resolveStockStatus(
           roundQuantity(total - delta),

@@ -1,3 +1,4 @@
+import { withBatchLookups } from '../../test/support/batch-lookups';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
@@ -133,7 +134,10 @@ describe('RequisitionsService', () => {
           provide: getModelToken(Requisition.name),
           useValue: requisitionModel,
         },
-        { provide: IngredientsService, useValue: ingredientsService },
+        {
+          provide: IngredientsService,
+          useValue: withBatchLookups(ingredientsService),
+        },
         { provide: TransfersService, useValue: transfersService },
         { provide: ZonesService, useValue: zonesService },
         { provide: AuditLogsService, useValue: auditLogsService },

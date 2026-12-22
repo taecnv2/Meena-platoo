@@ -1,3 +1,4 @@
+import { withBatchLookups } from '../../test/support/batch-lookups';
 import { Test, TestingModule } from '@nestjs/testing';
 import { businessYear } from '../common/utils/business-date.util';
 import { ConflictException } from '@nestjs/common';
@@ -93,7 +94,10 @@ describe('PurchasingService', () => {
           provide: getModelToken(PurchaseOrder.name),
           useValue: purchaseOrderModel,
         },
-        { provide: IngredientsService, useValue: ingredientsService },
+        {
+          provide: IngredientsService,
+          useValue: withBatchLookups(ingredientsService),
+        },
         { provide: InventoryService, useValue: inventoryService },
         { provide: ZonesService, useValue: zonesService },
         { provide: AuditLogsService, useValue: auditLogsService },

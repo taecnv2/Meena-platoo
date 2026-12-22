@@ -53,6 +53,13 @@ export interface ResolvedQuantity {
   inputUnit: string;
 }
 
+export interface QuantityInput {
+  ingredientId: string;
+  quantity: number;
+  /** Default: the ingredient's base unit. */
+  unitId?: string | null;
+}
+
 interface PricingFields {
   defaultCost: number;
   minimumStock: number;
@@ -109,6 +116,43 @@ export class IngredientsService {
     return ingredient;
   }
 
+  /** Many ingredients in one round trip, by id. Fails like findByIdWithUnit when one is missing. */
+  async findManyWithUnit(
+    ids: string[],
+  ): Promise<Map<string, IngredientWithUnit>> {
+    const unique = [...new Set(ids)];
+    const ingredients = await this.ingredientModel
+      .find({ _id: { $in: unique } })
+      .populate<{ baseUnitId: PopulatedUnit }>('baseUnitId')
+      .lean();
+    if (ingredients.length !== unique.length) {
+      throw new NotFoundException('ไม่พบวัตถุดิบนี้');
+    }
+    return new Map(ingredients.map((row) => [row._id.toString(), row]));
+  }
+
+  /** resolveQuantity for a whole list, in the same order, in two round trips instead of two per item. */
+  async resolveQuantities(items: QuantityInput[]): Promise<ResolvedQuantity[]> {
+    const unitIds = [
+      ...new Set(items.flatMap((item) => (item.unitId ? [item.unitId] : []))),
+    ];
+    const [ingredients, units] = await Promise.all([
+      this.findManyWithUnit(items.map((item) => item.ingredientId)),
+      unitIds.length > 0
+        ? this.unitModel.find({ _id: { $in: unitIds } }).lean()
+        : [],
+    ]);
+    const unitById = new Map(units.map((unit) => [unit._id.toString(), unit]));
+    return items.map((item) =>
+      toBaseUnit(
+        ingredients.get(item.ingredientId)!,
+        item.quantity,
+        item.unitId,
+        item.unitId ? unitById.get(item.unitId) : undefined,
+      ),
+    );
+  }
+
   /**
    * Converts a quantity entered in `unitId` (default: the base unit) to the ingredient's base
    * unit. Every stock-affecting flow calls this before touching InventoryService, so ZoneStock
@@ -120,39 +164,9 @@ export class IngredientsService {
     unitId?: string | null,
   ): Promise<ResolvedQuantity> {
     const ingredient = await this.findByIdWithUnit(ingredientId);
-    const baseUnit = ingredient.baseUnitId;
-    if (!unitId || unitId === baseUnit._id.toString()) {
-      return {
-        ingredient,
-        baseQuantity: roundQuantity(quantity),
-        baseUnit: baseUnit.code,
-        factor: 1,
-        inputQuantity: quantity,
-        inputUnit: baseUnit.code,
-      };
-    }
-    const unit = await this.unitModel.findById(unitId).lean();
-    if (!unit) {
-      throw new NotFoundException('ไม่พบหน่วยนับนี้');
-    }
-    const factor = resolveConversionFactor(
-      baseUnit,
-      unit,
-      ingredient.unitConversions ?? [],
-    );
-    if (factor === null) {
-      throw new BadRequestException(
-        `วัตถุดิบ "${ingredient.name}" ไม่ได้ตั้งค่าการแปลงหน่วย ${unit.name} (${unit.code})`,
-      );
-    }
-    return {
-      ingredient,
-      baseQuantity: roundQuantity(quantity * factor),
-      baseUnit: baseUnit.code,
-      factor,
-      inputQuantity: quantity,
-      inputUnit: unit.code,
-    };
+    const isBase = !unitId || unitId === ingredient.baseUnitId._id.toString();
+    const unit = isBase ? null : await this.unitModel.findById(unitId).lean();
+    return toBaseUnit(ingredient, quantity, unitId, unit);
   }
 
   async create(dto: CreateIngredientDto): Promise<Ingredient> {
@@ -427,4 +441,45 @@ function normalizeExtras(
     extras.consignmentOwner = dto.consignmentOwner?.trim() || null;
   }
   return extras;
+}
+
+function toBaseUnit(
+  ingredient: IngredientWithUnit,
+  quantity: number,
+  unitId: string | null | undefined,
+  /** The unit behind `unitId`; only needed when it is not the base unit. */
+  unit: (Unit & { _id: Types.ObjectId }) | null | undefined,
+): ResolvedQuantity {
+  const baseUnit = ingredient.baseUnitId;
+  if (!unitId || unitId === baseUnit._id.toString()) {
+    return {
+      ingredient,
+      baseQuantity: roundQuantity(quantity),
+      baseUnit: baseUnit.code,
+      factor: 1,
+      inputQuantity: quantity,
+      inputUnit: baseUnit.code,
+    };
+  }
+  if (!unit) {
+    throw new NotFoundException('ไม่พบหน่วยนับนี้');
+  }
+  const factor = resolveConversionFactor(
+    baseUnit,
+    unit,
+    ingredient.unitConversions ?? [],
+  );
+  if (factor === null) {
+    throw new BadRequestException(
+      `วัตถุดิบ "${ingredient.name}" ไม่ได้ตั้งค่าการแปลงหน่วย ${unit.name} (${unit.code})`,
+    );
+  }
+  return {
+    ingredient,
+    baseQuantity: roundQuantity(quantity * factor),
+    baseUnit: baseUnit.code,
+    factor,
+    inputQuantity: quantity,
+    inputUnit: unit.code,
+  };
 }

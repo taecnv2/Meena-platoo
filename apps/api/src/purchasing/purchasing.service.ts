@@ -161,24 +161,25 @@ export class PurchasingService {
       assertDeliverable(dto.expectedOn);
     }
     const warehouseZoneId = await this.zonesService.getWarehouseZoneId();
-    const items = await Promise.all(
-      dto.items.map(async (item) => {
-        const resolved = await this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.orderedQuantity,
-          item.unitId,
-        );
-        return {
-          ingredientId: item.ingredientId,
-          orderedQuantity: item.orderedQuantity,
-          receivedQuantity: 0,
-          unit: resolved.inputUnit,
-          unitId: item.unitId ?? resolved.ingredient.baseUnitId._id,
-          conversionFactor: resolved.factor,
-          unitCost: item.unitCost,
-        };
-      }),
+    const resolvedItems = await this.ingredientsService.resolveQuantities(
+      dto.items.map(({ ingredientId, orderedQuantity, unitId }) => ({
+        ingredientId,
+        quantity: orderedQuantity,
+        unitId,
+      })),
     );
+    const items = dto.items.map((item, index) => {
+      const resolved = resolvedItems[index];
+      return {
+        ingredientId: item.ingredientId,
+        orderedQuantity: item.orderedQuantity,
+        receivedQuantity: 0,
+        unit: resolved.inputUnit,
+        unitId: item.unitId ?? resolved.ingredient.baseUnitId._id,
+        conversionFactor: resolved.factor,
+        unitCost: item.unitCost,
+      };
+    });
 
     for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
       const code = await this.generateCode();
@@ -380,13 +381,9 @@ export class PurchasingService {
       throw new ForbiddenException('คุณไม่มีสิทธิ์เข้าถึงโซนนี้');
     }
     await this.zonesService.assertCanReceive(zoneId);
-    const baseUnits = new Map<string, string>();
-    for (const item of receivedItems) {
-      const ingredient = await this.ingredientsService.findByIdWithUnit(
-        item.ingredientId,
-      );
-      baseUnits.set(item.ingredientId, ingredient.baseUnitId.code);
-    }
+    const ingredients = await this.ingredientsService.findManyWithUnit(
+      receivedItems.map((item) => item.ingredientId),
+    );
     const supplierId = purchaseOrder.supplierId.toString();
     const invoiceNo = dto.invoiceNo?.trim() || null;
     const received = await this.inventoryService.withTransaction(
@@ -406,7 +403,7 @@ export class PurchasingService {
               ingredientId: item.ingredientId,
               zoneId,
               quantity: roundQuantity(item.quantity * item.conversionFactor),
-              unit: baseUnits.get(item.ingredientId) ?? item.unit,
+              unit: ingredients.get(item.ingredientId)!.baseUnitId.code,
               movementType: 'STOCK_IN',
               referenceType: 'PURCHASE_ORDER',
               referenceId: id,

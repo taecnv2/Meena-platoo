@@ -40,14 +40,12 @@ export class RequisitionTemplatesService {
     userId: string,
   ): Promise<RequisitionTemplate> {
     // Same unit check as a real requisition, so a saved set can always be submitted.
-    await Promise.all(
-      dto.items.map((item) =>
-        this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.requestedQuantity,
-          item.unitId,
-        ),
-      ),
+    await this.ingredientsService.resolveQuantities(
+      dto.items.map(({ ingredientId, requestedQuantity, unitId }) => ({
+        ingredientId,
+        quantity: requestedQuantity,
+        unitId,
+      })),
     );
     return this.templateModel
       .findOneAndUpdate(

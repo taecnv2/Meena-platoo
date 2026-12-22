@@ -119,23 +119,21 @@ export class RequisitionsService {
         'เบิกสินค้าได้เฉพาะจากคลังสินค้า หรือโซนที่เปิดรับสินค้า (เช่น ห้องเย็น)',
       );
     }
-    const items = await Promise.all(
-      dto.items.map(async (item) => {
-        const resolved = await this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.requestedQuantity,
-          item.unitId,
-        );
-        return {
-          ingredientId: item.ingredientId,
-          requestedQuantity: resolved.baseQuantity,
-          approvedQuantity: 0,
-          fulfilledQuantity: 0,
-          unit: resolved.baseUnit,
-          unitCost: resolved.ingredient.defaultCost,
-        };
-      }),
+    const resolvedItems = await this.ingredientsService.resolveQuantities(
+      dto.items.map(({ ingredientId, requestedQuantity, unitId }) => ({
+        ingredientId,
+        quantity: requestedQuantity,
+        unitId,
+      })),
     );
+    const items = resolvedItems.map((resolved, index) => ({
+      ingredientId: dto.items[index].ingredientId,
+      requestedQuantity: resolved.baseQuantity,
+      approvedQuantity: 0,
+      fulfilledQuantity: 0,
+      unit: resolved.baseUnit,
+      unitCost: resolved.ingredient.defaultCost,
+    }));
 
     for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
       const code = await this.generateCode();
@@ -417,10 +415,11 @@ export class RequisitionsService {
     const items = requisition.items.filter(
       (item) => item.fulfilledQuantity > 0,
     );
+    const ingredients = await this.ingredientsService.findManyWithUnit(
+      items.map((item) => item.ingredientId.toString()),
+    );
     for (const item of items) {
-      const ingredient = await this.ingredientsService.findByIdWithUnit(
-        item.ingredientId.toString(),
-      );
+      const ingredient = ingredients.get(item.ingredientId.toString())!;
       // fulfilledQuantity is in the base unit of the day it was handed over.
       if (ingredient.baseUnitId.code !== item.unit) {
         throw new BadRequestException(

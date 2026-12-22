@@ -1,3 +1,4 @@
+import { withBatchLookups } from '../../test/support/batch-lookups';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -62,9 +63,9 @@ describe('StockCountsService', () => {
         { provide: InventoryService, useValue: inventoryService },
         {
           provide: IngredientsService,
-          useValue: {
+          useValue: withBatchLookups({
             findByIdWithUnit: jest.fn().mockResolvedValue({ defaultCost: 30 }),
-          },
+          }),
         },
         { provide: AuditLogsService, useValue: { log: jest.fn() } },
         { provide: NotificationsService, useValue: notificationsService },

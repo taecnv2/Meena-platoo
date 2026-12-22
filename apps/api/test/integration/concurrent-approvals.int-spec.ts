@@ -178,13 +178,13 @@ describe('two people acting on the same document at once', () => {
       const id = requisition.id;
       await handOver(id, [1]);
       const ingredients = testApp.app.get(IngredientsService);
-      const lookUp = ingredients.findByIdWithUnit.bind(ingredients);
+      const lookUp = ingredients.findManyWithUnit.bind(ingredients);
       // The reversal has read the requisition by now, and is checking the item's unit.
       jest
-        .spyOn(ingredients, 'findByIdWithUnit')
-        .mockImplementationOnce(async (ingredientId) => {
+        .spyOn(ingredients, 'findManyWithUnit')
+        .mockImplementationOnce(async (ids) => {
           await handOver(id, [2]);
-          return lookUp(ingredientId);
+          return lookUp(ids);
         });
       await expect(
         testApp.app

@@ -100,21 +100,20 @@ export class StockCountsService {
       dto.items.map((item) => item.ingredientId),
     );
 
-    const items = await Promise.all(
-      dto.items.map(async (item) => {
-        const ingredient = await this.ingredientsService.findByIdWithUnit(
-          item.ingredientId,
-        );
-        const expectedQuantity = expected.get(item.ingredientId) ?? 0;
-        return {
-          ingredientId: item.ingredientId,
-          expectedQuantity,
-          actualQuantity: item.actualQuantity,
-          difference: roundQuantity(item.actualQuantity - expectedQuantity),
-          unit: ingredient.baseUnitId.code,
-        };
-      }),
+    const ingredients = await this.ingredientsService.findManyWithUnit(
+      dto.items.map((item) => item.ingredientId),
     );
+    const items = dto.items.map((item) => {
+      const ingredient = ingredients.get(item.ingredientId)!;
+      const expectedQuantity = expected.get(item.ingredientId) ?? 0;
+      return {
+        ingredientId: item.ingredientId,
+        expectedQuantity,
+        actualQuantity: item.actualQuantity,
+        difference: roundQuantity(item.actualQuantity - expectedQuantity),
+        unit: ingredient.baseUnitId.code,
+      };
+    });
 
     for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
       const code = await this.generateCode();
@@ -160,6 +159,10 @@ export class StockCountsService {
       throw new BadRequestException('รายการตรวจนับนี้ไม่อยู่ในสถานะรออนุมัติ');
     }
 
+    const changed = stockCount.items.filter((item) => item.difference !== 0);
+    const ingredients = await this.ingredientsService.findManyWithUnit(
+      changed.map((item) => item.ingredientId.toString()),
+    );
     const approvedAt = new Date();
     await this.inventoryService.withTransaction(async (session) => {
       // Claimed inside the transaction, so two people approving at once can't adjust stock twice.
@@ -179,13 +182,8 @@ export class StockCountsService {
           'รายการตรวจนับนี้ถูกจัดการไปแล้ว กรุณาโหลดหน้าใหม่',
         );
       }
-      for (const item of stockCount.items) {
-        if (item.difference === 0) {
-          continue;
-        }
-        const ingredient = await this.ingredientsService.findByIdWithUnit(
-          item.ingredientId.toString(),
-        );
+      for (const item of changed) {
+        const ingredient = ingredients.get(item.ingredientId.toString())!;
         const base = {
           ingredientId: item.ingredientId.toString(),
           zoneId: stockCount.zoneId.toString(),
@@ -225,8 +223,7 @@ export class StockCountsService {
       entityId: id,
       after: {
         code: stockCount.code,
-        adjusted: stockCount.items.filter((item) => item.difference !== 0)
-          .length,
+        adjusted: changed.length,
       },
     });
     if (stockCount.countedBy.toString() !== userId) {

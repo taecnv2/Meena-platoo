@@ -1,3 +1,4 @@
+import { withBatchLookups } from '../../test/support/batch-lookups';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, BadRequestException } from '@nestjs/common';
 import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
@@ -24,7 +25,6 @@ describe('InventoryService', () => {
   let notificationsService: { notifyByPermission: jest.Mock };
   let stockMovementsService: { record: jest.Mock };
   let ingredientsService: {
-    findById: jest.Mock;
     findByIdWithUnit: jest.Mock;
     resolveQuantity: jest.Mock;
     getCost: jest.Mock;
@@ -56,7 +56,9 @@ describe('InventoryService', () => {
       find: jest.fn(() => {
         const query: { session: jest.Mock; lean: jest.Mock } = {
           session: jest.fn(() => query),
-          lean: jest.fn(() => Promise.resolve([{ quantity: onHand }])),
+          lean: jest.fn(() =>
+            Promise.resolve([{ ingredientId, quantity: onHand }]),
+          ),
         };
         return query;
       }),
@@ -79,11 +81,12 @@ describe('InventoryService', () => {
         ),
     };
     ingredientsService = {
-      findById: jest.fn().mockResolvedValue({ name: 'ปลาทู', minimumStock: 5 }),
       getCost: jest.fn().mockResolvedValue(30),
       setCost: jest.fn().mockResolvedValue(undefined),
       findByIdWithUnit: jest.fn().mockResolvedValue({
         _id: ingredientId,
+        name: 'ปลาทู',
+        minimumStock: 5,
         defaultCost: 30,
         baseUnitId: { code: 'kg' },
       }),
@@ -136,7 +139,10 @@ describe('InventoryService', () => {
         { provide: getModelToken(ZoneStock.name), useValue: zoneStockModel },
         { provide: getConnectionToken(), useValue: connectionMock },
         { provide: StockMovementsService, useValue: stockMovementsService },
-        { provide: IngredientsService, useValue: ingredientsService },
+        {
+          provide: IngredientsService,
+          useValue: withBatchLookups(ingredientsService),
+        },
         { provide: ZonesService, useValue: zonesService },
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: NotificationsService, useValue: notificationsService },
