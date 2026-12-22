@@ -9,8 +9,8 @@ export function Card({ className, interactive, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        'rounded-xl border border-border bg-surface shadow-sm',
-        interactive && 'transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/15',
+        'glass rounded-2xl print:border-border print:bg-white print:shadow-none',
+        interactive && 'transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/15',
         className,
       )}
       {...props}
@@ -19,7 +19,7 @@ export function Card({ className, interactive, ...props }: CardProps) {
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('border-b border-border px-5 py-4', className)} {...props} />
+  return <div className={cn('border-b border-slate-200/70 px-5 py-4', className)} {...props} />
 }
 
 export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

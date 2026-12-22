@@ -37,7 +37,7 @@ export function DateRangeFilter({ value, onChange, className }: DateRangeFilterP
             type="button"
             onClick={() => handlePreset(preset)}
             className={cn(
-              'h-9 rounded-lg border px-3 text-sm font-medium transition-colors',
+              'h-9 rounded-xl border px-3 text-sm font-medium transition-colors',
               activePreset === preset
                 ? 'border-primary bg-primary-light text-primary'
                 : 'border-border bg-white text-text-secondary hover:bg-slate-50',

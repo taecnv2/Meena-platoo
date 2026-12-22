@@ -13,7 +13,7 @@ interface BrandLogoProps {
  */
 export function BrandLogo({ variant = 'full', className }: BrandLogoProps) {
   const mark = (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-white">
+    <span className="num flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-sm font-bold text-white shadow-md shadow-primary/30">
       MP
     </span>
   )
@@ -26,7 +26,7 @@ export function BrandLogo({ variant = 'full', className }: BrandLogoProps) {
     <div className={cn('flex items-center gap-3', className)}>
       {mark}
       <div className="flex flex-col leading-tight">
-        <span className="text-sm font-semibold text-text-primary">Meena Platoo</span>
+        <span className="text-[0.95rem] font-bold text-text-primary">Meena Platoo</span>
         {variant === 'full' ? <span className="text-xs text-text-secondary">ระบบจัดการสต๊อก</span> : null}
       </div>
     </div>

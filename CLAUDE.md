@@ -109,6 +109,9 @@ Permission codes follow `resource.action` (e.g. `requisition.approve`) and must 
 - Ingredient pickers use `<SearchableSelect>` (a drop-in for `Select` with type-to-search; a hidden native select keeps `register`/`setValue`/`reset` working) because the master list has hundreds of items.
 - Quantity inputs pair with `<UnitSelect>` (options from `utils/units.ts#getUnitOptions`, which mirrors the API's conversion rules); show stock as pack breakdowns with `formatPackBreakdown`. Server-side CSV/PDF exports use `ExportButton` + the API's `export/` module; client-side .xlsx (`ExcelExportButton`, `utils/excel.ts` with `write-excel-file` / `read-excel-file`, dynamically imported) is for screens without an export endpoint and for the ingredient sheet that round-trips through the importer.
 - UI copy is Thai-first (`src/constants/labels.ts`, `src/constants/nav.ts`); identifiers, types, and API contracts stay in English per `plan.md` §64.
+- Look: frosted-glass surfaces on a soft blue gradient body. Use the `glass` / `glass-strong` / `text-gradient` / `num` utilities from `index.css` (Card, DataTable, Modal already do) rather than new `bg-white border` boxes.
+- `/home` (`HomePage`) needs no permission and is where users without `dashboard.read` land (`getDefaultRouteForUser`). Everyday jobs live once in `QUICK_ACTIONS` (`constants/nav.ts`) and feed the dashboard, the home page and the ⌘K `CommandPalette`; the palette lists pages from `getVisibleNavItems`, so it never offers a page the role can't open. `openHelpChat()` opens the help chat from anywhere.
+- The dashboard reads `/dashboard/owner` (cards, pending counts by type) and `/dashboard/insights?days=` (trend, stock by zone, low-stock watchlist, recent movements; pure helpers in `dashboard-insights.util.ts`), both refetched every 60 s.
 
 ### Cross-cutting
 
