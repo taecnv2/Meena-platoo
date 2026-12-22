@@ -8,6 +8,7 @@ import {
   lastNDays,
   rankLowStock,
   round2 as roundInsight,
+  TREND_CANCEL_TYPES,
   TREND_IN_TYPES,
   TREND_OUT_TYPES,
   TREND_WASTE_TYPES,
@@ -231,6 +232,7 @@ export class DashboardService {
                 $in: [
                   ...TREND_IN_TYPES,
                   ...TREND_OUT_TYPES,
+                  ...TREND_CANCEL_TYPES,
                   ...TREND_WASTE_TYPES,
                 ],
               },

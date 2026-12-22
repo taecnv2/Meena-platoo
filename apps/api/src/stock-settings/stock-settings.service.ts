@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
   DEFAULT_EXPIRY_WARNING_DAYS,
+  DEFAULT_FOOD_COST_TARGET_PERCENT,
   DEFAULT_PRICE_ALERT_PERCENT,
   StockSettings,
   StockSettingsDocument,
@@ -11,6 +12,7 @@ import {
 export interface StockSettingsValues {
   priceAlertPercent: number;
   expiryWarningDays: number;
+  foodCostTargetPercent: number;
 }
 
 const KEY = 'default';
@@ -29,6 +31,8 @@ export class StockSettingsService {
         saved?.priceAlertPercent ?? DEFAULT_PRICE_ALERT_PERCENT,
       expiryWarningDays:
         saved?.expiryWarningDays ?? DEFAULT_EXPIRY_WARNING_DAYS,
+      foodCostTargetPercent:
+        saved?.foodCostTargetPercent ?? DEFAULT_FOOD_COST_TARGET_PERCENT,
     };
   }
 

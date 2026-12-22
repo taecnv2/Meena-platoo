@@ -32,6 +32,7 @@ export const PERMISSION_CODES = {
   INGREDIENTS_CREATE: 'ingredients.create',
   INGREDIENTS_UPDATE: 'ingredients.update',
   INGREDIENTS_IMPORT: 'ingredients.import',
+  INGREDIENTS_BARCODE: 'ingredients.barcode',
 
   INVENTORY_READ: 'inventory.read',
   INVENTORY_CREATE: 'inventory.create',
@@ -68,6 +69,15 @@ export const PERMISSION_CODES = {
 
   PRODUCTION_READ: 'production.read',
   PRODUCTION_CREATE: 'production.create',
+
+  RECIPES_READ: 'recipes.read',
+  RECIPES_UPDATE: 'recipes.update',
+
+  SALES_READ: 'sales.read',
+  SALES_CREATE: 'sales.create',
+  SALES_CANCEL: 'sales.cancel',
+
+  LINE_MANAGE: 'line.manage',
 
   REPORTS_READ: 'reports.read',
 
@@ -486,6 +496,50 @@ export const PERMISSION_REGISTRY: PermissionRegistryEntry[] = [
     module: 'PRODUCTION',
     description:
       'Allows user to convert raw ingredients into portioned items within a zone',
+  },
+
+  {
+    code: PERMISSION_CODES.INGREDIENTS_BARCODE,
+    name: 'ผูกบาร์โค้ดกับวัตถุดิบ',
+    module: 'INGREDIENT',
+    description: 'Allows user to link barcodes to ingredients',
+  },
+  {
+    code: PERMISSION_CODES.RECIPES_READ,
+    name: 'ดูสูตรอาหารและต้นทุนต่อจาน',
+    module: 'RECIPE',
+    description: 'Allows user to view recipes and cost per dish',
+  },
+  {
+    code: PERMISSION_CODES.RECIPES_UPDATE,
+    name: 'แก้ไขสูตรอาหาร',
+    module: 'RECIPE',
+    description: 'Allows user to create and edit recipes and selling prices',
+  },
+  {
+    code: PERMISSION_CODES.SALES_READ,
+    name: 'ดูยอดขาย',
+    module: 'SALES',
+    description: 'Allows user to view recorded daily sales',
+  },
+  {
+    code: PERMISSION_CODES.SALES_CREATE,
+    name: 'บันทึกยอดขายและตัดสต๊อก',
+    module: 'SALES',
+    description:
+      'Allows user to import or enter daily sales, which deducts stock by recipe',
+  },
+  {
+    code: PERMISSION_CODES.SALES_CANCEL,
+    name: 'ยกเลิกยอดขาย',
+    module: 'SALES',
+    description: 'Allows user to cancel a sales day and return its stock',
+  },
+  {
+    code: PERMISSION_CODES.LINE_MANAGE,
+    name: 'ตั้งค่าสรุปเข้า LINE',
+    module: 'LINE',
+    description: 'Allows user to choose what is sent to LINE, when and to whom',
   },
 
   {

@@ -33,6 +33,10 @@ import { ReportsModule } from './reports/reports.module';
 import { ProductionModule } from './production/production.module';
 import { ImportsModule } from './imports/imports.module';
 import { ExportModule } from './export/export.module';
+import { BarcodesModule } from './barcodes/barcodes.module';
+import { LineModule } from './line/line.module';
+import { RecipesModule } from './recipes/recipes.module';
+import { SalesModule } from './sales/sales.module';
 import { HelpModule } from './help/help.module';
 
 @Module({
@@ -68,6 +72,10 @@ import { HelpModule } from './help/help.module';
     ImportsModule,
     ExportModule,
     HelpModule,
+    RecipesModule,
+    SalesModule,
+    BarcodesModule,
+    LineModule,
   ],
   controllers: [AppController],
   providers: [

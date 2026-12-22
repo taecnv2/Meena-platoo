@@ -16,6 +16,7 @@ import {
 } from '../requisitions/schemas/requisition.schema';
 import {
   IN_MOVEMENT_TYPES,
+  type MovementType,
   OUT_MOVEMENT_TYPES,
   StockMovement,
   StockMovementDocument,
@@ -179,6 +180,25 @@ export interface CostReport {
   trend: Array<{ date: string; cost: number }>;
 }
 
+/** Goods used or sold; a cancelled sales day is subtracted again (SIGNED_USAGE_COST). */
+const USAGE_MOVEMENT_TYPES: MovementType[] = [
+  'STOCK_OUT',
+  'AUTO_DEDUCTION',
+  'AUTO_DEDUCTION_CANCEL',
+];
+const COST_MOVEMENT_TYPES: MovementType[] = [
+  ...USAGE_MOVEMENT_TYPES,
+  'WASTE',
+  'ADJUSTMENT_OUT',
+];
+const IS_CANCEL = { $eq: ['$movementType', 'AUTO_DEDUCTION_CANCEL'] };
+const SIGNED_USAGE_COST = {
+  $cond: [IS_CANCEL, { $multiply: ['$totalCost', -1] }, '$totalCost'],
+};
+const USAGE_TYPE_LABEL = {
+  $cond: [IS_CANCEL, 'AUTO_DEDUCTION', '$movementType'],
+};
+
 @Injectable()
 export class ReportsService {
   constructor(
@@ -248,14 +268,14 @@ export class ReportsService {
       }>([
         {
           $match: {
-            movementType: 'STOCK_OUT',
+            movementType: { $in: USAGE_MOVEMENT_TYPES },
             createdAt: { $gte: range.from, $lte: range.to },
           },
         },
         {
           $group: {
             _id: '$zoneId',
-            value: { $sum: '$totalCost' },
+            value: { $sum: SIGNED_USAGE_COST },
           },
         },
       ]),
@@ -963,7 +983,7 @@ export class ReportsService {
   ): Promise<CostReport> {
     const range = this.resolveActivityRange(dateFrom, dateTo);
     const match: Record<string, unknown> = {
-      movementType: { $in: ['STOCK_OUT', 'WASTE', 'ADJUSTMENT_OUT'] },
+      movementType: { $in: COST_MOVEMENT_TYPES },
       createdAt: { $gte: range.from, $lte: range.to },
     };
     if (zoneId) {
@@ -981,20 +1001,28 @@ export class ReportsService {
         { $match: match },
         {
           $facet: {
-            total: [{ $group: { _id: null, total: { $sum: '$totalCost' } } }],
+            total: [
+              { $group: { _id: null, total: { $sum: SIGNED_USAGE_COST } } },
+            ],
             byIngredient: [
               {
-                $group: { _id: '$ingredientId', cost: { $sum: '$totalCost' } },
+                $group: {
+                  _id: '$ingredientId',
+                  cost: { $sum: SIGNED_USAGE_COST },
+                },
               },
               { $sort: { cost: -1 } },
               { $limit: 10 },
             ],
             byZone: [
-              { $group: { _id: '$zoneId', cost: { $sum: '$totalCost' } } },
+              { $group: { _id: '$zoneId', cost: { $sum: SIGNED_USAGE_COST } } },
             ],
             byMovementType: [
               {
-                $group: { _id: '$movementType', cost: { $sum: '$totalCost' } },
+                $group: {
+                  _id: USAGE_TYPE_LABEL,
+                  cost: { $sum: SIGNED_USAGE_COST },
+                },
               },
             ],
             trend: [
@@ -1003,7 +1031,7 @@ export class ReportsService {
                   _id: {
                     $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
                   },
-                  cost: { $sum: '$totalCost' },
+                  cost: { $sum: SIGNED_USAGE_COST },
                 },
               },
               { $sort: { _id: 1 } },
@@ -1123,8 +1151,8 @@ export class ReportsService {
             { $group: { _id: null, total: { $sum: '$totalCost' } } },
           ],
           stockUsage: [
-            { $match: { movementType: 'STOCK_OUT' } },
-            { $group: { _id: null, total: { $sum: '$totalCost' } } },
+            { $match: { movementType: { $in: USAGE_MOVEMENT_TYPES } } },
+            { $group: { _id: null, total: { $sum: SIGNED_USAGE_COST } } },
           ],
           waste: [
             { $match: { movementType: 'WASTE' } },
@@ -1145,10 +1173,10 @@ export class ReportsService {
           cost: [
             {
               $match: {
-                movementType: { $in: ['STOCK_OUT', 'WASTE', 'ADJUSTMENT_OUT'] },
+                movementType: { $in: COST_MOVEMENT_TYPES },
               },
             },
-            { $group: { _id: null, total: { $sum: '$totalCost' } } },
+            { $group: { _id: null, total: { $sum: SIGNED_USAGE_COST } } },
           ],
           // Net change in stock value during the period (all IN types add, all OUT types
           // subtract). Deliberately built only from movements' own totalCost snapshots --

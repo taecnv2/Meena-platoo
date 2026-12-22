@@ -338,6 +338,8 @@ describe('ReportsService', () => {
       }>;
       expect(match.$match.movementType.$in).toEqual([
         'STOCK_OUT',
+        'AUTO_DEDUCTION',
+        'AUTO_DEDUCTION_CANCEL',
         'WASTE',
         'ADJUSTMENT_OUT',
       ]);

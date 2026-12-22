@@ -178,6 +178,7 @@ export const MOVEMENT_TYPES = [
   'ADJUSTMENT_OUT',
   'WASTE',
   'AUTO_DEDUCTION',
+  'AUTO_DEDUCTION_CANCEL',
   'PRODUCTION_IN',
   'PRODUCTION_OUT',
   'UNIT_CHANGE_IN',
@@ -491,6 +492,13 @@ export const AUDIT_ACTIONS = [
   'STOCK_SETTINGS_UPDATED',
   'STOCK_COUNT_APPROVED',
   'STOCK_COUNT_REJECTED',
+  'RECIPE_CREATED',
+  'RECIPE_UPDATED',
+  'SALES_RECORDED',
+  'SALES_CANCELLED',
+  'BARCODE_LINKED',
+  'BARCODE_REMOVED',
+  'LINE_SETTINGS_UPDATED',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
@@ -526,6 +534,7 @@ export const NOTIFICATION_TYPES = [
   'STOCK_EXPIRING',
   'REORDER_DUE',
   'PRICE_UP',
+  'SALES_SHORTAGE',
 ] as const
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
 

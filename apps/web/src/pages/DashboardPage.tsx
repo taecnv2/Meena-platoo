@@ -31,6 +31,7 @@ const MOVEMENT_BADGE: Partial<Record<MovementType, BadgeColor>> = {
   TRANSFER_OUT: 'info',
   STOCK_OUT: 'warning',
   AUTO_DEDUCTION: 'warning',
+  AUTO_DEDUCTION_CANCEL: 'success',
   PRODUCTION_OUT: 'warning',
   ADJUSTMENT_OUT: 'warning',
   WASTE: 'danger',

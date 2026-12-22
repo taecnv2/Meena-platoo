@@ -12,6 +12,7 @@ export const MOVEMENT_TYPES = [
   'ADJUSTMENT_OUT',
   'WASTE',
   'AUTO_DEDUCTION',
+  'AUTO_DEDUCTION_CANCEL',
   'PRODUCTION_IN',
   'PRODUCTION_OUT',
   'UNIT_CHANGE_IN',
@@ -25,6 +26,7 @@ export const IN_MOVEMENT_TYPES: MovementType[] = [
   'TRANSFER_IN',
   'ADJUSTMENT_IN',
   'PRODUCTION_IN',
+  'AUTO_DEDUCTION_CANCEL',
   'UNIT_CHANGE_IN',
 ];
 export const OUT_MOVEMENT_TYPES: MovementType[] = [
@@ -49,6 +51,7 @@ export const REFERENCE_TYPES = [
   'PRODUCTION',
   'IMPORT',
   'UNIT_CHANGE',
+  'SALES',
 ] as const;
 export type ReferenceType = (typeof REFERENCE_TYPES)[number];
 

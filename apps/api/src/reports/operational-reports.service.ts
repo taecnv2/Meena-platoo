@@ -451,14 +451,19 @@ export class OperationalReportsService {
             received: {
               $sum: {
                 $cond: [
-                  { $in: ['$movementType', IN_MOVEMENT_TYPES] },
+                  {
+                    $and: [
+                      { $in: ['$movementType', IN_MOVEMENT_TYPES] },
+                      { $ne: ['$movementType', 'AUTO_DEDUCTION_CANCEL'] },
+                    ],
+                  },
                   '$quantity',
                   0,
                 ],
               },
             },
-            sold: { $sum: { $cond: [isSale(), '$quantity', 0] } },
-            soldValue: { $sum: { $cond: [isSale(), '$totalCost', 0] } },
+            sold: { $sum: soldAmount('$quantity') },
+            soldValue: { $sum: soldAmount('$totalCost') },
             otherOut: {
               $sum: {
                 $cond: [
@@ -535,12 +540,34 @@ export class OperationalReportsService {
   }
 }
 
+/** Sold by hand (STOCK_OUT with reason SALE) or deducted from an entered sales day. */
 function isSale() {
   return {
-    $and: [
-      { $eq: ['$movementType', 'STOCK_OUT'] },
-      { $eq: ['$reason', 'SALE'] },
+    $or: [
+      {
+        $and: [
+          { $eq: ['$movementType', 'STOCK_OUT'] },
+          { $eq: ['$reason', 'SALE'] },
+        ],
+      },
+      { $eq: ['$movementType', 'AUTO_DEDUCTION'] },
     ],
+  };
+}
+
+/** `field` for sales, minus what cancelling a sales day gave back. */
+function soldAmount(field: string) {
+  return {
+    $switch: {
+      branches: [
+        { case: isSale(), then: field },
+        {
+          case: { $eq: ['$movementType', 'AUTO_DEDUCTION_CANCEL'] },
+          then: { $multiply: [field, -1] },
+        },
+      ],
+      default: 0,
+    },
   };
 }
 

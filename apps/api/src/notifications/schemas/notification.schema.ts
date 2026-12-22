@@ -24,6 +24,7 @@ export const NOTIFICATION_TYPES = [
   'STOCK_EXPIRING',
   'REORDER_DUE',
   'PRICE_UP',
+  'SALES_SHORTAGE',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

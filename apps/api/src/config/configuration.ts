@@ -17,6 +17,11 @@ export interface AppConfig {
     anthropicApiKey: string;
     aiModel: string;
   };
+  line: {
+    /** Messaging API channel; empty = the LINE summary stays off. */
+    channelAccessToken: string;
+    channelSecret: string;
+  };
   seed: {
     ownerUsername: string;
     ownerEmail: string;
@@ -43,6 +48,10 @@ export default (): AppConfig => ({
   help: {
     anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? '',
     aiModel: process.env.HELP_AI_MODEL ?? 'claude-opus-5-5',
+  },
+  line: {
+    channelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN ?? '',
+    channelSecret: process.env.LINE_CHANNEL_SECRET ?? '',
   },
   seed: {
     ownerUsername: process.env.SEED_OWNER_USERNAME ?? 'owner',

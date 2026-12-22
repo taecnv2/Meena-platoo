@@ -210,6 +210,9 @@ export function StockOutPage() {
                 </button>
               ))}
             </div>
+            {reason === 'KITCHEN_USE' || reason === 'SALE' ? (
+              <p className="text-sm text-text-secondary">ถ้าร้านบันทึกยอดขายในระบบ ของที่อยู่ในสูตรถูกตัดให้แล้ว ไม่ต้องจ่ายซ้ำที่นี่</p>
+            ) : null}
           </fieldset>
 
           {lines.length > 0 ? (

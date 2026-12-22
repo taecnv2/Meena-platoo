@@ -48,6 +48,13 @@ import { LedgerReportPage } from '@/pages/reports/LedgerReportPage'
 import { SupplierStatementPage } from '@/pages/reports/SupplierStatementPage'
 import { ConsignmentReportPage } from '@/pages/reports/ConsignmentReportPage'
 import { ImportIngredientsPage } from '@/pages/master-data/ImportIngredientsPage'
+import { RecipesPage } from '@/pages/master-data/RecipesPage'
+import { SalesPage } from '@/pages/sales/SalesPage'
+import { ManualSalesPage } from '@/pages/sales/ManualSalesPage'
+import { MenuProfitPage } from '@/pages/reports/MenuProfitPage'
+import { UsageVariancePage } from '@/pages/reports/UsageVariancePage'
+import { ScanPage } from '@/pages/inventory/ScanPage'
+import { LineSettingsPage } from '@/pages/management/LineSettingsPage'
 import { ProductionPage } from '@/pages/production/ProductionPage'
 import { UsersPage } from '@/pages/management/UsersPage'
 import { RolesPage } from '@/pages/management/RolesPage'
@@ -84,6 +91,7 @@ export function AppRouter() {
       <Route element={<ProtectedRoute permission={PERMISSIONS.INVENTORY_CREATE} />}>
         <Route path="/inventory/stock-in" element={<StockInPage />} />
         <Route path="/inventory/stock-out" element={<StockOutPage />} />
+        <Route path="/inventory/scan" element={<ScanPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.INVENTORY_ADJUST} />}>
         <Route path="/inventory/adjust" element={<AdjustmentPage />} />
@@ -98,6 +106,13 @@ export function AppRouter() {
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.STOCK_COUNT_CREATE} />}>
         <Route path="/stock-counts/new" element={<CountSheetPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute permission={PERMISSIONS.SALES_READ} />}>
+        <Route path="/sales" element={<SalesPage />} />
+      </Route>
+      <Route element={<ProtectedRoute permission={PERMISSIONS.SALES_CREATE} />}>
+        <Route path="/sales/manual" element={<ManualSalesPage />} />
       </Route>
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.REQUISITION_READ} />}>
@@ -131,6 +146,8 @@ export function AppRouter() {
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.REPORTS_READ} />}>
         <Route path="/reports/ledger" element={<LedgerReportPage />} />
+        <Route path="/reports/menu-profit" element={<MenuProfitPage />} />
+        <Route path="/reports/usage-variance" element={<UsageVariancePage />} />
         <Route path="/reports/supplier-statement" element={<SupplierStatementPage />} />
         <Route path="/reports/consignment" element={<ConsignmentReportPage />} />
         <Route path="/reports/inventory" element={<InventoryReportPage />} />
@@ -148,6 +165,9 @@ export function AppRouter() {
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_UPDATE} />}>
         <Route path="/master-data/pricing" element={<PricingPage />} />
         <Route path="/master-data/order-setup" element={<OrderSetupPage />} />
+      </Route>
+      <Route element={<ProtectedRoute permission={PERMISSIONS.RECIPES_READ} />}>
+        <Route path="/master-data/recipes" element={<RecipesPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_IMPORT} />}>
         <Route path="/master-data/import" element={<ImportIngredientsPage />} />
@@ -170,6 +190,9 @@ export function AppRouter() {
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.ROLES_READ} />}>
         <Route path="/management/roles" element={<RolesPage />} />
+      </Route>
+      <Route element={<ProtectedRoute permission={PERMISSIONS.LINE_MANAGE} />}>
+        <Route path="/management/line" element={<LineSettingsPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.AUDIT_READ} />}>
         <Route path="/management/audit-logs" element={<AuditLogListPage />} />
