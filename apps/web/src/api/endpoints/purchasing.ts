@@ -1,4 +1,5 @@
 import { axiosClient } from '../axiosClient'
+import { downloadFile } from '../downloadFile'
 import type { PurchaseOrder, PurchaseOrderStatus } from '@/types/entities'
 
 export interface CreatePurchaseOrderPayload {
@@ -50,6 +51,8 @@ export const purchasingApi = {
   reschedule: (id: string, payload: { expectedOn: string; reason?: string }) =>
     axiosClient.patch<PurchaseOrder>(`/purchasing/${id}/expected-date`, payload).then((response) => response.data),
   get: (id: string) => axiosClient.get<PurchaseOrder>(`/purchasing/${id}`).then((response) => response.data),
+  /** The PDF for the supplier; only for an approved order that is not fully received. */
+  downloadDocument: (id: string) => downloadFile(`/purchasing/${id}/document`, {}),
   create: (payload: CreatePurchaseOrderPayload) =>
     axiosClient.post<PurchaseOrder>('/purchasing', payload).then((response) => response.data),
   submit: (id: string) =>

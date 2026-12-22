@@ -18,7 +18,9 @@ import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/
 import { useUserNames } from '@/hooks/useUserNames'
 import { IngredientLink, SupplierLink } from '@/components/DetailLink'
 import { RescheduleModal } from './components/RescheduleModal'
-import { describeDueDate, orderTotal } from './components/orderFigures'
+import { SendToSupplierModal } from './components/SendToSupplierModal'
+import { describeDueDate, isWaiting, orderTotal } from './components/orderFigures'
+import { buildSupplierMessage } from './components/supplierMessage'
 import type { PurchaseOrderItem } from '@/types/entities'
 import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
 import { useSaveAction } from '@/hooks/useSaveAction'
@@ -39,6 +41,7 @@ export function PurchaseOrderDetailPage() {
   const [isClosingShortage, setIsClosingShortage] = useState(false)
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
   const [isRescheduling, setIsRescheduling] = useState(false)
+  const [isSending, setIsSending] = useState(false)
 
   const {
     data: purchaseOrder,
@@ -50,9 +53,9 @@ export function PurchaseOrderDetailPage() {
     queryFn: () => purchasingApi.get(id as string),
     enabled: Boolean(id),
   })
-  const { byId: ingredientById } = useIngredients()
+  const { rows: ingredients, byId: ingredientById, nameOf: ingredientName } = useIngredients()
   const { names: supplierMap } = useSuppliers()
-  const { byId: unitById, byCode: unitByCode } = useUnits()
+  const { rows: units, byId: unitById, byCode: unitByCode } = useUnits()
 
   /** Display name of the unit a PO line was ordered in (ลัง, กก. ...), falling back to the stored code. */
   const lineUnitName = (item: PurchaseOrderItem) =>
@@ -161,7 +164,13 @@ export function PurchaseOrderDetailPage() {
               ปฏิเสธ
             </Button>
           ) : null}
-          {canReceive && ['APPROVED', 'PARTIALLY_RECEIVED'].includes(purchaseOrder.status) ? (
+          {canCreate && isWaiting(purchaseOrder) ? (
+            // The message needs every name, so wait for the lists.
+            <Button variant="secondary" disabled={!ingredients || !units} onClick={() => setIsSending(true)}>
+              ส่งให้ Supplier
+            </Button>
+          ) : null}
+          {canReceive && isWaiting(purchaseOrder) ? (
             <LinkButton to={`/purchasing/${purchaseOrder._id}/receive`}>รับสินค้า</LinkButton>
           ) : null}
           {canReceive && purchaseOrder.status === 'PARTIALLY_RECEIVED' ? (
@@ -286,6 +295,15 @@ export function PurchaseOrderDetailPage() {
         onConfirm={() => void handleCancel()}
         onCancel={() => setIsConfirmingCancel(false)}
       />
+
+      {isSending ? (
+        <SendToSupplierModal
+          order={purchaseOrder}
+          supplierName={supplierMap.get(purchaseOrder.supplierId) ?? 'Supplier'}
+          message={buildSupplierMessage(purchaseOrder, { ingredient: ingredientName, unit: lineUnitName })}
+          onClose={() => setIsSending(false)}
+        />
+      ) : null}
 
       {isRescheduling ? <RescheduleModal order={purchaseOrder} onClose={() => setIsRescheduling(false)} /> : null}
 

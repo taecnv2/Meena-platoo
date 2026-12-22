@@ -1,4 +1,4 @@
-import type { PermissionCode } from '@/constants/permissions'
+import { PERMISSIONS, type PermissionCode } from '@/constants/permissions'
 
 interface AnnouncementBase {
   /** `<date>-<slug>`. People's acknowledgements refer to it: never change one that has reached prod. */
@@ -24,6 +24,19 @@ export type Announcement =
  * This file is downloaded by every signed-in browser: nothing confidential.
  */
 export const ANNOUNCEMENTS: Announcement[] = [
+  {
+    id: '2026-12-23-send-to-supplier',
+    date: '2026-12-23',
+    kind: 'new',
+    title: 'ส่งใบสั่งซื้อให้ Supplier ได้จากหน้าใบสั่งซื้อ',
+    summary: 'ไม่ต้องพิมพ์รายการเองแล้ว ระบบเตรียมข้อความสำหรับวางใน LINE และใบสั่งซื้อ PDF ให้',
+    steps: [
+      'เปิดใบสั่งซื้อที่อนุมัติแล้ว กด ส่งให้ Supplier',
+      'กด คัดลอกข้อความ ไปวางในแชท หรือ ดาวน์โหลด PDF ที่มีราคา',
+    ],
+    permissions: [PERMISSIONS.PURCHASING_CREATE],
+    action: { label: 'เปิดใบสั่งซื้อ', path: '/purchasing' },
+  },
   {
     id: '2026-12-23-whats-new',
     date: '2026-12-23',

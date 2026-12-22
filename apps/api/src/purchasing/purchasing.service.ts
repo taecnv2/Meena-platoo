@@ -44,7 +44,7 @@ import {
 export const PURCHASE_ORDER_VIEWS = ['WAITING', 'OVERDUE'] as const;
 export type PurchaseOrderView = (typeof PURCHASE_ORDER_VIEWS)[number];
 
-const WAITING_STATUSES: PurchaseOrderStatus[] = [
+export const WAITING_STATUSES: PurchaseOrderStatus[] = [
   'APPROVED',
   'PARTIALLY_RECEIVED',
 ];
