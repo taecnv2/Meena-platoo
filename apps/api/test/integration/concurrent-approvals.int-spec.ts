@@ -27,6 +27,30 @@ function winners(results: Array<PromiseSettledResult<unknown>>): number {
 }
 
 describe('two people acting on the same document at once', () => {
+  /**
+   * Holds the next two reads of a document until both are done. Without this, a slow machine lets one
+   * person finish before the other has started, and nothing happens at once.
+   */
+  function bothReadFirst(name: string): void {
+    const model = testApp.connection.model(name) as unknown as {
+      findById: (id: string) => Promise<unknown>;
+    };
+    const read = model.findById.bind(model);
+    let reads = 0;
+    let release = () => {};
+    const bothRead = new Promise<void>((resolve) => (release = resolve));
+    const spy = jest.spyOn(model, 'findById').mockImplementation(async (id) => {
+      const document = await read(id);
+      reads += 1;
+      if (reads === 2) {
+        spy.mockRestore();
+        release();
+      }
+      await bothRead;
+      return document;
+    });
+  }
+
   let testApp: TestApp;
   let stock: StockFixture;
 
@@ -92,6 +116,7 @@ describe('two people acting on the same document at once', () => {
     it('deducts stock once when approved twice', async () => {
       const waste = await createWaste();
       const service = testApp.app.get(WasteService);
+      bothReadFirst(Waste.name);
       const results = await Promise.allSettled(
         [1, 2].map(() => service.approve(waste.id, stock.userId)),
       );
@@ -108,6 +133,7 @@ describe('two people acting on the same document at once', () => {
         const waste = await createWaste();
         const service = testApp.app.get(WasteService);
         const id = waste.id;
+        bothReadFirst(Waste.name);
         const results = await Promise.allSettled([
           service.approve(id, stock.userId),
           service.reject(id, { rejectionReason: 'ไม่จริง' }, stock.userId),
@@ -157,6 +183,7 @@ describe('two people acting on the same document at once', () => {
     it('hands the goods over once when fulfilled twice', async () => {
       const requisition = await createRequisition();
       const id = requisition.id;
+      bothReadFirst(Requisition.name);
       const results = await Promise.allSettled([handOver(id), handOver(id)]);
       expect(winners(results)).toBe(1);
       expect(await inWarehouse()).toBe(6);
@@ -168,6 +195,7 @@ describe('two people acting on the same document at once', () => {
     it('hands a part over once when it is sent twice at once', async () => {
       const requisition = await createRequisition();
       const id = requisition.id;
+      bothReadFirst(Requisition.name);
       const results = await Promise.allSettled([
         handOver(id, [1]),
         handOver(id, [1]),
@@ -230,6 +258,7 @@ describe('two people acting on the same document at once', () => {
     it('takes the delivery in once when received twice', async () => {
       const order = await createOrder();
       const id = order.id;
+      bothReadFirst(PurchaseOrder.name);
       const results = await Promise.allSettled([receive(id), receive(id)]);
       expect(winners(results)).toBe(1);
       expect(await inWarehouse()).toBe(15);
@@ -241,6 +270,7 @@ describe('two people acting on the same document at once', () => {
     it('takes a part in once when it is sent twice at once', async () => {
       const order = await createOrder();
       const id = order.id;
+      bothReadFirst(PurchaseOrder.name);
       const results = await Promise.allSettled([
         receive(id, 2),
         receive(id, 2),
