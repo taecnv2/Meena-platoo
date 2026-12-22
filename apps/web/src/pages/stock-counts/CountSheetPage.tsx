@@ -23,6 +23,7 @@ import type { Ingredient, Unit } from '@/types/entities'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { getBaseUnitName, getLargestPackUnit } from '@/utils/ingredientFormat'
+import { useOnce } from '@/hooks/useOnce'
 
 /** Both empty = not counted yet, which is different from counting 0. */
 interface CountEntry {
@@ -104,6 +105,7 @@ export function CountSheetPage() {
 }
 
 function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf?: string; draftKey: string }) {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -157,7 +159,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
   const setEntry = (id: string, patch: Partial<CountEntry>) =>
     setDraft((prev) => ({ ...prev, entries: { ...prev.entries, [id]: { ...(prev.entries[id] ?? EMPTY_ENTRY), ...patch } } }))
 
-  const submit = async () => {
+  const submit = once(async () => {
     setIsSaving(true)
     try {
       const created = await stockCountsApi.create({
@@ -177,7 +179,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
       setIsSaving(false)
       setIsConfirming(false)
     }
-  }
+  })
 
   return (
     <>

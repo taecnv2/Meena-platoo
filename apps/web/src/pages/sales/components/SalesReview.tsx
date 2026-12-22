@@ -27,6 +27,7 @@ import { getUnitOptions } from '@/utils/units'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { useOnce } from '@/hooks/useOnce'
 
 interface SalesReviewProps {
   payload: SalesPayload
@@ -35,6 +36,7 @@ interface SalesReviewProps {
 
 /** Shows what each sold name means and what will be taken from stock; nothing changes until confirmed. */
 export function SalesReview({ payload, onRecorded }: SalesReviewProps) {
+  const once = useOnce()
   const toast = useToast()
   const queryClient = useQueryClient()
   const canSeeRecipes = usePermission(PERMISSIONS.RECIPES_READ)
@@ -115,7 +117,7 @@ export function SalesReview({ payload, onRecorded }: SalesReviewProps) {
   const isBlocked = data.unresolved > 0 || pending.length > 0 || data.existingId !== null
   const unitOf = (row: SalesDeduction) => getBaseUnitName(ingredientMap.get(row.ingredientId), units)
 
-  const save = async () => {
+  const save = once(async () => {
     setIsSaving(true)
     try {
       await salesApi.create(request)
@@ -127,7 +129,7 @@ export function SalesReview({ payload, onRecorded }: SalesReviewProps) {
       setIsSaving(false)
       await invalidateAfter(queryClient, 'salesChanged', 'stockChanged')
     }
-  }
+  })
 
   return (
     <>

@@ -41,6 +41,7 @@ import {
 } from './receiveLines'
 import { ReceiveLineRow } from './components/ReceiveLineRow'
 import { toDateParams } from '@/utils/dateRange'
+import { useOnce } from '@/hooks/useOnce'
 
 const RECEIVABLE_STATUSES = ['APPROVED', 'PARTIALLY_RECEIVED']
 
@@ -94,6 +95,7 @@ export function StockInPage() {
 }
 
 function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderLines?: ReceiveLine[] }) {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -188,7 +190,7 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
   const grandTotal = lines.reduce((sum, line) => sum + lineTotal(line), 0)
   const canSubmit = arrivedOrderLines.length + extraLines.length > 0
 
-  const save = async () => {
+  const save = once(async () => {
     setShowErrors(true)
     if (hasErrors || !zoneId || !canSubmit) {
       return
@@ -246,7 +248,7 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
       setIsSaving(false)
       await invalidateAfter(queryClient, 'stockChanged', 'purchaseChanged')
     }
-  }
+  })
 
   const historyColumns: Array<DataTableColumn<StockMovement>> = [
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },

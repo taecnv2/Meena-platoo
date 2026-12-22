@@ -33,6 +33,7 @@ import { getUnitOptions } from '@/utils/units'
 import { STOCK_OUT_REASONS, type StockOutReason } from '@/types/entities'
 import { useIngredients, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { useOnce } from '@/hooks/useOnce'
 
 type Mode = 'IN' | 'OUT' | 'COUNT'
 
@@ -76,6 +77,7 @@ export function ScanPage() {
 }
 
 function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -166,7 +168,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
 
   const isBad = (line: ScanLine) => line.quantity.trim() === '' || (mode === 'COUNT' ? !(Number(line.quantity) >= 0) : !(Number(line.quantity) > 0))
 
-  const save = async () => {
+  const save = once(async () => {
     setShowErrors(true)
     if (!zoneId || lines.length === 0 || lines.some(isBad)) {
       return
@@ -206,7 +208,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
       setIsSaving(false)
       await invalidateAfter(queryClient, 'stockChanged')
     }
-  }
+  })
 
   return (
     <>

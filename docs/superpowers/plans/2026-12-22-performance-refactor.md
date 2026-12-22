@@ -1,6 +1,6 @@
 # แผน Performance + Refactor + Rules (Full stack)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** ทำให้ระบบเร็วขึ้นและยังเร็วเมื่อข้อมูลโต พร้อมลดโค้ดซ้ำทั้ง FE/BE และมี rules ที่กันไม่ให้ปัญหาเดิมกลับมา
 
@@ -129,8 +129,8 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `resolveZoneIds(user: RequestUser, zoneId?: string): string[] | undefined` (`undefined` = ทุกโซน)
 
-- [ ] test: ผู้ใช้โซน A ขอโซน B ได้ 403 ทั้งดูและ export, ไม่ส่ง `zoneId` ได้เฉพาะโซน A, Owner ได้ทั้งหมด
-- [ ] ใส่ `@ZoneScope({ source: 'query', field: 'zoneId', optional: true })` ทุก endpoint ที่รับ `zoneId` รวม export แล้วส่ง `zoneIds` ต่อให้ service
+- [x] test: ผู้ใช้โซน A ขอโซน B ได้ 403 ทั้งดูและ export, ไม่ส่ง `zoneId` ได้เฉพาะโซน A, Owner ได้ทั้งหมด
+- [x] ใส่ `@ZoneScope({ source: 'query', field: 'zoneId', optional: true })` ทุก endpoint ที่รับ `zoneId` รวม export แล้วส่ง `zoneIds` ต่อให้ service
 
 ### Task 5: แยก bundle ตามหน้า
 
@@ -150,9 +150,9 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `queryKeys`, `useIngredients()`, `useUnits()`, `useZones()`, `useSuppliers()`, `useCategories()` (คืน `{ rows, byId, nameOf, isLoading, error, refetch }`), `invalidateAfter(client, event)` โดย `event: 'stockChanged' | 'requisitionChanged' | 'purchaseChanged' | 'wasteChanged' | 'countChanged' | 'salesChanged' | 'masterDataChanged'`
 
-- [ ] test: `stockChanged` ครอบคลุม `inventory`, `stock-movements`, `dashboard`, `insights`, `procurement`, `reports`, `ingredients` (ต้นทุนเฉลี่ยเปลี่ยนเมื่อรับของ)
-- [ ] master data ใช้ `staleTime` 5 นาที ข้อมูลสต๊อกคง 30 วิ
-- [ ] เปลี่ยนทีละโดเมน จน `grep "queryKey: \['ingredients'\]"` เหลือเฉพาะ hook และคงเงื่อนไข permission เดิมไว้
+- [x] test: `stockChanged` ครอบคลุม `inventory`, `stock-movements`, `dashboard`, `insights`, `procurement`, `reports`, `ingredients` (ต้นทุนเฉลี่ยเปลี่ยนเมื่อรับของ)
+- [x] master data ใช้ `staleTime` 5 นาที ข้อมูลสต๊อกคง 30 วิ
+- [x] เปลี่ยนทีละโดเมน จน `grep "queryKey: \['ingredients'\]"` เหลือเฉพาะ hook และคงเงื่อนไข permission เดิมไว้
 
 ### Task 7: ตัวเลขรออนุมัติแบบเบา
 
@@ -187,9 +187,9 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Files:** Modify `components/DataTable.tsx`, `index.css` · Create `hooks/useMediaQuery.ts` · Test `components/DataTable.test.tsx`
 
-- [ ] test: 120 แถว render 50 แถวชุดเดียว กด "แสดงเพิ่ม" ได้ 100
-- [ ] render ตารางหรือการ์ดอย่างใดอย่างหนึ่งตามจอ (`min-width: 640px`) และตอนพิมพ์ต้องได้ตารางครบทุกแถว
-- [ ] การ์ดในรายการใช้พื้นทึบสีเดียวกันแทน blur ส่วน `Card`, `Modal`, เมนู คง `glass` เดิม แสดงภาพเทียบก่อน merge
+- [x] test: 120 แถว render 50 แถวชุดเดียว กด "แสดงเพิ่ม" ได้ 100
+- [x] render ตารางหรือการ์ดอย่างใดอย่างหนึ่งตามจอ (`min-width: 640px`) และตอนพิมพ์ต้องได้ตารางครบทุกแถว
+- [x] การ์ดในรายการใช้พื้นทึบสีเดียวกันแทน blur ส่วน `Card`, `Modal`, เมนู คง `glass` เดิม แสดงภาพเทียบก่อน merge
 
 ### Task 11: Helper กลางฝั่ง API
 
@@ -197,16 +197,16 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `round2(value)`, `round4(value)`, `isDuplicateKeyError(error: unknown): boolean`, `createWithCode<T>(options: { prefix: 'PO' | 'REQ' | 'PRD' | string; count: (pattern: RegExp) => Promise<number>; create: (code: string) => Promise<T>; conflictMessage: string }): Promise<T>`
 
-- [ ] ย้ายสำเนาเดิมทั้งหมดมาใช้ของกลาง คงรูปแบบ `PREFIX-ปี-0001`, จำนวน retry และข้อความเดิม ใน `createWithCode` ต้อง retry เฉพาะ error จากการสร้างเอกสาร ไม่รวมการแจ้งเตือน/audit ที่ตามมา
-- [ ] คงการปัดแบบอื่น (9 ตำแหน่งใน `base-unit-change.util`, เปอร์เซ็นต์) ไว้ที่เดิม
+- [x] ย้ายสำเนาเดิมทั้งหมดมาใช้ของกลาง คงรูปแบบ `PREFIX-ปี-0001`, จำนวน retry และข้อความเดิม ใน `createWithCode` ต้อง retry เฉพาะ error จากการสร้างเอกสาร ไม่รวมการแจ้งเตือน/audit ที่ตามมา
+- [x] คงการปัดแบบอื่น (9 ตำแหน่งใน `base-unit-change.util`, เปอร์เซ็นต์) ไว้ที่เดิม
 
 ### Task 12: แยก `reports.service.ts`
 
 **Files:** Create `reports/services/{zone,requisition,inventory,purchase,waste,cost,comparison}-report.service.ts`, `reports/report-period.util.ts`, `reports/dto/report-query.dto.ts` · Modify `reports.controller.ts`, `reports.module.ts`
 
-- [ ] ย้ายทีละรายงานพร้อม test เดิม ห้ามแก้ aggregation ระหว่างย้าย แล้วลบ `reports.service.ts`
-- [ ] DTO ตรวจ `dateFrom`, `dateTo` ด้วย `IsCalendarDate` และ id ด้วย `IsMongoId` แทน `@Query` ทีละตัว
-- [ ] เทียบ JSON ทุก endpoint ก่อน/หลังบนข้อมูลชุดเดียวกัน ต้องเหมือนกันทุก byte
+- [x] ย้ายทีละรายงานพร้อม test เดิม ห้ามแก้ aggregation ระหว่างย้าย แล้วลบ `reports.service.ts`
+- [x] DTO ตรวจ `dateFrom`, `dateTo` ด้วย `IsCalendarDate` และ id ด้วย `IsMongoId` แทน `@Query` ทีละตัว
+- [x] เทียบ JSON ทุก endpoint ก่อน/หลังบนข้อมูลชุดเดียวกัน ต้องเหมือนกันทุก byte
 
 ### Task 13: Hook และ component กลางฝั่งเว็บ
 
@@ -217,9 +217,9 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 - `<StatusBadge status />`, `<RowAction icon tone onClick>`, `<ReportToolbar range onRangeChange zone? supplier? onExport? />`
 - `toDateParams(range: DateRangeValue): { dateFrom?: string; dateTo?: string }`
 
-- [ ] test `useSaveAction`: กดสองครั้งติดกันเรียก action ครั้งเดียว, error แสดงข้อความจาก `getErrorMessage`, invalidate เมื่อสำเร็จ
-- [ ] ย้าย `getBaseUnitName`, `buildUnitNameByCode` และ helper ที่หลายโดเมนใช้จาก `pages/inventory/components/inventoryFormat.ts` ไป `utils/ingredientFormat.ts`
-- [ ] แปลงหน้ารายงานทั้งหมดไปใช้ `ReportToolbar` และ `toDateParams`
+- [x] test `useSaveAction`: กดสองครั้งติดกันเรียก action ครั้งเดียว, error แสดงข้อความจาก `getErrorMessage`, invalidate เมื่อสำเร็จ
+- [x] ย้าย `getBaseUnitName`, `buildUnitNameByCode` และ helper ที่หลายโดเมนใช้จาก `pages/inventory/components/inventoryFormat.ts` ไป `utils/ingredientFormat.ts`
+- [x] แปลงหน้ารายงานทั้งหมดไปใช้ `ReportToolbar` และ `toDateParams`
 
 ### Task 14: หน้า master data
 
@@ -227,24 +227,24 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `useCrudEditor<T extends { _id: string }, V>({ form, emptyValues, toValues, create, update, invalidate, messages })` คืน `{ editing, openCreate, openEdit, close, submit, isSaving }`
 
-- [ ] เริ่มที่ Units และ Categories ตรวจ เพิ่ม/แก้/ปิดโดยไม่บันทึก/รหัสซ้ำ แล้วจึงทำหน้าที่เหลือ
-- [ ] `IngredientsPage` ซับซ้อนกว่า ใช้เฉพาะ `FormModal` ไม่ฝืนเข้า hook
-- [ ] ไม่ทำ "หน้า CRUD สำเร็จรูป" ที่รับ config ทั้งหน้า และไม่ทำ base class ฝั่ง API สำหรับ units/categories เพราะแต่ละตัวยาวแค่ราว 50 บรรทัด อ่านตรง ๆ ง่ายกว่า
+- [x] เริ่มที่ Units และ Categories ตรวจ เพิ่ม/แก้/ปิดโดยไม่บันทึก/รหัสซ้ำ แล้วจึงทำหน้าที่เหลือ
+- [x] `IngredientsPage` ซับซ้อนกว่า ใช้เฉพาะ `FormModal` ไม่ฝืนเข้า hook
+- [x] ไม่ทำ "หน้า CRUD สำเร็จรูป" ที่รับ config ทั้งหน้า และไม่ทำ base class ฝั่ง API สำหรับ units/categories เพราะแต่ละตัวยาวแค่ราว 50 บรรทัด อ่านตรง ๆ ง่ายกว่า
 
 ### Task 15: แตกหน้าใหญ่
 
 **Files:** `StockInPage` (695 บรรทัด), `DashboardPage`, `ProductionForm`, `RecipesPage`, `CreateRequisitionPage`, `RequisitionDetailPage`, `StockOutPage`
 
-- [ ] แยกตรรกะคำนวณเป็นไฟล์ pure เช่น `pages/inventory/receiveLines.ts` (`quantityError`, `expiryError`, `shortLines`, `lineTotal`) เขียน test ก่อนย้าย แล้วแยก UI เป็น `ReceiveLineRow`, `ReceiveSummary`, `ReceiveHistory`
-- [ ] คงกรณีบันทึกครึ่งเดียว: รับ PO สำเร็จแต่ของนอกใบล้ม ต้องเหลือเฉพาะของนอกใบ ห้ามรับ PO ซ้ำ
-- [ ] ทำ PR ละหน้า ตรวจใน browser pane ทั้งสองขนาดจอ
+- [x] แยกตรรกะคำนวณเป็นไฟล์ pure เช่น `pages/inventory/receiveLines.ts` (`quantityError`, `expiryError`, `shortLines`, `lineTotal`) เขียน test ก่อนย้าย แล้วแยก UI เป็น `ReceiveLineRow`, `ReceiveSummary`, `ReceiveHistory`
+- [x] คงกรณีบันทึกครึ่งเดียว: รับ PO สำเร็จแต่ของนอกใบล้ม ต้องเหลือเฉพาะของนอกใบ ห้ามรับ PO ซ้ำ
+- [x] ทำ PR ละหน้า ตรวจใน browser pane ทั้งสองขนาดจอ
 
 ### Task 16: Rules และเอกสาร
 
-- [ ] ใส่ rules ในหัวข้อ 4 ลง `CLAUDE.md` **พร้อม PR ที่ทำให้กฎนั้นเป็นจริง** ไม่ใส่ล่วงหน้า
-- [ ] ย้ายรายละเอียดรายโมดูลจาก `CLAUDE.md` (23 kB ถูกโหลดทุก session) ไป `apps/api/CLAUDE.md` และ `apps/web/CLAUDE.md` ให้ไฟล์ root เหลือคำสั่ง, กฎข้ามแอป และ environment โดยไม่ทิ้งเนื้อหา
-- [ ] แปลงกฎที่เครื่องตรวจได้เป็น lint: ESLint `no-restricted-syntax` สำหรับ `getFullYear/getMonth/getDate/setHours`, oxlint ห้าม import ข้ามโดเมนจาก `@/pages/*`
-- [ ] ถ้าหน้าจอเปลี่ยน อัปเดต `docs/USER_GUIDE.md` และบทความ help ที่คู่กัน
+- [x] ใส่ rules ในหัวข้อ 4 ลง `CLAUDE.md` **พร้อม PR ที่ทำให้กฎนั้นเป็นจริง** ไม่ใส่ล่วงหน้า
+- [x] ย้ายรายละเอียดรายโมดูลจาก `CLAUDE.md` (23 kB ถูกโหลดทุก session) ไป `apps/api/CLAUDE.md` และ `apps/web/CLAUDE.md` ให้ไฟล์ root เหลือคำสั่ง, กฎข้ามแอป และ environment โดยไม่ทิ้งเนื้อหา
+- [x] แปลงกฎที่เครื่องตรวจได้เป็น lint: ESLint `no-restricted-syntax` สำหรับ `getFullYear/getMonth/getDate/setHours`, oxlint ห้าม import ข้ามโดเมนจาก `@/pages/*`
+- [x] ถ้าหน้าจอเปลี่ยน อัปเดต `docs/USER_GUIDE.md` และบทความ help ที่คู่กัน
 
 ---
 

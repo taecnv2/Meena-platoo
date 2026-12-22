@@ -23,6 +23,7 @@ import { getUnitOptions } from '@/utils/units'
 import { LastPriceHint } from './components/LastPriceHint'
 import { PageHeader } from '@/components/PageHeader'
 import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
+import { useOnce } from '@/hooks/useOnce'
 
 const formSchema = z.object({
   supplierId: z.string().min(1, 'กรุณาเลือก Supplier'),
@@ -48,6 +49,7 @@ type FormValues = z.infer<typeof formSchema>
 const EMPTY_ITEM = { ingredientId: '', unitId: '', orderedQuantity: '' as unknown as number, unitCost: '' as unknown as number }
 
 export function CreatePurchaseOrderPage() {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -100,7 +102,7 @@ export function CreatePurchaseOrderPage() {
   }
   const grandTotal = fields.reduce((sum, _field, index) => sum + lineTotal(index), 0)
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = once(async (values: FormValues) => {
     try {
       const purchaseOrder = await purchasingApi.create({
         supplierId: values.supplierId,
@@ -118,7 +120,7 @@ export function CreatePurchaseOrderPage() {
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }
-  }
+  })
 
   return (
     <div className="flex flex-col gap-4">

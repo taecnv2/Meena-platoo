@@ -34,6 +34,7 @@ import { invalidateAfter } from '@/api/invalidation'
 import { useResetUnitOnIngredientChange } from '@/hooks/useResetUnitOnIngredientChange'
 import { getBaseUnitName } from '@/utils/ingredientFormat'
 import { toDateParams } from '@/utils/dateRange'
+import { useOnce } from '@/hooks/useOnce'
 
 const formSchema = z.object({
   fromZoneId: z.string().min(1, 'กรุณาเลือกโซนต้นทาง'),
@@ -45,6 +46,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>
 
 export function TransfersPage() {
+  const once = useOnce()
   const queryClient = useQueryClient()
   const toast = useToast()
   const userNames = useUserNames()
@@ -92,7 +94,7 @@ export function TransfersPage() {
     setIsCreating(true)
   }
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = once(async (values: FormValues) => {
     if (isTooMuch) {
       return
     }
@@ -108,7 +110,7 @@ export function TransfersPage() {
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }
-  }
+  })
 
   const columns: Array<DataTableColumn<Transfer>> = [
     { key: 'date', header: 'วันที่', className: 'whitespace-nowrap', render: (row) => formatShortDateTime(row.createdAt) },

@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { useResetUnitOnIngredientChange } from '@/hooks/useResetUnitOnIngredientChange'
+import { useOnce } from '@/hooks/useOnce'
 
 const formSchema = z.object({
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
@@ -28,6 +29,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>
 
 export function AdjustmentPage() {
+  const once = useOnce()
   const toast = useToast()
   const queryClient = useQueryClient()
   const accessibleZoneIds = useAccessibleZoneIds()
@@ -50,7 +52,7 @@ export function AdjustmentPage() {
   const quantityDelta = Number(watch('quantityDelta')) || 0
   useResetUnitOnIngredientChange(selectedIngredient, units, (unitId) => setValue('unitId', unitId))
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = once(async (values: FormValues) => {
     try {
       await inventoryApi.adjust({
         ingredientId: values.ingredientId,
@@ -66,7 +68,7 @@ export function AdjustmentPage() {
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }
-  }
+  })
 
   return (
     <div className="flex flex-col gap-4">

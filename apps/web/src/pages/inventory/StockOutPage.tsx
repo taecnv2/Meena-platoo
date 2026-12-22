@@ -28,6 +28,7 @@ import { invalidateAfter } from '@/api/invalidation'
 import { formatKeyedQuantity, formatMovementReason, formatWeight, getBaseUnitName, toOptionalNumber } from '@/utils/ingredientFormat'
 import { PickOrder } from './components/PickOrder'
 import { toDateParams } from '@/utils/dateRange'
+import { useOnce } from '@/hooks/useOnce'
 
 interface IssueLine {
   ingredientId: string
@@ -39,6 +40,7 @@ interface IssueLine {
 }
 
 export function StockOutPage() {
+  const once = useOnce()
   const toast = useToast()
   const queryClient = useQueryClient()
   const userNames = useUserNames()
@@ -94,7 +96,7 @@ export function StockOutPage() {
     remainingOf(line) < 0 ? 'เกินของที่มี' : showErrors && !(Number(line.quantity) > 0) ? 'ใส่จำนวนที่มากกว่า 0' : null
   const hasErrors = lines.some((line) => remainingOf(line) < 0 || !(Number(line.quantity) > 0) || Number(line.weight) < 0)
 
-  const save = async () => {
+  const save = once(async () => {
     setShowErrors(true)
     if (!zoneId || lines.length === 0 || hasErrors) {
       return
@@ -121,7 +123,7 @@ export function StockOutPage() {
       setIsSaving(false)
       await invalidateAfter(queryClient, 'stockChanged')
     }
-  }
+  })
 
   const historyColumns: Array<DataTableColumn<StockMovement>> = [
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },

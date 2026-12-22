@@ -26,6 +26,7 @@ import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { getBaseUnitName } from '@/utils/ingredientFormat'
 import type { RequisitionPrefill } from '@/types/navigation'
+import { useOnce } from '@/hooks/useOnce'
 
 interface RequestLine {
   ingredientId: string
@@ -44,6 +45,7 @@ function readLastZone(): string | null {
 }
 
 export function CreateRequisitionPage() {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -131,7 +133,7 @@ export function CreateRequisitionPage() {
     })),
   })
 
-  const submit = async () => {
+  const submit = once(async () => {
     setShowErrors(true)
     if (!isValid) {
       return
@@ -151,7 +153,7 @@ export function CreateRequisitionPage() {
       toast.show('error', getErrorMessage(error))
       setIsSaving(false)
     }
-  }
+  })
 
   const openSaveSet = () => {
     setShowErrors(true)

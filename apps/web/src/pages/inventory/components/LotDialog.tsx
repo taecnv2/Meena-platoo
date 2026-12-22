@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast'
 import type { ExpiryLot, UndatedStock } from '@/types/entities'
 import { addDays, daysBetween } from '@/utils/calendarDate'
 import { formatNumber, formatQuantity } from '@/utils/format'
+import { useOnce } from '@/hooks/useOnce'
 
 export type Dialog = { kind: 'date'; lot: ExpiryLot } | { kind: 'waste'; lot: ExpiryLot } | { kind: 'undated'; stock: UndatedStock }
 
@@ -26,6 +27,7 @@ interface LotDialogProps {
 
 /** The three things one can do to a line: correct its date, throw it away, or date undated stock. */
 export function LotDialog({ dialog, today, name, unitName, shelfLifeDays, onClose, onSaved }: LotDialogProps) {
+  const once = useOnce()
   const toast = useToast()
   const available = dialog.kind === 'undated' ? dialog.stock.quantity : dialog.lot.quantity
   const initialDate = dialog.kind === 'undated' ? (shelfLifeDays ? addDays(today, shelfLifeDays) : '') : dialog.lot.expiresOn
@@ -41,7 +43,7 @@ export function LotDialog({ dialog, today, name, unitName, shelfLifeDays, onClos
       ? Boolean(date && note.trim() && date !== initialDate)
       : !quantityError && (dialog.kind === 'waste' || Boolean(date))
 
-  const save = async () => {
+  const save = once(async () => {
     setIsSaving(true)
     try {
       if (dialog.kind === 'date') {
@@ -68,7 +70,7 @@ export function LotDialog({ dialog, today, name, unitName, shelfLifeDays, onClos
       toast.show('error', getErrorMessage(error))
       setIsSaving(false)
     }
-  }
+  })
 
   return (
     <Modal

@@ -21,6 +21,7 @@ import type { Ingredient, Unit, Zone } from '@/types/entities'
 import { computeProductionPreview, type PreviewOutput } from './productionCostPreview'
 import { invalidateAfter } from '@/api/invalidation'
 import { EMPTY_OUTPUT, emptyForm, formSchema, type FormValues, optionalNumber, toNumber } from './productionFormSchema'
+import { useOnce } from '@/hooks/useOnce'
 
 /** Query keys whose data a production batch changes (stock, movements, reports; standard cost when updated). */
 
@@ -31,6 +32,7 @@ interface ProductionFormProps {
 }
 
 export function ProductionForm({ zones, ingredients, units }: ProductionFormProps) {
+  const once = useOnce()
   const toast = useToast()
   const queryClient = useQueryClient()
   const canReadInventory = usePermission(PERMISSIONS.INVENTORY_READ)
@@ -138,7 +140,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
   const wasteQuantity = optionalNumber(values.wasteQuantity)
   const wastePercent = wasteQuantity !== undefined && inputQuantity > 0 ? (wasteQuantity / inputQuantity) * 100 : null
 
-  const onSubmit = async (form: FormValues) => {
+  const onSubmit = once(async (form: FormValues) => {
     const payload: CreateProductionPayload = {
       zoneId: form.zoneId,
       inputIngredientId: form.inputIngredientId,
@@ -163,7 +165,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }
-  }
+  })
 
   const ingredientOptions = (excludeId: string | undefined) =>
     activeIngredients

@@ -22,6 +22,7 @@ import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { useOnce } from '@/hooks/useOnce'
 
 const DAY_CHOICES = [3, 7, 14]
 
@@ -34,6 +35,7 @@ interface Draft {
 const round2 = (value: number) => Math.round(value * 100) / 100
 
 export function ReorderPage() {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -97,7 +99,7 @@ export function ReorderPage() {
     setDrafts((prev) => Object.fromEntries(Object.entries(prev).map(([id, draft]) => [id, { ...draft, quantity: undefined }])))
   }
 
-  const createOrders = async () => {
+  const createOrders = once(async () => {
     setIsSaving(true)
     try {
       const orders = await procurementApi.createOrders(
@@ -117,7 +119,7 @@ export function ReorderPage() {
       setIsSaving(false)
       await invalidateAfter(queryClient, 'purchaseChanged')
     }
-  }
+  })
 
   return (
     <div className="flex flex-col gap-4">

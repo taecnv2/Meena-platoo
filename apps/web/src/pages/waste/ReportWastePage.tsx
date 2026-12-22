@@ -25,11 +25,13 @@ import { formatCurrency } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import { PhotoPicker } from './components/PhotoPicker'
 import { invalidateAfter } from '@/api/invalidation'
+import { useOnce } from '@/hooks/useOnce'
 
 const REASON_OPTIONS = WASTE_REASONS.map((value) => ({ value, label: WASTE_REASON_LABEL[value] }))
 
 /** Built for the phone in the kitchen: what, how much, why, a photo, send. */
 export function ReportWastePage() {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -73,7 +75,7 @@ export function ReportWastePage() {
   }
   const shown = (key: keyof typeof errors) => (showErrors ? errors[key] : undefined)
 
-  const submit = async () => {
+  const submit = once(async () => {
     setShowErrors(true)
     if (!reason || Object.values(errors).some(Boolean)) {
       return
@@ -96,7 +98,7 @@ export function ReportWastePage() {
       toast.show('error', getErrorMessage(error))
       setIsSaving(false)
     }
-  }
+  })
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4">

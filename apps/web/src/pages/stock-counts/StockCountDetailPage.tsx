@@ -24,10 +24,12 @@ import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format'
 import type { StockCountItem } from '@/types/entities'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { useOnce } from '@/hooks/useOnce'
 
 const signed = (value: number, format: (value: number) => string) => (value > 0 ? `+${format(value)}` : format(value))
 
 export function StockCountDetailPage() {
+  const once = useOnce()
   const { id } = useParams<{ id: string }>()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -78,7 +80,7 @@ export function StockCountDetailPage() {
       )
     : count.items
 
-  const run = async (action: () => Promise<unknown>, message: string) => {
+  const run = once(async (action: () => Promise<unknown>, message: string) => {
     setIsSaving(true)
     try {
       await action()
@@ -91,7 +93,7 @@ export function StockCountDetailPage() {
       setIsSaving(false)
       await invalidateAfter(queryClient, 'countChanged', 'stockChanged')
     }
-  }
+  })
 
   const nameColumn: DataTableColumn<StockCountItem> = {
     key: 'ingredient',
