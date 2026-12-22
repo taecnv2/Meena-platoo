@@ -18,16 +18,15 @@ import { useToast } from '@/components/Toast'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { useUserNames } from '@/hooks/useUserNames'
 import { STOCK_OUT_REASON_LABEL } from '@/constants/labels'
-import { formatCalendarDate } from '@/utils/calendarDate'
 import { cn } from '@/utils/cn'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
-import { STOCK_OUT_REASONS, type ExpiryLot, type StockMovement, type StockOutReason } from '@/types/entities'
-import { planPick } from './components/planPick'
+import { STOCK_OUT_REASONS, type StockMovement, type StockOutReason } from '@/types/entities'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { formatKeyedQuantity, formatMovementReason, formatWeight, getBaseUnitName, toOptionalNumber } from '@/utils/ingredientFormat'
+import { PickOrder } from './components/PickOrder'
 import { toDateParams } from '@/utils/dateRange'
 
 interface IssueLine {
@@ -55,9 +54,7 @@ export function StockOutPage() {
   const { rows: zones, names: zoneMap } = useZones()
   const { rows: units, nameByCode: unitNameByCode } = useUnits()
 
-  const accessibleZones = (zones ?? []).filter(
-    (z) => z.status === 'ACTIVE' && (!accessibleZoneIds || accessibleZoneIds.includes(z._id)),
-  )
+  const accessibleZones = (zones ?? []).filter((z) => z.status === 'ACTIVE' && (!accessibleZoneIds || accessibleZoneIds.includes(z._id)))
   const zoneId = zoneChoice || (accessibleZones.length === 1 ? accessibleZones[0]._id : '')
 
   const { isLoaded, lotsById, stockById } = useUsableStock(zoneId)
@@ -68,7 +65,12 @@ export function StockOutPage() {
     [ingredients, stockById],
   )
 
-  const { data: history, isLoading: isHistoryLoading, error: historyError, refetch: refetchHistory } = useQuery({
+  const {
+    data: history,
+    isLoading: isHistoryLoading,
+    error: historyError,
+    refetch: refetchHistory,
+  } = useQuery({
     queryKey: ['stock-movements', 'STOCK_OUT', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       stockMovementsApi.list({
@@ -81,13 +83,11 @@ export function StockOutPage() {
     setLines((prev) => prev.map((line) => (line.ingredientId === ingredientId ? { ...line, ...patch } : line)))
 
   const baseQuantityOf = (line: IssueLine) => {
-    const factor =
-      getUnitOptions(ingredientMap.get(line.ingredientId), units).find((option) => option.unitId === line.unitId)?.factor ?? 1
+    const factor = getUnitOptions(ingredientMap.get(line.ingredientId), units).find((option) => option.unitId === line.unitId)?.factor ?? 1
     return (Number(line.quantity) || 0) * factor
   }
   /** What stays in the zone after this line, in the base unit. */
-  const remainingOf = (line: IssueLine) =>
-    Math.round(((stockById.get(line.ingredientId) ?? 0) - baseQuantityOf(line)) * 10000) / 10000
+  const remainingOf = (line: IssueLine) => Math.round(((stockById.get(line.ingredientId) ?? 0) - baseQuantityOf(line)) * 10000) / 10000
   const valueOf = (line: IssueLine) => baseQuantityOf(line) * (ingredientMap.get(line.ingredientId)?.defaultCost ?? 0)
   const totalValue = lines.reduce((sum, line) => sum + valueOf(line), 0)
   const errorOf = (line: IssueLine) =>
@@ -166,7 +166,9 @@ export function StockOutPage() {
                   onClick={() => setReason(value)}
                   className={cn(
                     'min-h-11 rounded-full border px-4 text-sm font-medium transition-colors',
-                    reason === value ? 'border-primary bg-primary text-white' : 'border-slate-300/80 bg-white/80 text-text-primary hover:bg-white',
+                    reason === value
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-slate-300/80 bg-white/80 text-text-primary hover:bg-white',
                   )}
                 >
                   {STOCK_OUT_REASON_LABEL[value]}
@@ -313,49 +315,6 @@ export function StockOutPage() {
           emptyMessage="ยังไม่มีประวัติการจ่ายสินค้า"
         />
       </div>
-    </div>
-  )
-}
-
-interface PickOrderProps {
-  lots: ExpiryLot[]
-  expired: ExpiryLot[]
-  /** Stock that may be issued, base unit. */
-  usable: number
-  quantity: number
-  unitName: string
-}
-
-/** Which dates to take from the shelf, in the order the system will deduct them. */
-function PickOrder({ lots, expired, usable, quantity, unitName }: PickOrderProps) {
-  if (lots.length === 0) {
-    return null
-  }
-  const picks = planPick(lots, usable, quantity)
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-primary-light/40 px-3 py-3 text-sm">
-      {picks.length > 0 ? (
-        <>
-          <span className="font-semibold text-text-primary">หยิบตามลำดับนี้</span>
-          <ol className="flex flex-col gap-1">
-            {picks.map((pick, index) => (
-              <li key={pick.expiresOn ?? 'undated'} className="flex justify-between gap-3">
-                <span>
-                  {index + 1}. {pick.expiresOn ? `หมดอายุ ${formatCalendarDate(pick.expiresOn)}` : 'ของที่ยังไม่มีวันหมดอายุ'}
-                </span>
-                <span className="num font-semibold">{formatQuantity(pick.quantity, unitName)}</span>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : (
-        <span className="text-text-secondary">ใส่จำนวนรวม แล้วระบบจะบอกว่าให้หยิบของวันไหนก่อน</span>
-      )}
-      {expired.length > 0 ? (
-        <p className="font-medium text-red-700">
-          ห้ามจ่าย: หมดอายุแล้ว {formatQuantity(expired.reduce((sum, lot) => sum + lot.quantity, 0), unitName)} ให้แจ้งเป็นของเสียที่หน้าวันหมดอายุ
-        </p>
-      ) : null}
     </div>
   )
 }

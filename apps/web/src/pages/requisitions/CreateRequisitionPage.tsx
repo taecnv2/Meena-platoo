@@ -25,18 +25,12 @@ import type { RequisitionTemplate } from '@/types/entities'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { getBaseUnitName } from '@/utils/ingredientFormat'
+import type { RequisitionPrefill } from '@/types/navigation'
 
 interface RequestLine {
   ingredientId: string
   unitId: string
   quantity: string
-}
-
-/** Sent along by pages that know what is needed (the home page's low-stock list). */
-export interface RequisitionPrefill {
-  toZoneId?: string
-  /** Quantities in the base unit; left out = to be filled in. */
-  items: Array<{ ingredientId: string; quantity?: number | null }>
 }
 
 const LAST_ZONE_KEY = 'meena.requisition.toZoneId'

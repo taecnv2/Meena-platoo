@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { ArrowLeftRight, Plus, Trash2, Upload } from 'lucide-react'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { getErrorMessage } from '@/api/errors'
@@ -19,7 +18,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import type { ExcelColumn } from '@/utils/excel'
-import type { Ingredient, Unit } from '@/types/entities'
+import type { Ingredient } from '@/types/entities'
 import { BaseUnitChangeModal } from './components/BaseUnitChangeModal'
 import { IngredientLink } from '@/components/DetailLink'
 import { useEditParam } from '@/hooks/useEditParam'
@@ -29,64 +28,7 @@ import { useCategories, useIngredients, useUnits } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { StatusBadge } from '@/components/StatusBadge'
 import { EditAction } from '@/components/RowAction'
-
-/** Optional number field: blank is fine, anything else must be a number that is not negative. */
-const nonNegative = z.coerce
-  .number({ invalid_type_error: 'กรุณากรอกเป็นตัวเลข' })
-  .min(0, 'ต้องไม่ติดลบ')
-  .optional()
-
-const formSchema = z
-  .object({
-    code: z.string().min(1, 'กรุณากรอกรหัส'),
-    name: z.string().min(1, 'กรุณากรอกชื่อ'),
-    categoryId: z.string().min(1, 'กรุณาเลือกหมวดหมู่'),
-    baseUnitId: z.string().min(1, 'กรุณาเลือกหน่วยหลัก'),
-    minimumStock: nonNegative,
-    maximumStock: nonNegative,
-    defaultCost: nonNegative,
-    description: z.string().optional(),
-    unitConversions: z.array(
-      z.object({
-        unitId: z.string().min(1, 'กรุณาเลือกหน่วย'),
-        factor: z.coerce.number().positive('ต้องมากกว่า 0'),
-      }),
-    ),
-    tags: z.string().optional(),
-    consignmentOwner: z.string().optional(),
-  })
-  .superRefine((values, ctx) => {
-    const seen = new Set<string>()
-    values.unitConversions.forEach((conversion, index) => {
-      if (!conversion.unitId) {
-        return
-      }
-      if (conversion.unitId === values.baseUnitId) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['unitConversions', index, 'unitId'], message: 'ต้องไม่ซ้ำกับหน่วยหลัก' })
-      } else if (seen.has(conversion.unitId)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['unitConversions', index, 'unitId'], message: 'เลือกหน่วยนี้ไปแล้ว' })
-      }
-      seen.add(conversion.unitId)
-    })
-  })
-type FormValues = z.infer<typeof formSchema>
-
-/** "ผัก, ของสด" -> ['ผัก', 'ของสด'] (trimmed, blanks and duplicates dropped). */
-function parseTags(text: string | undefined): string[] {
-  return [...new Set((text ?? '').split(',').map((tag) => tag.trim()).filter(Boolean))]
-}
-
-/** "1 ลัง = 12 ขวด, 1 แพ็ค = 6 ขวด" -- empty string when the ingredient has no pack units. */
-function formatConversions(ingredient: Ingredient, unitById: Map<string, Unit>): string {
-  const baseName = unitById.get(ingredient.baseUnitId)?.name ?? ''
-  return (ingredient.unitConversions ?? [])
-    .map((conversion) => {
-      const unit = unitById.get(conversion.unitId)
-      return unit ? `1 ${unit.name} = ${formatNumber(conversion.factor)} ${baseName}` : null
-    })
-    .filter((text): text is string => text !== null)
-    .join(', ')
-}
+import { formatConversions, formSchema, type FormValues, parseTags } from './components/ingredientForm'
 
 export function IngredientsPage() {
   const queryClient = useQueryClient()
@@ -103,7 +45,6 @@ export function IngredientsPage() {
   const { rows: data, isLoading, error: loadError, refetch } = useIngredients({ fresh: true })
   const { rows: categories, names: categoryMap } = useCategories()
   const { rows: units, byId: unitById } = useUnits()
-
 
   const filteredRows = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -124,7 +65,11 @@ export function IngredientsPage() {
     watch,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { unitConversions: [] } })
-  const { fields: conversionFields, append: appendConversion, remove: removeConversion } = useFieldArray({
+  const {
+    fields: conversionFields,
+    append: appendConversion,
+    remove: removeConversion,
+  } = useFieldArray({
     control,
     name: 'unitConversions',
   })
@@ -269,9 +214,7 @@ export function IngredientsPage() {
           {
             key: 'actions',
             header: '',
-            render: (row: Ingredient) => (
-              <EditAction onClick={() => openEdit(row)} />
-            ),
+            render: (row: Ingredient) => <EditAction onClick={() => openEdit(row)} />,
           } satisfies DataTableColumn<Ingredient>,
         ]
       : []),
@@ -335,7 +278,12 @@ export function IngredientsPage() {
         emptyMessage={isFiltered ? 'ไม่พบวัตถุดิบที่ตรงกับการค้นหา' : 'ยังไม่มีวัตถุดิบ'}
       />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มวัตถุดิบ' : 'แก้ไขวัตถุดิบ'}>
+      <Modal
+        isOpen={editing !== null}
+        onClose={() => setEditing(null)}
+        isDirty={isDirty}
+        title={editing === 'new' ? 'เพิ่มวัตถุดิบ' : 'แก้ไขวัตถุดิบ'}
+      >
         <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
           <Input label="ชื่อวัตถุดิบ" error={errors.name?.message} {...register('name')} />
@@ -433,7 +381,13 @@ export function IngredientsPage() {
               )
             })}
             {baseUnitId ? (
-              <Button type="button" variant="secondary" size="sm" className="self-start" onClick={() => appendConversion({ unitId: '', factor: 1 })}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="self-start"
+                onClick={() => appendConversion({ unitId: '', factor: 1 })}
+              >
                 <Plus className="size-4" /> เพิ่มหน่วยแพ็ค
               </Button>
             ) : (

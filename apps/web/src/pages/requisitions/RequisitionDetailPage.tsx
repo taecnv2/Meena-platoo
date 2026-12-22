@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
-import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
 import { Badge } from '@/components/Badge'
@@ -11,7 +10,7 @@ import { Modal } from '@/components/Modal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
-import { ProgressSteps, type ProgressStep } from '@/components/ProgressSteps'
+import { type ProgressStep, ProgressSteps } from '@/components/ProgressSteps'
 import { useToast } from '@/components/Toast'
 import { useUserNames } from '@/hooks/useUserNames'
 import { usePermission } from '@/hooks/usePermission'
@@ -22,12 +21,11 @@ import { formatPackBreakdown } from '@/utils/units'
 import { ApprovalPanel } from './components/ApprovalPanel'
 import type { RequisitionItem } from '@/types/entities'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
-import { invalidateAfter } from '@/api/invalidation'
+import { useSaveAction } from '@/hooks/useSaveAction'
 
 export function RequisitionDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const toast = useToast()
   const userNames = useUserNames()
 
@@ -44,9 +42,13 @@ export function RequisitionDetailPage() {
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
   const [isReversing, setIsReversing] = useState(false)
   const [reversalReason, setReversalReason] = useState('')
-  const [isMutating, setIsMutating] = useState(false)
 
-  const { data: requisition, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data: requisition,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['requisitions', id],
     queryFn: () => requisitionsApi.get(id as string),
     enabled: Boolean(id),
@@ -54,7 +56,6 @@ export function RequisitionDetailPage() {
   const { byId: ingredientById } = useIngredients()
   const { names: zoneMap } = useZones()
   const { rows: units, nameByCode: unitByCode } = useUnits()
-
 
   /** Base-unit quantity plus a "2 ลัง 3 ขวด" breakdown when the ingredient has a pack unit. */
   const renderQuantity = (quantity: number, item: RequisitionItem) => {
@@ -67,68 +68,52 @@ export function RequisitionDetailPage() {
     )
   }
 
-  const invalidate = () =>
-    invalidateAfter(queryClient, 'requisitionChanged', 'stockChanged')
+  const { run, isSaving: isMutating } = useSaveAction({
+    action: (step: { call: () => Promise<unknown>; success: string; done?: () => void }) => step.call(),
+    success: (_result, step) => step.success,
+    changed: ['requisitionChanged', 'stockChanged'],
+    onSuccess: (_result, step) => step.done?.(),
+  })
 
   const handleApprove = async (items: Array<{ ingredientId: string; approvedQuantity: number }>) => {
     if (!requisition) return
-    setIsMutating(true)
-    try {
-      await requisitionsApi.approve(requisition._id, { items })
-      toast.show('success', 'อนุมัติใบเบิกสำเร็จ')
-      await invalidate()
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => requisitionsApi.approve(requisition._id, { items }),
+      success: 'อนุมัติใบเบิกสำเร็จ',
+    })
   }
 
   const handleReject = async () => {
     if (!requisition || !rejectionReason.trim()) return
-    setIsMutating(true)
-    try {
-      await requisitionsApi.reject(requisition._id, rejectionReason.trim())
-      toast.show('success', 'ปฏิเสธใบเบิกสำเร็จ')
-      await invalidate()
-      setIsRejecting(false)
-      setRejectionReason('')
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => requisitionsApi.reject(requisition._id, rejectionReason.trim()),
+      success: 'ปฏิเสธใบเบิกสำเร็จ',
+      done: () => {
+        setIsRejecting(false)
+        setRejectionReason('')
+      },
+    })
   }
 
   const handleCancel = async () => {
     if (!requisition) return
-    setIsMutating(true)
-    try {
-      await requisitionsApi.cancel(requisition._id)
-      toast.show('success', 'ยกเลิกใบเบิกสำเร็จ')
-      await invalidate()
-      setIsConfirmingCancel(false)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => requisitionsApi.cancel(requisition._id),
+      success: 'ยกเลิกใบเบิกสำเร็จ',
+      done: () => setIsConfirmingCancel(false),
+    })
   }
 
   const handleReverse = async () => {
     if (!requisition || !reversalReason.trim()) return
-    setIsMutating(true)
-    try {
-      await requisitionsApi.reverse(requisition._id, reversalReason.trim())
-      toast.show('success', 'ยกเลิกใบเบิกและโอนของคืนเรียบร้อย')
-      await invalidate()
-      setIsReversing(false)
-      setReversalReason('')
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => requisitionsApi.reverse(requisition._id, reversalReason.trim()),
+      success: 'ยกเลิกใบเบิกและโอนของคืนเรียบร้อย',
+      done: () => {
+        setIsReversing(false)
+        setReversalReason('')
+      },
+    })
   }
 
   const outstandingItems = useMemo(
@@ -163,17 +148,11 @@ export function RequisitionDetailPage() {
       toast.show('info', 'กรุณาระบุจำนวนที่จะจ่ายอย่างน้อยหนึ่งรายการ')
       return
     }
-    setIsMutating(true)
-    try {
-      await requisitionsApi.fulfill(requisition._id, { items })
-      toast.show('success', 'จ่ายสินค้าตามใบเบิกสำเร็จ')
-      await invalidate()
-      setIsFulfilling(false)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => requisitionsApi.fulfill(requisition._id, { items }),
+      success: 'จ่ายสินค้าตามใบเบิกสำเร็จ',
+      done: () => setIsFulfilling(false),
+    })
   }
 
   if (isLoading) {
@@ -222,7 +201,8 @@ export function RequisitionDetailPage() {
             <Badge color={REQUISITION_STATUS_COLOR[requisition.status]}>{REQUISITION_STATUS_LABEL[requisition.status]}</Badge>
           </div>
           <p className="text-sm text-text-secondary">
-            {zoneMap.get(requisition.toZoneId) ?? '-'} เบิกจาก {zoneMap.get(requisition.fromZoneId) ?? '-'} · {formatDateTime(requisition.createdAt)}
+            {zoneMap.get(requisition.toZoneId) ?? '-'} เบิกจาก {zoneMap.get(requisition.fromZoneId) ?? '-'} ·{' '}
+            {formatDateTime(requisition.createdAt)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -281,33 +261,41 @@ export function RequisitionDetailPage() {
           onReject={() => setIsRejecting(true)}
         />
       ) : (
-      <Card>
-        <CardHeader>
-          <span className="font-medium text-text-primary">รายการวัตถุดิบ</span>
-        </CardHeader>
-        <CardBody className="sm:overflow-x-auto">
-          <table className="table-stack w-full text-left text-sm sm:min-w-[560px]">
-            <thead className="text-text-secondary">
-              <tr>
-                <th className="py-2 font-medium">วัตถุดิบ</th>
-                <th className="py-2 font-medium">ขอเบิก</th>
-                <th className="py-2 font-medium">อนุมัติ</th>
-                <th className="py-2 font-medium">จ่ายแล้ว</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {requisition.items.map((item) => (
-                <tr key={item.ingredientId}>
-                  <td className="py-2" data-label="วัตถุดิบ">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
-                  <td className="py-2" data-label="ขอเบิก">{renderQuantity(item.requestedQuantity, item)}</td>
-                  <td className="py-2" data-label="อนุมัติ">{renderQuantity(item.approvedQuantity, item)}</td>
-                  <td className="py-2" data-label="จ่ายแล้ว">{renderQuantity(item.fulfilledQuantity, item)}</td>
+        <Card>
+          <CardHeader>
+            <span className="font-medium text-text-primary">รายการวัตถุดิบ</span>
+          </CardHeader>
+          <CardBody className="sm:overflow-x-auto">
+            <table className="table-stack w-full text-left text-sm sm:min-w-[560px]">
+              <thead className="text-text-secondary">
+                <tr>
+                  <th className="py-2 font-medium">วัตถุดิบ</th>
+                  <th className="py-2 font-medium">ขอเบิก</th>
+                  <th className="py-2 font-medium">อนุมัติ</th>
+                  <th className="py-2 font-medium">จ่ายแล้ว</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </CardBody>
-      </Card>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {requisition.items.map((item) => (
+                  <tr key={item.ingredientId}>
+                    <td className="py-2" data-label="วัตถุดิบ">
+                      {ingredientById.get(item.ingredientId)?.name ?? '-'}
+                    </td>
+                    <td className="py-2" data-label="ขอเบิก">
+                      {renderQuantity(item.requestedQuantity, item)}
+                    </td>
+                    <td className="py-2" data-label="อนุมัติ">
+                      {renderQuantity(item.approvedQuantity, item)}
+                    </td>
+                    <td className="py-2" data-label="จ่ายแล้ว">
+                      {renderQuantity(item.fulfilledQuantity, item)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardBody>
+        </Card>
       )}
 
       <ConfirmDialog
@@ -324,8 +312,8 @@ export function RequisitionDetailPage() {
       <Modal isOpen={isReversing} onClose={() => setIsReversing(false)} title="ยกเลิกใบเบิกและคืนของ">
         <div className="flex flex-col gap-4">
           <p className="text-sm text-text-secondary">
-            ระบบจะโอนของที่จ่ายไปแล้วทั้งหมดจาก {zoneMap.get(requisition.toZoneId) ?? '-'} กลับไป {zoneMap.get(requisition.fromZoneId) ?? '-'} และเปลี่ยนใบเบิก{' '}
-            {requisition.code} เป็นยกเลิก ประวัติเดิมยังเก็บไว้ตรวจย้อนหลังได้
+            ระบบจะโอนของที่จ่ายไปแล้วทั้งหมดจาก {zoneMap.get(requisition.toZoneId) ?? '-'} กลับไป{' '}
+            {zoneMap.get(requisition.fromZoneId) ?? '-'} และเปลี่ยนใบเบิก {requisition.code} เป็นยกเลิก ประวัติเดิมยังเก็บไว้ตรวจย้อนหลังได้
           </p>
           <ul className="flex flex-col gap-1 rounded-lg border border-border p-3 text-sm">
             {requisition.items
@@ -361,7 +349,8 @@ export function RequisitionDetailPage() {
       <Modal isOpen={isFulfilling} onClose={() => setIsFulfilling(false)} title="จ่ายสินค้าตามใบเบิก">
         <div className="flex flex-col gap-4">
           <p className="text-sm text-text-secondary">
-            ระบุจำนวนที่จะจ่ายจาก {zoneMap.get(requisition.fromZoneId) ?? 'คลังสินค้า'} สำหรับแต่ละรายการของใบเบิก {requisition.code} (หน่วยหลัก, จ่ายบางส่วนได้ ไม่เกินจำนวนที่เหลือ)
+            ระบุจำนวนที่จะจ่ายจาก {zoneMap.get(requisition.fromZoneId) ?? 'คลังสินค้า'} สำหรับแต่ละรายการของใบเบิก {requisition.code}{' '}
+            (หน่วยหลัก, จ่ายบางส่วนได้ ไม่เกินจำนวนที่เหลือ)
           </p>
           <div className="flex flex-col gap-3">
             {outstandingItems.map((item) => {
@@ -378,9 +367,7 @@ export function RequisitionDetailPage() {
                   step="any"
                   value={value}
                   error={error}
-                  onChange={(event) =>
-                    setFulfillQuantities((prev) => ({ ...prev, [item.ingredientId]: Number(event.target.value) }))
-                  }
+                  onChange={(event) => setFulfillQuantities((prev) => ({ ...prev, [item.ingredientId]: Number(event.target.value) }))}
                 />
               )
             })}
