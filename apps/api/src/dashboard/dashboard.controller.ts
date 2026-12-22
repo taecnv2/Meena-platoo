@@ -1,7 +1,19 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  DefaultValuePipe,
+  Get,
+  ParseIntPipe,
+  Query,
+} from '@nestjs/common';
 import { RequirePermission } from '../common/decorators/require-permission.decorator';
 import { PERMISSION_CODES } from '../common/constants/permissions';
-import { DashboardService, DashboardSummary } from './dashboard.service';
+import {
+  DashboardInsights,
+  DashboardService,
+  DashboardSummary,
+} from './dashboard.service';
+import { INSIGHT_DAYS_DEFAULT } from './dashboard-insights.util';
 
 @Controller('dashboard')
 export class DashboardController {
@@ -14,5 +26,22 @@ export class DashboardController {
     @Query('dateTo') dateTo?: string,
   ): Promise<DashboardSummary> {
     return this.dashboardService.getOwnerSummary(dateFrom, dateTo);
+  }
+
+  /** Chart data for the dashboard (trend / zones / low stock / recent activity); `days` is clamped to 7-90. */
+  @RequirePermission(PERMISSION_CODES.DASHBOARD_READ)
+  @Get('insights')
+  getInsights(
+    @Query(
+      'days',
+      new DefaultValuePipe(INSIGHT_DAYS_DEFAULT),
+      new ParseIntPipe({
+        exceptionFactory: () =>
+          new BadRequestException('จำนวนวันต้องเป็นตัวเลข'),
+      }),
+    )
+    days: number,
+  ): Promise<DashboardInsights> {
+    return this.dashboardService.getInsights(days);
   }
 }

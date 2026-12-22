@@ -260,8 +260,49 @@ export interface DashboardSummary {
   operations: {
     pendingApprovals: number
     pendingTransfers: number
+    pending: {
+      requisitions: number
+      purchaseOrders: number
+      waste: number
+      stockCounts: number
+    }
     stockCountStatus: Record<string, number>
   }
+}
+
+export interface DashboardTrendPoint {
+  date: string
+  inValue: number
+  outValue: number
+  wasteValue: number
+  movementCount: number
+}
+
+export interface DashboardInsights {
+  days: number
+  generatedAt: string
+  trend: DashboardTrendPoint[]
+  stockByZone: Array<{ zoneId: string; zoneName: string; zoneType: string; value: number; itemCount: number }>
+  lowStockItems: Array<{
+    ingredientId: string
+    code: string
+    name: string
+    unitName: string
+    totalQuantity: number
+    minimumStock: number
+    ratio: number
+  }>
+  recentMovements: Array<{
+    id: string
+    createdAt: string
+    movementType: MovementType
+    ingredientName: string
+    zoneName: string
+    quantity: number
+    unit: string
+    totalCost: number
+    performedByName: string
+  }>
 }
 
 export const PURCHASE_ORDER_STATUSES = [

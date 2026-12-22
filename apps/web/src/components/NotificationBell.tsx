@@ -41,7 +41,7 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
-        className="relative rounded-lg p-2 text-text-secondary hover:bg-slate-100"
+        className="relative flex size-10 items-center justify-center rounded-xl bg-white/70 text-text-secondary transition-colors hover:bg-white hover:text-primary"
         aria-label="การแจ้งเตือน"
       >
         <Bell className="size-5" />
@@ -55,7 +55,7 @@ export function NotificationBell() {
       {isOpen ? (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-          <div className="absolute right-0 top-full z-50 mt-2 max-h-96 w-80 overflow-y-auto rounded-xl border border-border bg-white shadow-lg">
+          <div className="glass-strong absolute right-0 top-full z-50 mt-2 max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl">
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <span className="text-sm font-semibold text-text-primary">การแจ้งเตือน</span>
               <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => void handleMarkAllRead()}>

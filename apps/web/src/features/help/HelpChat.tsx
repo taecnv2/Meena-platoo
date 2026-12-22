@@ -6,6 +6,7 @@ import { helpApi, type HelpArticleLink, type HelpHistoryItem, type HelpSuggestio
 import { getErrorMessage } from '@/api/errors'
 import { cn } from '@/utils/cn'
 import { HelpText } from './HelpText'
+import { OPEN_HELP_EVENT } from './openHelpChat'
 
 interface ChatMessage {
   id: number
@@ -39,6 +40,12 @@ export function HelpChat() {
     enabled: isOpen,
     staleTime: Infinity,
   })
+
+  useEffect(() => {
+    const open = () => setIsOpen(true)
+    window.addEventListener(OPEN_HELP_EVENT, open)
+    return () => window.removeEventListener(OPEN_HELP_EVENT, open)
+  }, [])
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
@@ -136,7 +143,7 @@ export function HelpChat() {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-4 right-4 z-30 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-white shadow-lg shadow-primary/30 transition-all hover:bg-primary-hover active:scale-95"
+          className="fixed bottom-24 right-4 z-30 flex items-center gap-2 rounded-full bg-gradient-to-br from-primary to-accent px-4 py-3 text-sm font-medium text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 active:scale-95 lg:bottom-4 print:hidden"
           aria-label="ถามวิธีใช้งาน"
         >
           <MessageCircleQuestion className="size-5" />
@@ -148,7 +155,7 @@ export function HelpChat() {
         <div
           role="dialog"
           aria-label="ถามวิธีใช้งาน"
-          className="fixed inset-0 z-50 flex flex-col bg-white sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(620px,calc(100vh-2rem))] sm:w-[400px] sm:rounded-2xl sm:border sm:border-border sm:shadow-2xl"
+          className="fixed inset-0 z-50 flex flex-col bg-white sm:inset-auto sm:bottom-24 sm:right-4 lg:bottom-4 sm:h-[min(620px,calc(100vh-2rem))] sm:w-[400px] sm:rounded-2xl sm:border sm:border-border sm:shadow-2xl"
         >
           <div className="flex shrink-0 items-center gap-3 border-b border-border bg-gradient-to-r from-primary to-indigo-600 px-4 py-3 text-white sm:rounded-t-2xl">
             <MessageCircleQuestion className="size-5 shrink-0" />

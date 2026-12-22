@@ -17,7 +17,7 @@ describe('DashboardService', () => {
   let ingredientModel: { aggregate: jest.Mock };
   let requisitionModel: { countDocuments: jest.Mock; aggregate: jest.Mock };
   let transferModel: { countDocuments: jest.Mock };
-  let stockCountModel: { aggregate: jest.Mock };
+  let stockCountModel: { aggregate: jest.Mock; countDocuments: jest.Mock };
   let stockMovementModel: { aggregate: jest.Mock };
   let wasteModel: { countDocuments: jest.Mock };
   let purchaseOrderModel: { countDocuments: jest.Mock };
@@ -32,7 +32,10 @@ describe('DashboardService', () => {
       aggregate: jest.fn().mockResolvedValue([]),
     };
     transferModel = { countDocuments: jest.fn().mockResolvedValue(0) };
-    stockCountModel = { aggregate: jest.fn().mockResolvedValue([]) };
+    stockCountModel = {
+      aggregate: jest.fn().mockResolvedValue([]),
+      countDocuments: jest.fn().mockResolvedValue(0),
+    };
     stockMovementModel = { aggregate: jest.fn().mockResolvedValue([]) };
     wasteModel = { countDocuments: jest.fn().mockResolvedValue(0) };
     purchaseOrderModel = { countDocuments: jest.fn().mockResolvedValue(0) };
@@ -114,6 +117,72 @@ describe('DashboardService', () => {
     const summary = await service.getOwnerSummary();
 
     expect(summary.operations.pendingApprovals).toBe(6);
+  });
+
+  it('breaks pending work down by document type, including stock counts', async () => {
+    requisitionModel.countDocuments.mockImplementation(
+      (filter?: Record<string, unknown>) =>
+        Promise.resolve(filter?.status === 'PENDING' ? 3 : 0),
+    );
+    purchaseOrderModel.countDocuments.mockResolvedValueOnce(2);
+    wasteModel.countDocuments.mockResolvedValueOnce(1);
+    stockCountModel.countDocuments.mockResolvedValueOnce(4);
+
+    const summary = await service.getOwnerSummary();
+
+    expect(summary.operations.pending).toEqual({
+      requisitions: 3,
+      purchaseOrders: 2,
+      waste: 1,
+      stockCounts: 4,
+    });
+    expect(stockCountModel.countDocuments).toHaveBeenCalledWith({
+      status: 'PENDING_APPROVAL',
+    });
+  });
+
+  describe('getInsights', () => {
+    it('zero-fills the trend, rounds zone values and ranks low stock', async () => {
+      stockMovementModel.aggregate
+        .mockResolvedValueOnce([]) // trend rows
+        .mockResolvedValueOnce([{ id: 'm1' }]); // recent movements
+      zoneStockModel.aggregate.mockResolvedValueOnce([
+        {
+          zoneId: 'z1',
+          zoneName: 'คลังกลาง',
+          zoneType: 'STORAGE',
+          value: 10.005,
+          itemCount: 2,
+        },
+      ]);
+      ingredientModel.aggregate.mockResolvedValueOnce([
+        {
+          ingredientId: 'a',
+          code: 'A',
+          name: 'กะปิ',
+          unitName: 'กก.',
+          totalQuantity: 1,
+          minimumStock: 2,
+        },
+        {
+          ingredientId: 'b',
+          code: 'B',
+          name: 'น้ำปลา',
+          unitName: 'ขวด',
+          totalQuantity: 0,
+          minimumStock: 12,
+        },
+      ]);
+
+      const insights = await service.getInsights(3);
+
+      expect(insights.days).toBe(7); // clamped to the minimum
+      expect(insights.trend).toHaveLength(7);
+      expect(insights.trend.every((p) => p.inValue === 0)).toBe(true);
+      expect(insights.stockByZone[0].value).toBe(10.01);
+      expect(insights.lowStockItems.map((i) => i.code)).toEqual(['B', 'A']);
+      expect(insights.recentMovements).toEqual([{ id: 'm1' }]);
+    });
   });
 
   it('reports a 100% purchasing changePercent when last month had zero spend', async () => {

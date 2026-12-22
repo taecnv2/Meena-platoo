@@ -9,6 +9,7 @@ import { getDefaultRouteForUser } from '@/constants/nav'
 import { LoginPage } from '@/pages/LoginPage'
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage'
 import { DashboardPage } from '@/pages/DashboardPage'
+import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { IngredientsPage } from '@/pages/master-data/IngredientsPage'
 import { CategoriesPage } from '@/pages/master-data/CategoriesPage'
@@ -48,14 +49,7 @@ import { AuditLogListPage } from '@/pages/management/AuditLogListPage'
 export function AppRouter() {
   return (
     <Routes>
-      <Route
-        path="/login"
-        element={
-          <AuthLayout>
-            <LoginPage />
-          </AuthLayout>
-        }
-      />
+      <Route path="/login" element={<LoginPage />} />
       <Route
         path="/change-password"
         element={
@@ -66,6 +60,10 @@ export function AppRouter() {
           </RequirePasswordChange>
         }
       />
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="/home" element={<HomePage />} />
+      </Route>
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.DASHBOARD_READ} />}>
         <Route path="/dashboard" element={<DashboardPage />} />
