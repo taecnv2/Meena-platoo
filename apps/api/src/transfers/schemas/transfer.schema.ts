@@ -68,3 +68,4 @@ export class Transfer {
 }
 
 export const TransferSchema = SchemaFactory.createForClass(Transfer);
+TransferSchema.index({ createdAt: -1 });

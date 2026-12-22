@@ -113,23 +113,16 @@ export class TransfersService {
       transfer: Transfer & { _id: Types.ObjectId },
     ) => Promise<void>,
   ): Promise<Transfer> {
-    const resolvedItems = await Promise.all(
-      input.items.map(async (item) => {
-        const resolved = await this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.quantity,
-          item.unitId,
-        );
-        return {
-          ingredientId: item.ingredientId,
-          quantity: resolved.baseQuantity,
-          unit: resolved.baseUnit,
-          unitCost: resolved.ingredient.defaultCost,
-          inputQuantity: resolved.inputQuantity,
-          inputUnit: resolved.inputUnit,
-        };
-      }),
-    );
+    const resolvedItems = (
+      await this.ingredientsService.resolveQuantities(input.items)
+    ).map((resolved, index) => ({
+      ingredientId: input.items[index].ingredientId,
+      quantity: resolved.baseQuantity,
+      unit: resolved.baseUnit,
+      unitCost: resolved.ingredient.defaultCost,
+      inputQuantity: resolved.inputQuantity,
+      inputUnit: resolved.inputUnit,
+    }));
 
     return this.inventoryService
       .withTransaction(async (session: ClientSession) => {

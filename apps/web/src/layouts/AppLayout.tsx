@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, ChevronRight, FileText, LogOut, Menu, MessageCircleQuestion, Package, Search, X } from 'lucide-react'
+import { preloadPath } from '@/app/pages'
 import { BrandLogo } from '@/components/BrandLogo'
 import { NotificationBell } from '@/components/NotificationBell'
 import { CommandPalette } from '@/components/CommandPalette'
 import { HelpChat } from '@/features/help/HelpChat'
 import { openHelpChat } from '@/features/help/openHelpChat'
 import { useAuth } from '@/features/auth/AuthContext'
-import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, findNavItemForPath, hasNavPermission } from '@/constants/nav'
+import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, QUICK_ACTIONS, findNavItemForPath, hasNavPermission } from '@/constants/nav'
 import { usePendingCounts } from '@/hooks/usePendingCounts'
 import { PERMISSIONS } from '@/constants/permissions'
 import { cn } from '@/utils/cn'
@@ -221,8 +222,17 @@ function MobileTabBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void; 
   )
 }
 
+/** Fetches the page behind a menu or button link as soon as it is pointed at, touched or focused. */
+function preloadLinkTarget(event: { target: EventTarget }) {
+  const link = event.target instanceof Element ? event.target.closest('a') : null
+  if (link && link.origin === window.location.origin) {
+    preloadPath(link.pathname)
+  }
+}
+
 export function AppLayout({ children }: { children: ReactNode }) {
   const location = useLocation()
+  const { user } = useAuth()
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const current = findNavItemForPath(location.pathname)
@@ -238,10 +248,22 @@ export function AppLayout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  // The everyday jobs open instantly: fetch their pages while the browser has nothing better to do.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      QUICK_ACTIONS.filter((action) => hasNavPermission(user, action.permission)).forEach((action) => preloadPath(action.path))
+    }, 2000)
+    return () => window.clearTimeout(timer)
+  }, [user])
+
   const openSearch = () => setIsSearchOpen(true)
 
   return (
-    <div className="flex h-dvh gap-4 lg:p-4 print:block print:h-auto print:p-0">
+    <div
+      onPointerOver={preloadLinkTarget}
+      onFocus={preloadLinkTarget}
+      className="flex h-dvh gap-4 lg:p-4 print:block print:h-auto print:p-0"
+    >
       <aside className="glass hidden w-68 shrink-0 overflow-hidden rounded-3xl lg:flex print:hidden">
         <SidebarContent onOpenSearch={openSearch} />
       </aside>

@@ -24,18 +24,21 @@ import { WASTE_REASONS, type WasteReason } from '@/types/entities'
 import { formatCurrency } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import { PhotoPicker } from './components/PhotoPicker'
+import { invalidateAfter } from '@/api/invalidation'
+import { useOnce } from '@/hooks/useOnce'
 
 const REASON_OPTIONS = WASTE_REASONS.map((value) => ({ value, label: WASTE_REASON_LABEL[value] }))
 
 /** Built for the phone in the kitchen: what, how much, why, a photo, send. */
 export function ReportWastePage() {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const canSeeList = usePermission(PERMISSIONS.WASTE_READ)
   const canSeeStock = usePermission(PERMISSIONS.INVENTORY_READ)
   const accessibleZoneIds = useAccessibleZoneIds()
-  const { zones } = useZones()
+  const { rows: zones } = useZones()
   const { ingredients, units, byId, quantityOf } = useIngredientNames()
 
   const [zoneChoice, setZoneChoice] = useState<string | null>(null)
@@ -72,7 +75,7 @@ export function ReportWastePage() {
   }
   const shown = (key: keyof typeof errors) => (showErrors ? errors[key] : undefined)
 
-  const submit = async () => {
+  const submit = once(async () => {
     setShowErrors(true)
     if (!reason || Object.values(errors).some(Boolean)) {
       return
@@ -88,14 +91,14 @@ export function ReportWastePage() {
         remark: remark.trim() || undefined,
         photo: photo ?? undefined,
       })
-      await Promise.all(['waste', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+      await invalidateAfter(queryClient, 'wasteChanged')
       toast.show('success', `ส่ง ${waste.code} ให้ผู้จัดการแล้ว`)
       navigate(canSeeList ? '/waste' : '/home')
     } catch (error) {
       toast.show('error', getErrorMessage(error))
       setIsSaving(false)
     }
-  }
+  })
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4">

@@ -8,6 +8,7 @@ import { Modal } from '@/components/Modal'
 import { useToast } from '@/components/Toast'
 import type { PurchaseOrder } from '@/types/entities'
 import { formatCalendarDate, today } from '@/utils/calendarDate'
+import { invalidateAfter } from '@/api/invalidation'
 
 /** Mount it only while it is open, so every opening starts from the order's current date. */
 export function RescheduleModal({ order, onClose }: { order: PurchaseOrder; onClose: () => void }) {
@@ -23,7 +24,7 @@ export function RescheduleModal({ order, onClose }: { order: PurchaseOrder; onCl
     setIsSaving(true)
     try {
       await purchasingApi.reschedule(order._id, { expectedOn, reason: reason.trim() || undefined })
-      await Promise.all(['purchasing', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+      await invalidateAfter(queryClient, 'purchaseChanged')
       toast.show('success', `นัดส่ง ${order.code} เป็น ${formatCalendarDate(expectedOn)} แล้ว`)
       onClose()
     } catch (error) {

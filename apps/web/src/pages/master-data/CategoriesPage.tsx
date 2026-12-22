@@ -1,22 +1,21 @@
-import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Pencil } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { categoriesApi } from '@/api/endpoints/categories'
-import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
-import { Badge } from '@/components/Badge'
-import { Modal } from '@/components/Modal'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { ExportButton } from '@/components/ExportButton'
-import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Category } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { useCategories } from '@/hooks/useMasterData'
+import { FormModal } from '@/components/FormModal'
+import { StatusBadge } from '@/components/StatusBadge'
+import { EditAction } from '@/components/RowAction'
+import { useCrudEditor } from '@/hooks/useCrudEditor'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -26,61 +25,38 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>
 
 export function CategoriesPage() {
-  const queryClient = useQueryClient()
-  const toast = useToast()
   const canCreate = usePermission(PERMISSIONS.CATEGORIES_CREATE)
   const canUpdate = usePermission(PERMISSIONS.CATEGORIES_UPDATE)
   const canExport = usePermission(PERMISSIONS.CATEGORIES_EXPORT)
-  const [editing, setEditing] = useState<Category | 'new' | null>(null)
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
+  const { rows: data, isLoading, error: loadError, refetch } = useCategories({ fresh: true })
 
+  const form = useForm<FormValues>({ resolver: zodResolver(formSchema) })
   const {
     register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm<FormValues>({ resolver: zodResolver(formSchema) })
-
-  const openCreate = () => {
-    reset({ code: '', name: '', description: '' })
-    setEditing('new')
-  }
-  const openEdit = (category: Category) => {
-    reset({ code: category.code, name: category.name, description: category.description })
-    setEditing(category)
-  }
-
-  const onSubmit = async (values: FormValues) => {
-    try {
-      if (editing === 'new') {
-        await categoriesApi.create(values)
-        toast.show('success', 'สร้างหมวดหมู่สำเร็จ')
-      } else if (editing) {
-        await categoriesApi.update(editing._id, { name: values.name, description: values.description })
-        toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
-      }
-      await queryClient.invalidateQueries({ queryKey: ['categories'] })
-      setEditing(null)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    }
-  }
+    formState: { errors },
+  } = form
+  const editor = useCrudEditor({
+    form,
+    emptyValues: { code: '', name: '', description: '' },
+    toValues: (category: Category) => ({ code: category.code, name: category.name, description: category.description }),
+    create: categoriesApi.create,
+    update: (row, values) => categoriesApi.update(row._id, { name: values.name, description: values.description }),
+    changed: 'categoriesChanged',
+    createdMessage: 'สร้างหมวดหมู่สำเร็จ',
+  })
+  const { openCreate, openEdit } = editor
 
   const columns: Array<DataTableColumn<Category>> = [
     { key: 'code', header: 'รหัส', render: (row) => row.code },
     { key: 'name', header: 'ชื่อหมวดหมู่', render: (row) => row.name },
-    { key: 'status', header: 'สถานะ', render: (row) => <Badge color={row.status === 'ACTIVE' ? 'success' : 'gray'}>{row.status === 'ACTIVE' ? 'ใช้งาน' : 'ปิดใช้งาน'}</Badge> },
+    { key: 'status', header: 'สถานะ', render: (row) => <StatusBadge status={row.status} /> },
     ...(canUpdate
       ? [
           {
             key: 'actions',
             header: '',
-            render: (row: Category) => (
-              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
-                <Pencil className="size-4" /> แก้ไข
-              </button>
-            ),
+            render: (row: Category) => <EditAction onClick={() => openEdit(row)} />,
           } satisfies DataTableColumn<Category>,
         ]
       : []),
@@ -103,18 +79,21 @@ export function CategoriesPage() {
         }
       />
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีหมวดหมู่" />
+      <DataTable
+        columns={columns}
+        rows={data ?? []}
+        rowKey={(row) => row._id}
+        isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
+        emptyMessage="ยังไม่มีหมวดหมู่"
+      />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มหมวดหมู่' : 'แก้ไขหมวดหมู่'}>
-        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
-          <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
-          <Input label="ชื่อหมวดหมู่" error={errors.name?.message} {...register('name')} />
-          <Input label="คำอธิบาย" {...register('description')} />
-          <Button type="submit" isLoading={isSubmitting}>
-            บันทึก
-          </Button>
-        </form>
-      </Modal>
+      <FormModal editor={editor} form={form} noun="หมวดหมู่">
+        <Input label="รหัส" disabled={!editor.isNew} error={errors.code?.message} {...register('code')} />
+        <Input label="ชื่อหมวดหมู่" error={errors.name?.message} {...register('name')} />
+        <Input label="คำอธิบาย" {...register('description')} />
+      </FormModal>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { createWithCode } from '../common/utils/document-code.util';
 import {
   BadRequestException,
   ConflictException,
@@ -24,6 +25,10 @@ import {
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ZonesService } from '../zones/zones.service';
+import {
+  ALREADY_HANDLED_MESSAGE,
+  saveOrConflict,
+} from '../common/utils/save-document.util';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto';
 import { ReceivePurchaseOrderDto } from './dto/receive-purchase-order.dto';
 import { RejectPurchaseOrderDto } from './dto/reject-purchase-order.dto';
@@ -67,8 +72,6 @@ export interface FindPurchaseOrdersFilter {
   dateTo?: string;
   limit?: number;
 }
-
-const MAX_CODE_RETRIES = 5;
 
 @Injectable()
 export class PurchasingService {
@@ -156,29 +159,31 @@ export class PurchasingService {
       assertDeliverable(dto.expectedOn);
     }
     const warehouseZoneId = await this.zonesService.getWarehouseZoneId();
-    const items = await Promise.all(
-      dto.items.map(async (item) => {
-        const resolved = await this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.orderedQuantity,
-          item.unitId,
-        );
-        return {
-          ingredientId: item.ingredientId,
-          orderedQuantity: item.orderedQuantity,
-          receivedQuantity: 0,
-          unit: resolved.inputUnit,
-          unitId: item.unitId ?? resolved.ingredient.baseUnitId._id,
-          conversionFactor: resolved.factor,
-          unitCost: item.unitCost,
-        };
-      }),
+    const resolvedItems = await this.ingredientsService.resolveQuantities(
+      dto.items.map(({ ingredientId, orderedQuantity, unitId }) => ({
+        ingredientId,
+        quantity: orderedQuantity,
+        unitId,
+      })),
     );
+    const items = dto.items.map((item, index) => {
+      const resolved = resolvedItems[index];
+      return {
+        ingredientId: item.ingredientId,
+        orderedQuantity: item.orderedQuantity,
+        receivedQuantity: 0,
+        unit: resolved.inputUnit,
+        unitId: item.unitId ?? resolved.ingredient.baseUnitId._id,
+        conversionFactor: resolved.factor,
+        unitCost: item.unitCost,
+      };
+    });
 
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      const code = await this.generateCode();
-      try {
-        const created = await this.purchaseOrderModel.create({
+    const created = await createWithCode({
+      prefix: 'PO',
+      count: (code) => this.purchaseOrderModel.countDocuments({ code }),
+      create: (code) =>
+        this.purchaseOrderModel.create({
           code,
           supplierId: dto.supplierId,
           status: 'DRAFT',
@@ -187,17 +192,10 @@ export class PurchasingService {
           createdBy: userId,
           expectedOn: dto.expectedOn ?? null,
           remark: dto.remark ?? null,
-        });
-        return created.toObject();
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่ใบสั่งซื้อได้ กรุณาลองใหม่',
-    );
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่ใบสั่งซื้อได้ กรุณาลองใหม่',
+    });
+    return created.toObject();
   }
 
   async submit(id: string, userId: string): Promise<PurchaseOrder> {
@@ -206,7 +204,7 @@ export class PurchasingService {
       throw new BadRequestException('ใบสั่งซื้อนี้ไม่อยู่ในสถานะร่าง');
     }
     purchaseOrder.status = 'PENDING';
-    await purchaseOrder.save();
+    await saveOrConflict(purchaseOrder);
     const submitted = purchaseOrder.toObject();
     await this.notificationsService.notifyByPermission({
       permissions: [PERMISSION_CODES.PURCHASING_APPROVE],
@@ -228,7 +226,7 @@ export class PurchasingService {
     purchaseOrder.status = 'APPROVED';
     purchaseOrder.approvedBy = new Types.ObjectId(userId);
     purchaseOrder.approvedAt = new Date();
-    await purchaseOrder.save();
+    await saveOrConflict(purchaseOrder);
     const approved = purchaseOrder.toObject();
     await this.notificationsService.create({
       userId: approved.createdBy.toString(),
@@ -253,7 +251,7 @@ export class PurchasingService {
     purchaseOrder.status = 'REJECTED';
     purchaseOrder.rejectedBy = new Types.ObjectId(userId);
     purchaseOrder.rejectionReason = dto.rejectionReason;
-    await purchaseOrder.save();
+    await saveOrConflict(purchaseOrder);
     const rejected = purchaseOrder.toObject();
     await this.notificationsService.create({
       userId: rejected.createdBy.toString(),
@@ -287,7 +285,7 @@ export class PurchasingService {
     if (before) {
       purchaseOrder.rescheduleCount = (purchaseOrder.rescheduleCount ?? 0) + 1;
     }
-    await purchaseOrder.save();
+    await saveOrConflict(purchaseOrder);
     await this.auditLogsService.log({
       userId,
       action: 'PURCHASE_RESCHEDULED',
@@ -309,15 +307,13 @@ export class PurchasingService {
     }
     purchaseOrder.status = 'CANCELLED';
     purchaseOrder.cancelledBy = new Types.ObjectId(userId);
-    await purchaseOrder.save();
+    await saveOrConflict(purchaseOrder);
     return purchaseOrder.toObject();
   }
 
   /**
-   * Increments happen inside one InventoryService transaction; the PO's own receivedQuantity/
-   * status update happens in a separate save() afterwards -- same two-step pattern as
-   * RequisitionsService.fulfill(), which keeps the transaction callback free of state mutated
-   * via closure (a session.withTransaction retry would otherwise double-apply that mutation).
+   * The stock and the order's receivedQuantity/status change in one transaction. The callback
+   * reads the order again with the session, so a retry never applies the same delivery twice.
    */
   async receive(
     id: string,
@@ -377,65 +373,56 @@ export class PurchasingService {
       throw new ForbiddenException('คุณไม่มีสิทธิ์เข้าถึงโซนนี้');
     }
     await this.zonesService.assertCanReceive(zoneId);
-    const baseUnits = new Map<string, string>();
-    for (const item of receivedItems) {
-      const ingredient = await this.ingredientsService.findByIdWithUnit(
-        item.ingredientId,
-      );
-      baseUnits.set(item.ingredientId, ingredient.baseUnitId.code);
-    }
+    const ingredients = await this.ingredientsService.findManyWithUnit(
+      receivedItems.map((item) => item.ingredientId),
+    );
     const supplierId = purchaseOrder.supplierId.toString();
     const invoiceNo = dto.invoiceNo?.trim() || null;
-    await this.inventoryService.withTransaction(async (session) => {
-      for (const item of receivedItems) {
-        await this.inventoryService.receive(
-          {
-            ingredientId: item.ingredientId,
-            zoneId,
-            quantity: roundQuantity(item.quantity * item.conversionFactor),
-            unit: baseUnits.get(item.ingredientId) ?? item.unit,
-            movementType: 'STOCK_IN',
-            referenceType: 'PURCHASE_ORDER',
-            referenceId: id,
-            unitCost: item.unitCost / item.conversionFactor,
-            performedBy: userId,
-            inputQuantity: item.quantity,
-            inputUnit: item.unit,
-            supplierId,
-            invoiceNo,
-            expiresOn: item.expiresOn,
-          },
+    const received = await this.inventoryService.withTransaction(
+      async (session) => {
+        const order = await this.purchaseOrderModel.findById(id, null, {
           session,
+        });
+        if (
+          !order ||
+          // Someone else received in the meantime: this may be the same delivery sent twice.
+          order.__v !== purchaseOrder.__v ||
+          !['APPROVED', 'PARTIALLY_RECEIVED'].includes(order.status)
+        ) {
+          throw new ConflictException(ALREADY_HANDLED_MESSAGE);
+        }
+        for (const item of receivedItems) {
+          await this.inventoryService.receive(
+            {
+              ingredientId: item.ingredientId,
+              zoneId,
+              quantity: roundQuantity(item.quantity * item.conversionFactor),
+              unit: ingredients.get(item.ingredientId)!.baseUnitId.code,
+              movementType: 'STOCK_IN',
+              referenceType: 'PURCHASE_ORDER',
+              referenceId: id,
+              unitCost: item.unitCost / item.conversionFactor,
+              performedBy: userId,
+              inputQuantity: item.quantity,
+              inputUnit: item.unit,
+              supplierId,
+              invoiceNo,
+              expiresOn: item.expiresOn,
+            },
+            session,
+          );
+        }
+        recordDelivery(
+          order,
+          receivedItems,
+          Boolean(dto.closeShortage),
+          userId,
         );
-      }
-    });
-
-    receivedItems.forEach((receivedItem) => {
-      const item = purchaseOrder.items.find(
-        (i) => i.ingredientId.toString() === receivedItem.ingredientId,
-      );
-      if (item) {
-        item.receivedQuantity = roundQuantity(
-          item.receivedQuantity + receivedItem.quantity,
-        );
-      }
-    });
-
-    const allReceived = purchaseOrder.items.every(
-      (item) => item.receivedQuantity >= item.orderedQuantity,
+        await saveOrConflict(order, session);
+        return order.toObject();
+      },
     );
-    const isDone = allReceived || Boolean(dto.closeShortage);
-    purchaseOrder.lastReceivedAt = new Date();
-    purchaseOrder.status = isDone ? 'RECEIVED' : 'PARTIALLY_RECEIVED';
-    if (isDone) {
-      purchaseOrder.completedAt = new Date();
-    }
-    if (isDone && !allReceived) {
-      purchaseOrder.shortageClosedAt = new Date();
-      purchaseOrder.shortageClosedBy = new Types.ObjectId(userId);
-    }
-    await purchaseOrder.save();
-    const received = purchaseOrder.toObject();
+
     await this.auditLogsService.log({
       userId,
       action: 'PURCHASE_RECEIVED',
@@ -459,7 +446,7 @@ export class PurchasingService {
     purchaseOrder.completedAt = now;
     purchaseOrder.shortageClosedAt = now;
     purchaseOrder.shortageClosedBy = new Types.ObjectId(userId);
-    await purchaseOrder.save();
+    await saveOrConflict(purchaseOrder);
     await this.auditLogsService.log({
       userId,
       action: 'PURCHASE_SHORTAGE_CLOSED',
@@ -478,13 +465,38 @@ export class PurchasingService {
     }
     return purchaseOrder;
   }
+}
 
-  private async generateCode(): Promise<string> {
-    const year = new Date().getFullYear();
-    const count = await this.purchaseOrderModel.countDocuments({
-      code: new RegExp(`^PO-${year}-`),
-    });
-    return `PO-${year}-${String(count + 1).padStart(4, '0')}`;
+/** Adds a delivery to the order's received figures and moves its status on. */
+function recordDelivery(
+  order: PurchaseOrder,
+  delivered: Array<{ ingredientId: string; quantity: number }>,
+  closeShortage: boolean,
+  userId: string,
+): void {
+  for (const { ingredientId, quantity } of delivered) {
+    const item = order.items.find(
+      (i) => i.ingredientId.toString() === ingredientId,
+    );
+    const total = roundQuantity((item?.receivedQuantity ?? 0) + quantity);
+    if (!item || total > roundQuantity(item.orderedQuantity)) {
+      throw new ConflictException(ALREADY_HANDLED_MESSAGE);
+    }
+    item.receivedQuantity = total;
+  }
+  const now = new Date();
+  const allReceived = order.items.every(
+    (item) => item.receivedQuantity >= roundQuantity(item.orderedQuantity),
+  );
+  const isDone = allReceived || closeShortage;
+  order.lastReceivedAt = now;
+  order.status = isDone ? 'RECEIVED' : 'PARTIALLY_RECEIVED';
+  if (isDone) {
+    order.completedAt = now;
+  }
+  if (isDone && !allReceived) {
+    order.shortageClosedAt = now;
+    order.shortageClosedBy = new Types.ObjectId(userId);
   }
 }
 
@@ -510,12 +522,4 @@ function total(
     0,
   );
   return { count: orders.length, value: Math.round(value * 100) / 100 };
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

@@ -1,3 +1,4 @@
+import { createWithCode } from '../common/utils/document-code.util';
 import {
   BadRequestException,
   ConflictException,
@@ -20,8 +21,6 @@ export interface FindStockCountsFilter {
   zoneIds?: string[];
   limit?: number;
 }
-
-const MAX_CODE_RETRIES = 5;
 
 @Injectable()
 export class StockCountsService {
@@ -99,55 +98,48 @@ export class StockCountsService {
       dto.items.map((item) => item.ingredientId),
     );
 
-    const items = await Promise.all(
-      dto.items.map(async (item) => {
-        const ingredient = await this.ingredientsService.findByIdWithUnit(
-          item.ingredientId,
-        );
-        const expectedQuantity = expected.get(item.ingredientId) ?? 0;
-        return {
-          ingredientId: item.ingredientId,
-          expectedQuantity,
-          actualQuantity: item.actualQuantity,
-          difference: roundQuantity(item.actualQuantity - expectedQuantity),
-          unit: ingredient.baseUnitId.code,
-        };
-      }),
+    const ingredients = await this.ingredientsService.findManyWithUnit(
+      dto.items.map((item) => item.ingredientId),
     );
+    const items = dto.items.map((item) => {
+      const ingredient = ingredients.get(item.ingredientId)!;
+      const expectedQuantity = expected.get(item.ingredientId) ?? 0;
+      return {
+        ingredientId: item.ingredientId,
+        expectedQuantity,
+        actualQuantity: item.actualQuantity,
+        difference: roundQuantity(item.actualQuantity - expectedQuantity),
+        unit: ingredient.baseUnitId.code,
+      };
+    });
 
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      const code = await this.generateCode();
-      try {
-        const created = await this.stockCountModel.create({
+    const created = await createWithCode({
+      prefix: 'SC',
+      count: (code) => this.stockCountModel.countDocuments({ code }),
+      create: (code) =>
+        this.stockCountModel.create({
           code,
           zoneId: dto.zoneId,
           status: 'PENDING_APPROVAL',
           items,
           countedBy: userId,
           recountOf: dto.recountOf ?? null,
-        });
-        const stockCount = created.toObject();
-        const differing = items.filter((item) => item.difference !== 0).length;
-        await this.notificationsService.notifyByPermission({
-          permissions: [PERMISSION_CODES.STOCK_COUNT_APPROVE],
-          zoneId: dto.zoneId,
-          exceptUserId: userId,
-          type: 'STOCK_COUNT_PENDING',
-          title: 'มีผลตรวจนับรออนุมัติ',
-          message: `${stockCount.code}: นับ ${items.length} รายการ ไม่ตรง ${differing} รายการ`,
-          entity: 'StockCount',
-          entityId: stockCount._id.toString(),
-        });
-        return stockCount;
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่รายการตรวจนับได้ กรุณาลองใหม่',
-    );
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่รายการตรวจนับได้ กรุณาลองใหม่',
+    });
+    const stockCount = created.toObject();
+    const differing = items.filter((item) => item.difference !== 0).length;
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.STOCK_COUNT_APPROVE],
+      zoneId: dto.zoneId,
+      exceptUserId: userId,
+      type: 'STOCK_COUNT_PENDING',
+      title: 'มีผลตรวจนับรออนุมัติ',
+      message: `${stockCount.code}: นับ ${items.length} รายการ ไม่ตรง ${differing} รายการ`,
+      entity: 'StockCount',
+      entityId: stockCount._id.toString(),
+    });
+    return stockCount;
   }
 
   async approve(id: string, userId: string): Promise<StockCount> {
@@ -159,6 +151,10 @@ export class StockCountsService {
       throw new BadRequestException('รายการตรวจนับนี้ไม่อยู่ในสถานะรออนุมัติ');
     }
 
+    const changed = stockCount.items.filter((item) => item.difference !== 0);
+    const ingredients = await this.ingredientsService.findManyWithUnit(
+      changed.map((item) => item.ingredientId.toString()),
+    );
     const approvedAt = new Date();
     await this.inventoryService.withTransaction(async (session) => {
       // Claimed inside the transaction, so two people approving at once can't adjust stock twice.
@@ -178,13 +174,8 @@ export class StockCountsService {
           'รายการตรวจนับนี้ถูกจัดการไปแล้ว กรุณาโหลดหน้าใหม่',
         );
       }
-      for (const item of stockCount.items) {
-        if (item.difference === 0) {
-          continue;
-        }
-        const ingredient = await this.ingredientsService.findByIdWithUnit(
-          item.ingredientId.toString(),
-        );
+      for (const item of changed) {
+        const ingredient = ingredients.get(item.ingredientId.toString())!;
         const base = {
           ingredientId: item.ingredientId.toString(),
           zoneId: stockCount.zoneId.toString(),
@@ -224,8 +215,7 @@ export class StockCountsService {
       entityId: id,
       after: {
         code: stockCount.code,
-        adjusted: stockCount.items.filter((item) => item.difference !== 0)
-          .length,
+        adjusted: changed.length,
       },
     });
     if (stockCount.countedBy.toString() !== userId) {
@@ -283,20 +273,4 @@ export class StockCountsService {
     });
     return updated;
   }
-
-  private async generateCode(): Promise<string> {
-    const year = new Date().getFullYear();
-    const count = await this.stockCountModel.countDocuments({
-      code: new RegExp(`^SC-${year}-`),
-    });
-    return `SC-${year}-${String(count + 1).padStart(4, '0')}`;
-  }
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

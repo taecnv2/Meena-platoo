@@ -1,10 +1,7 @@
 import { PageHeader } from '@/components/PageHeader'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { stockMovementsApi } from '@/api/endpoints/inventory'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Button } from '@/components/Button'
 import { SearchableSelect } from '@/components/SearchableSelect'
 import { Select } from '@/components/Select'
@@ -21,13 +18,10 @@ import { formatShortDateTime } from '@/utils/calendarDate'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { IN_MOVEMENT_TYPES, MOVEMENT_TYPES, type StockMovement } from '@/types/entities'
-import {
-  buildUnitNameByCode,
-  formatInputQuantity,
-  formatMovementReason,
-  formatWeight,
-} from './components/inventoryFormat'
 import { MovementSource } from './components/MovementSource'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { formatInputQuantity, formatMovementReason, formatWeight } from '@/utils/ingredientFormat'
+import { toDateParams } from '@/utils/dateRange'
 
 /** Rows to load: start light, then more on request, up to the API's ceiling. */
 const LIMITS = [200, 1000, 5000]
@@ -42,9 +36,9 @@ export function MovementsPage() {
   const [typeFilter, setTypeFilter] = useState('')
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: zones, names: zoneMap } = useZones()
+  const { nameByCode: unitNameByCode } = useUnits()
   const { data: movements, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['stock-movements', ingredientFilter, zoneFilter, typeFilter, dateRange.dateFrom, dateRange.dateTo, limit],
     queryFn: () =>
@@ -52,15 +46,11 @@ export function MovementsPage() {
         ingredientId: ingredientFilter || undefined,
         zoneId: zoneFilter || undefined,
         movementType: typeFilter || undefined,
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
         limit,
       }),
   })
 
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
-  const unitNameByCode = useMemo(() => buildUnitNameByCode(units), [units])
   const unitName = (code: string) => unitNameByCode.get(code) ?? code
 
   const columns: Array<DataTableColumn<StockMovement>> = [
@@ -123,8 +113,7 @@ export function MovementsPage() {
                 ingredientId: ingredientFilter || undefined,
                 zoneId: zoneFilter || undefined,
                 movementType: typeFilter || undefined,
-                dateFrom: dateRange.dateFrom ?? undefined,
-                dateTo: dateRange.dateTo ?? undefined,
+                ...toDateParams(dateRange),
               })
             }
           />

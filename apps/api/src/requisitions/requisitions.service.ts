@@ -1,3 +1,4 @@
+import { createWithCode } from '../common/utils/document-code.util';
 import {
   BadRequestException,
   ConflictException,
@@ -5,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { QueryFilter, Model, Types } from 'mongoose';
+import { ClientSession, QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -16,6 +17,10 @@ import { roundQuantity } from '../ingredients/unit-conversion.util';
 import { TransfersService } from '../transfers/transfers.service';
 import { ZonesService } from '../zones/zones.service';
 import { ApproveRequisitionDto } from './dto/approve-requisition.dto';
+import {
+  ALREADY_HANDLED_MESSAGE,
+  saveOrConflict,
+} from '../common/utils/save-document.util';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
 import { FulfillRequisitionDto } from './dto/fulfill-requisition.dto';
 import { RejectRequisitionDto } from './dto/reject-requisition.dto';
@@ -43,8 +48,6 @@ export interface RequisitionAvailability {
   /** Already approved for other requisitions from that zone but not handed over yet. */
   reserved: number;
 }
-
-const MAX_CODE_RETRIES = 5;
 
 @Injectable()
 export class RequisitionsService {
@@ -114,56 +117,48 @@ export class RequisitionsService {
         'เบิกสินค้าได้เฉพาะจากคลังสินค้า หรือโซนที่เปิดรับสินค้า (เช่น ห้องเย็น)',
       );
     }
-    const items = await Promise.all(
-      dto.items.map(async (item) => {
-        const resolved = await this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.requestedQuantity,
-          item.unitId,
-        );
-        return {
-          ingredientId: item.ingredientId,
-          requestedQuantity: resolved.baseQuantity,
-          approvedQuantity: 0,
-          fulfilledQuantity: 0,
-          unit: resolved.baseUnit,
-          unitCost: resolved.ingredient.defaultCost,
-        };
-      }),
+    const resolvedItems = await this.ingredientsService.resolveQuantities(
+      dto.items.map(({ ingredientId, requestedQuantity, unitId }) => ({
+        ingredientId,
+        quantity: requestedQuantity,
+        unitId,
+      })),
     );
+    const items = resolvedItems.map((resolved, index) => ({
+      ingredientId: dto.items[index].ingredientId,
+      requestedQuantity: resolved.baseQuantity,
+      approvedQuantity: 0,
+      fulfilledQuantity: 0,
+      unit: resolved.baseUnit,
+      unitCost: resolved.ingredient.defaultCost,
+    }));
 
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      const code = await this.generateCode();
-      try {
-        const created = await this.requisitionModel.create({
+    const created = await createWithCode({
+      prefix: 'REQ',
+      count: (code) => this.requisitionModel.countDocuments({ code }),
+      create: (code) =>
+        this.requisitionModel.create({
           code,
           fromZoneId: dto.fromZoneId,
           toZoneId: dto.toZoneId,
           status: 'PENDING',
           items,
           requestedBy: userId,
-        });
-        const requisition = created.toObject();
-        await this.notificationsService.notifyByPermission({
-          permissions: [PERMISSION_CODES.REQUISITION_APPROVE],
-          zoneId: dto.toZoneId,
-          exceptUserId: userId,
-          type: 'REQUISITION_PENDING',
-          title: 'มีใบเบิกรออนุมัติ',
-          message: `ใบเบิก ${requisition.code} มี ${items.length} รายการ`,
-          entity: 'Requisition',
-          entityId: requisition._id.toString(),
-        });
-        return requisition;
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่ใบเบิกสินค้าได้ กรุณาลองใหม่',
-    );
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่ใบเบิกสินค้าได้ กรุณาลองใหม่',
+    });
+    const requisition = created.toObject();
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.REQUISITION_APPROVE],
+      zoneId: dto.toZoneId,
+      exceptUserId: userId,
+      type: 'REQUISITION_PENDING',
+      title: 'มีใบเบิกรออนุมัติ',
+      message: `ใบเบิก ${requisition.code} มี ${items.length} รายการ`,
+      entity: 'Requisition',
+      entityId: requisition._id.toString(),
+    });
+    return requisition;
   }
 
   /**
@@ -249,7 +244,7 @@ export class RequisitionsService {
     requisition.status = 'APPROVED';
     requisition.approvedBy = new Types.ObjectId(userId);
     requisition.approvedAt = new Date();
-    await requisition.save();
+    await saveOrConflict(requisition);
     const approved = requisition.toObject();
     await this.auditLogsService.log({
       userId,
@@ -291,7 +286,7 @@ export class RequisitionsService {
     requisition.status = 'REJECTED';
     requisition.rejectedBy = new Types.ObjectId(userId);
     requisition.rejectionReason = dto.rejectionReason;
-    await requisition.save();
+    await saveOrConflict(requisition);
     const rejected = requisition.toObject();
     await this.notificationsService.create({
       userId: rejected.requestedBy.toString(),
@@ -313,7 +308,7 @@ export class RequisitionsService {
     }
     requisition.status = 'CANCELLED';
     requisition.cancelledBy = new Types.ObjectId(userId);
-    await requisition.save();
+    await saveOrConflict(requisition);
     return requisition.toObject();
   }
 
@@ -344,23 +339,45 @@ export class RequisitionsService {
       }
     }
 
-    await this.transfersService.executeTransfer({
-      fromZoneId: requisition.fromZoneId.toString(),
-      toZoneId: requisition.toZoneId.toString(),
-      items: dto.items,
-      requisitionId: id,
-      performedBy: userId,
-    });
+    await this.transfersService.executeTransfer(
+      {
+        fromZoneId: requisition.fromZoneId.toString(),
+        toZoneId: requisition.toZoneId.toString(),
+        items: dto.items,
+        requisitionId: id,
+        performedBy: userId,
+      },
+      (session) => this.recordHandover(requisition, dto, session),
+    );
+    return this.findById(id);
+  }
 
-    dto.items.forEach((fulfillItem) => {
+  /** Books what was handed over, in the transaction that moves it, against the latest figures. */
+  private async recordHandover(
+    seen: RequisitionDocument,
+    dto: FulfillRequisitionDto,
+    session: ClientSession,
+  ): Promise<void> {
+    const requisition = await this.requisitionModel.findById(seen._id, null, {
+      session,
+    });
+    if (
+      !requisition ||
+      // Handed over by someone else in the meantime, perhaps the very same goods.
+      requisition.__v !== seen.__v ||
+      !['APPROVED', 'PARTIALLY_FULFILLED'].includes(requisition.status)
+    ) {
+      throw new ConflictException(ALREADY_HANDLED_MESSAGE);
+    }
+    for (const { ingredientId, quantity } of dto.items) {
       const item = requisition.items.find(
-        (i) => i.ingredientId.toString() === fulfillItem.ingredientId,
+        (i) => i.ingredientId.toString() === ingredientId,
       );
-      if (item) {
-        item.fulfilledQuantity += fulfillItem.quantity;
+      if (!item || quantity > item.approvedQuantity - item.fulfilledQuantity) {
+        throw new ConflictException(ALREADY_HANDLED_MESSAGE);
       }
-    });
-
+      item.fulfilledQuantity += quantity;
+    }
     const allFulfilled = requisition.items.every(
       (item) => item.fulfilledQuantity >= item.approvedQuantity,
     );
@@ -368,8 +385,7 @@ export class RequisitionsService {
     if (allFulfilled) {
       requisition.fulfilledAt = new Date();
     }
-    await requisition.save();
-    return requisition.toObject();
+    await saveOrConflict(requisition, session);
   }
 
   /**
@@ -393,10 +409,11 @@ export class RequisitionsService {
     const items = requisition.items.filter(
       (item) => item.fulfilledQuantity > 0,
     );
+    const ingredients = await this.ingredientsService.findManyWithUnit(
+      items.map((item) => item.ingredientId.toString()),
+    );
     for (const item of items) {
-      const ingredient = await this.ingredientsService.findByIdWithUnit(
-        item.ingredientId.toString(),
-      );
+      const ingredient = ingredients.get(item.ingredientId.toString())!;
       // fulfilledQuantity is in the base unit of the day it was handed over.
       if (ingredient.baseUnitId.code !== item.unit) {
         throw new BadRequestException(
@@ -423,7 +440,13 @@ export class RequisitionsService {
         async (session, transfer) => {
           const now = new Date();
           const updated = await this.requisitionModel.updateOne(
-            { _id: id, status, reversedAt: null },
+            {
+              _id: id,
+              status,
+              reversedAt: null,
+              // More handed over since it was read would be left behind.
+              __v: requisition.__v,
+            },
             {
               $set: {
                 status: 'CANCELLED',
@@ -433,6 +456,7 @@ export class RequisitionsService {
                 reversalReason: reason,
                 reversalTransferId: transfer._id,
               },
+              $inc: { __v: 1 },
             },
             { session },
           );
@@ -502,20 +526,4 @@ export class RequisitionsService {
     }
     return requisition;
   }
-
-  private async generateCode(): Promise<string> {
-    const year = new Date().getFullYear();
-    const count = await this.requisitionModel.countDocuments({
-      code: new RegExp(`^REQ-${year}-`),
-    });
-    return `REQ-${year}-${String(count + 1).padStart(4, '0')}`;
-  }
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

@@ -1,4 +1,6 @@
+import { withBatchLookups } from '../../test/support/batch-lookups';
 import { Test, TestingModule } from '@nestjs/testing';
+import { businessYear } from '../common/utils/business-date.util';
 import { ConflictException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -92,7 +94,10 @@ describe('PurchasingService', () => {
           provide: getModelToken(PurchaseOrder.name),
           useValue: purchaseOrderModel,
         },
-        { provide: IngredientsService, useValue: ingredientsService },
+        {
+          provide: IngredientsService,
+          useValue: withBatchLookups(ingredientsService),
+        },
         { provide: InventoryService, useValue: inventoryService },
         { provide: ZonesService, useValue: zonesService },
         { provide: AuditLogsService, useValue: auditLogsService },
@@ -177,7 +182,7 @@ describe('PurchasingService', () => {
         userId,
       );
 
-      const year = new Date().getFullYear();
+      const year = businessYear();
       expect(purchaseOrderModel.create).toHaveBeenCalledWith(
         expect.objectContaining({
           code: `PO-${year}-0001`,

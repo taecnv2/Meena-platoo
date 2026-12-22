@@ -1,3 +1,5 @@
+import { BUSINESS_TIME_ZONE } from '../common/utils/business-date.util';
+
 /**
  * Server-side mirrors of apps/web/src/utils/format.ts, so exported CSV/PDF cells render
  * identically to what the user sees on screen (plan.md §65 Thai localization).
@@ -11,6 +13,7 @@ export function formatExportDate(
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    timeZone: BUSINESS_TIME_ZONE,
     ...options,
   }).format(date);
 }

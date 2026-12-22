@@ -1,13 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Plus } from 'lucide-react'
 import { transfersApi } from '@/api/endpoints/transfers'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Select } from '@/components/Select'
@@ -31,8 +28,13 @@ import type { Transfer } from '@/types/entities'
 import { useUserNames } from '@/hooks/useUserNames'
 import { useUsableStock } from '@/hooks/useUsableStock'
 import { getUnitOptions } from '@/utils/units'
-import { buildUnitNameByCode, getBaseUnitName, useResetUnitOnIngredientChange } from './components/inventoryFormat'
 import { PageHeader } from '@/components/PageHeader'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
+import { useResetUnitOnIngredientChange } from '@/hooks/useResetUnitOnIngredientChange'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { toDateParams } from '@/utils/dateRange'
+import { useOnce } from '@/hooks/useOnce'
 
 const formSchema = z.object({
   fromZoneId: z.string().min(1, 'กรุณาเลือกโซนต้นทาง'),
@@ -44,6 +46,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>
 
 export function TransfersPage() {
+  const once = useOnce()
   const queryClient = useQueryClient()
   const toast = useToast()
   const userNames = useUserNames()
@@ -56,18 +59,12 @@ export function TransfersPage() {
   const { data: transfers, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['transfers', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
-      transfersApi.list({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-      }),
+      transfersApi.list(toDateParams(dateRange)),
   })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: zones, names: zoneMap } = useZones()
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: units, nameByCode: unitNameByCode } = useUnits()
 
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const unitNameByCode = useMemo(() => buildUnitNameByCode(units), [units])
   const accessibleZones = (zones ?? []).filter((z) => !accessibleZoneIds || accessibleZoneIds.includes(z._id))
 
   const {
@@ -97,7 +94,7 @@ export function TransfersPage() {
     setIsCreating(true)
   }
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = once(async (values: FormValues) => {
     if (isTooMuch) {
       return
     }
@@ -108,16 +105,12 @@ export function TransfersPage() {
         items: [{ ingredientId: values.ingredientId, quantity: values.quantity, unitId: values.unitId || undefined }],
       })
       toast.show('success', 'โอนสินค้าสำเร็จ')
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['transfers'] }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
-        queryClient.invalidateQueries({ queryKey: ['stock-movements'] }),
-      ])
+      await invalidateAfter(queryClient, 'stockChanged')
       setIsCreating(false)
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }
-  }
+  })
 
   const columns: Array<DataTableColumn<Transfer>> = [
     { key: 'date', header: 'วันที่', className: 'whitespace-nowrap', render: (row) => formatShortDateTime(row.createdAt) },
@@ -157,10 +150,7 @@ export function TransfersPage() {
             {canExport ? (
               <ExportButton
                 onExport={(format) =>
-                  transfersApi.exportFile(format, {
-                    dateFrom: dateRange.dateFrom ?? undefined,
-                    dateTo: dateRange.dateTo ?? undefined,
-                  })
+                  transfersApi.exportFile(format, toDateParams(dateRange))
                 }
               />
             ) : null}

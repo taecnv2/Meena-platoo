@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, Trash2 } from 'lucide-react'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { salesApi } from '@/api/endpoints/sales'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -16,6 +15,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { formatCalendarDate, today } from '@/utils/calendarDate'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { SalesReview } from './components/SalesReview'
+import { useIngredients } from '@/hooks/useMasterData'
 
 interface AddedItem {
   name: string
@@ -52,7 +52,7 @@ function ManualSales({ draftKey }: { draftKey: string }) {
   const [search, setSearch] = useState('')
   const [isReviewing, setIsReviewing] = useState(false)
   const { data: items, isLoading, error, refetch } = useQuery({ queryKey: ['sales', 'items'], queryFn: salesApi.items })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
+  const { rows: ingredients } = useIngredients()
 
   // Keying a day's sales on a phone gets interrupted; the numbers must survive it.
   useEffect(() => {
@@ -172,7 +172,7 @@ function ManualSales({ draftKey }: { draftKey: string }) {
           {visible.map((row) => {
             const needsPrice = row.kind === 'INGREDIENT' && (row.price === 0 || draft.prices[row.name] !== undefined)
             return (
-              <li key={row.name} className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+              <li key={row.name} className="glass-row flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
                 <div className="flex min-w-32 flex-1 flex-col">
                   <span className="font-semibold text-text-primary">{row.name}</span>
                   <span className="num flex flex-wrap gap-x-2 text-sm text-text-secondary">

@@ -1,6 +1,7 @@
+import { inZones } from '../common/utils/zone-access.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { isValidObjectId, Model, Types } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import {
   Category,
   type CategoryDocument,
@@ -82,16 +83,14 @@ export class CostBreakdownService {
   async getBreakdown(filter: {
     dateFrom?: string;
     dateTo?: string;
-    zoneId?: string;
+    /** undefined = every zone. */
+    zoneIds?: string[];
   }): Promise<CostBreakdown> {
     const current = resolvePeriod(filter.dateFrom, filter.dateTo);
-    if (filter.zoneId && !isValidObjectId(filter.zoneId)) {
-      throw new BadRequestException('โซนไม่ถูกต้อง');
-    }
     const previous = previousPeriod(current);
     const [now, before, ingredients, categories, zones] = await Promise.all([
-      this.loadCells(current, filter.zoneId),
-      this.loadCells(previous, filter.zoneId),
+      this.loadCells(current, filter.zoneIds),
+      this.loadCells(previous, filter.zoneIds),
       this.ingredientModel.find().select('name categoryId').lean(),
       this.categoryModel.find().select('name').lean(),
       this.zoneModel.find().select('name').lean(),
@@ -156,7 +155,10 @@ export class CostBreakdownService {
     };
   }
 
-  private loadCells(period: DatePeriod, zoneId?: string): Promise<CostCell[]> {
+  private loadCells(
+    period: DatePeriod,
+    zoneIds?: string[],
+  ): Promise<CostCell[]> {
     return this.movementModel.aggregate<CostCell>([
       {
         $match: {
@@ -165,7 +167,7 @@ export class CostBreakdownService {
             $gte: startOfBusinessDate(period.from),
             $lt: startOfBusinessDate(addDays(period.to, 1)),
           },
-          ...(zoneId ? { zoneId: new Types.ObjectId(zoneId) } : {}),
+          ...inZones(zoneIds),
         },
       },
       {

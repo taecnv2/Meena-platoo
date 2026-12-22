@@ -52,7 +52,12 @@ export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
  * A Supplier order for ingredients (plan.md §30). Only receive() moves inventory -- into the
  * WAREHOUSE zone by default, or another zone flagged allowReceiving (see ZonesService).
  */
-@Schema({ timestamps: true, collection: 'purchaseOrders' })
+@Schema({
+  timestamps: true,
+  collection: 'purchaseOrders',
+  // Two people deciding on the same document at once: the second save is refused.
+  optimisticConcurrency: true,
+})
 export class PurchaseOrder {
   @Prop({ required: true, unique: true, index: true })
   code!: string;
@@ -127,3 +132,4 @@ export class PurchaseOrder {
 export const PurchaseOrderSchema = SchemaFactory.createForClass(PurchaseOrder);
 PurchaseOrderSchema.index({ supplierId: 1, createdAt: -1 });
 PurchaseOrderSchema.index({ status: 1, createdAt: -1 });
+PurchaseOrderSchema.index({ createdAt: -1 });

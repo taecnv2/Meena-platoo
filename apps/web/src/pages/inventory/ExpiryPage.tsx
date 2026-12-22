@@ -1,33 +1,26 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { inventoryApi } from '@/api/endpoints/inventory'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
-import { wasteApi } from '@/api/endpoints/waste'
-import { zonesApi } from '@/api/endpoints/zones'
-import { getErrorMessage } from '@/api/errors'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
-import { Input } from '@/components/Input'
 import { LinkButton } from '@/components/LinkButton'
 import { LoadingState } from '@/components/LoadingState'
-import { Modal } from '@/components/Modal'
 import { PageHeader } from '@/components/PageHeader'
 import { StatusTile } from '@/components/StatusTile'
-import { useToast } from '@/components/Toast'
 import { PERMISSIONS } from '@/constants/permissions'
 import { usePermission } from '@/hooks/usePermission'
-import type { ExpiryLot, UndatedStock } from '@/types/entities'
-import { addDays, daysBetween, formatCalendarDate } from '@/utils/calendarDate'
+import type { ExpiryLot } from '@/types/entities'
+import { formatCalendarDate } from '@/utils/calendarDate'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
-import { getBaseUnitName } from './components/inventoryFormat'
+import { useIngredients, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { type Dialog, LotDialog } from './components/LotDialog'
 
 type Filter = 'all' | 'expired' | 'expiring' | 'risk'
-type Dialog = { kind: 'date'; lot: ExpiryLot } | { kind: 'waste'; lot: ExpiryLot } | { kind: 'undated'; stock: UndatedStock }
 
 const isAtRisk = (lot: ExpiryLot) => lot.status !== 'EXPIRED' && (lot.atRiskQuantity ?? 0) > 0
 
@@ -42,24 +35,15 @@ export function ExpiryPage() {
   const queryClient = useQueryClient()
   const canEditDates = usePermission(PERMISSIONS.INVENTORY_ADJUST)
   const canReportWaste = usePermission(PERMISSIONS.WASTE_CREATE)
-  const canReadSuppliers = usePermission(PERMISSIONS.SUPPLIERS_READ)
   const canEditRules = usePermission(PERMISSIONS.INGREDIENTS_UPDATE)
   const [filter, setFilter] = useState<Filter>('all')
   const [dialog, setDialog] = useState<Dialog | null>(null)
 
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['inventory', 'lots'], queryFn: inventoryApi.lots })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: suppliers } = useQuery({
-    queryKey: ['suppliers'],
-    queryFn: suppliersApi.list,
-    enabled: canReadSuppliers,
-    retry: false,
-  })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
-  const zoneNameById = useMemo(() => new Map((zones ?? []).map((zone) => [zone._id, zone.name])), [zones])
-  const supplierNameById = useMemo(() => new Map((suppliers ?? []).map((row) => [row._id, row.name])), [suppliers])
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: units } = useUnits()
+  const { names: zoneNameById } = useZones()
+  const { names: supplierNameById } = useSuppliers()
 
   if (isLoading) {
     return <LoadingState />
@@ -88,7 +72,7 @@ export function ExpiryPage() {
 
   const closeAndRefresh = async () => {
     setDialog(null)
-    await Promise.all(['inventory', 'waste', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+    await invalidateAfter(queryClient, 'stockChanged', 'wasteChanged')
   }
 
   return (
@@ -237,7 +221,10 @@ export function ExpiryPage() {
             </div>
             <ul className="flex flex-col divide-y divide-slate-200/60">
               {undated.map((stock) => (
-                <li key={`${stock.ingredientId}-${stock.zoneId}`} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <li
+                  key={`${stock.ingredientId}-${stock.zoneId}`}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                >
                   <span className="flex flex-col">
                     <span className="font-semibold text-text-primary">{nameOf(stock.ingredientId)}</span>
                     <span className="text-text-secondary">
@@ -282,115 +269,4 @@ function DaysLeftBadge({ lot }: { lot: ExpiryLot }) {
   }
   const text = lot.daysLeft === 0 ? 'หมดวันนี้' : `อีก ${formatNumber(lot.daysLeft)} วัน`
   return <Badge color={lot.status === 'EXPIRING' ? 'warning' : 'gray'}>{text}</Badge>
-}
-
-const TITLES = { date: 'แก้วันหมดอายุ', waste: 'แจ้งเป็นของเสีย', undated: 'ใส่วันหมดอายุ' } as const
-
-interface LotDialogProps {
-  dialog: Dialog
-  today: string
-  name: string
-  unitName: string
-  shelfLifeDays: number | null
-  onClose: () => void
-  onSaved: () => void
-}
-
-/** The three things one can do to a line: correct its date, throw it away, or date undated stock. */
-function LotDialog({ dialog, today, name, unitName, shelfLifeDays, onClose, onSaved }: LotDialogProps) {
-  const toast = useToast()
-  const available = dialog.kind === 'undated' ? dialog.stock.quantity : dialog.lot.quantity
-  const initialDate = dialog.kind === 'undated' ? (shelfLifeDays ? addDays(today, shelfLifeDays) : '') : dialog.lot.expiresOn
-  const [date, setDate] = useState(initialDate)
-  const [quantity, setQuantity] = useState(String(available))
-  const [note, setNote] = useState('')
-  const [isSaving, setIsSaving] = useState(false)
-
-  const amount = Number(quantity)
-  const quantityError = amount > available ? `มี ${formatQuantity(available, unitName)}` : amount > 0 ? undefined : 'ใส่จำนวนที่มากกว่า 0'
-  const canSave =
-    dialog.kind === 'date' ? Boolean(date && note.trim() && date !== initialDate) : !quantityError && (dialog.kind === 'waste' || Boolean(date))
-
-  const save = async () => {
-    setIsSaving(true)
-    try {
-      if (dialog.kind === 'date') {
-        await inventoryApi.setLotExpiry(dialog.lot.id, { expiresOn: date, reason: note.trim() })
-        toast.show('success', `แก้วันหมดอายุของ ${name} แล้ว`)
-      } else if (dialog.kind === 'undated') {
-        const { ingredientId, zoneId } = dialog.stock
-        await inventoryApi.dateStock({ ingredientId, zoneId, quantity: amount, expiresOn: date })
-        toast.show('success', `ใส่วันหมดอายุให้ ${name} แล้ว`)
-      } else {
-        const { lot } = dialog
-        const waste = await wasteApi.create({
-          ingredientId: lot.ingredientId,
-          zoneId: lot.zoneId,
-          quantity: amount,
-          reason: lot.status === 'EXPIRED' ? 'EXPIRED' : 'SPOILED',
-          stockLotId: lot.id,
-          remark: note.trim() || undefined,
-        })
-        toast.show('success', `แจ้งของเสีย ${waste.code} แล้ว รออนุมัติ`)
-      }
-      onSaved()
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-      setIsSaving(false)
-    }
-  }
-
-  return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      title={`${TITLES[dialog.kind]}: ${name}`}
-      isDirty={date !== initialDate || note !== '' || quantity !== String(available)}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={isSaving}>
-            ยกเลิก
-          </Button>
-          <Button variant={dialog.kind === 'waste' ? 'danger' : 'primary'} onClick={() => void save()} isLoading={isSaving} disabled={!canSave}>
-            {dialog.kind === 'waste' ? 'แจ้งเป็นของเสีย' : 'บันทึก'}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        {dialog.kind !== 'date' ? (
-          <Input
-            id="lot-quantity"
-            label={`จำนวน (${unitName})`}
-            type="number"
-            min="0"
-            step="any"
-            value={quantity}
-            error={quantityError}
-            onChange={(event) => setQuantity(event.target.value)}
-          />
-        ) : null}
-        {dialog.kind !== 'waste' ? (
-          <Input
-            id="lot-date"
-            label="วันหมดอายุ"
-            type="date"
-            value={date}
-            hint={date && date < today ? `หมดอายุไปแล้ว ${formatNumber(daysBetween(date, today))} วัน จะจ่ายของนี้ไม่ได้` : undefined}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        ) : null}
-        {dialog.kind !== 'undated' ? (
-          <Input
-            id="lot-note"
-            label={dialog.kind === 'date' ? 'เหตุผลที่แก้' : 'หมายเหตุ (ถ้ามี)'}
-            placeholder={dialog.kind === 'date' ? 'เช่น ใส่วันผิดตอนรับของ' : undefined}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        ) : null}
-        {dialog.kind === 'waste' ? <p className="text-sm text-text-secondary">สต๊อกจะลดเมื่อผู้จัดการอนุมัติ</p> : null}
-      </div>
-    </Modal>
-  )
 }

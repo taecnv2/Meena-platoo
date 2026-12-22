@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { recipesApi } from '@/api/endpoints/recipes'
 import {
   salesApi,
@@ -9,8 +8,6 @@ import {
   type SalesDeduction,
   type SalesPayload,
 } from '@/api/endpoints/sales'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Alert } from '@/components/Alert'
 import { Badge } from '@/components/Badge'
@@ -23,11 +20,14 @@ import { Select } from '@/components/Select'
 import { useToast } from '@/components/Toast'
 import { PERMISSIONS } from '@/constants/permissions'
 import { usePermission } from '@/hooks/usePermission'
-import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { formatCalendarDate } from '@/utils/calendarDate'
 import { cn } from '@/utils/cn'
 import { formatCurrency, formatFactor, formatNumber } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { useOnce } from '@/hooks/useOnce'
 
 interface SalesReviewProps {
   payload: SalesPayload
@@ -36,6 +36,7 @@ interface SalesReviewProps {
 
 /** Shows what each sold name means and what will be taken from stock; nothing changes until confirmed. */
 export function SalesReview({ payload, onRecorded }: SalesReviewProps) {
+  const once = useOnce()
   const toast = useToast()
   const queryClient = useQueryClient()
   const canSeeRecipes = usePermission(PERMISSIONS.RECIPES_READ)
@@ -43,12 +44,10 @@ export function SalesReview({ payload, onRecorded }: SalesReviewProps) {
   const [editing, setEditing] = useState<string[]>([])
   const [isSaving, setIsSaving] = useState(false)
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: units } = useUnits()
+  const { rows: zones, names: zoneMap } = useZones()
   const { data: recipeList } = useQuery({ queryKey: ['recipes'], queryFn: recipesApi.list, enabled: canSeeRecipes })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((zone) => [zone._id, zone.name])), [zones])
 
   const request: SalesPayload = {
     ...payload,
@@ -118,7 +117,7 @@ export function SalesReview({ payload, onRecorded }: SalesReviewProps) {
   const isBlocked = data.unresolved > 0 || pending.length > 0 || data.existingId !== null
   const unitOf = (row: SalesDeduction) => getBaseUnitName(ingredientMap.get(row.ingredientId), units)
 
-  const save = async () => {
+  const save = once(async () => {
     setIsSaving(true)
     try {
       await salesApi.create(request)
@@ -127,12 +126,10 @@ export function SalesReview({ payload, onRecorded }: SalesReviewProps) {
     } catch (saveError) {
       toast.show('error', getErrorMessage(saveError))
     } finally {
+      await invalidateAfter(queryClient, 'salesChanged', 'stockChanged')
       setIsSaving(false)
-      await Promise.all(
-        ['sales', 'reports', 'inventory', 'stock-movements', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
-      )
     }
-  }
+  })
 
   return (
     <>

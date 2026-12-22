@@ -2,10 +2,9 @@ import { useEffect, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import { inventoryApi } from '@/api/endpoints/inventory'
-import { productionApi, type CreateProductionPayload } from '@/api/endpoints/production'
+import { type CreateProductionPayload, productionApi } from '@/api/endpoints/production'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody, CardHeader } from '@/components/Card'
@@ -20,79 +19,9 @@ import { formatCurrency, formatNumber } from '@/utils/format'
 import { getBaseUnit, getUnitOptions } from '@/utils/units'
 import type { Ingredient, Unit, Zone } from '@/types/entities'
 import { computeProductionPreview, type PreviewOutput } from './productionCostPreview'
-
-const isBlank = (value: string) => value.trim() === ''
-const toNumber = (value: string) => Number(value.trim())
-
-const positiveText = (message: string) =>
-  z.string().refine((value) => !isBlank(value) && Number.isFinite(toNumber(value)) && toNumber(value) > 0, message)
-const optionalNonNegativeText = z
-  .string()
-  .refine((value) => isBlank(value) || (Number.isFinite(toNumber(value)) && toNumber(value) >= 0), 'ต้องเป็นตัวเลขที่ไม่ติดลบ')
-const optionalPositiveText = z
-  .string()
-  .refine((value) => isBlank(value) || (Number.isFinite(toNumber(value)) && toNumber(value) > 0), 'ต้องมากกว่า 0')
-
-const formSchema = z
-  .object({
-    zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
-    inputIngredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบตั้งต้น'),
-    inputQuantity: positiveText('กรุณากรอกจำนวนที่มากกว่า 0'),
-    // Optional: UnitSelect disables itself when the ingredient has a single unit, and RHF may then drop the value.
-    inputUnitId: z.string().optional(),
-    inputUnitCost: optionalNonNegativeText,
-    outputs: z
-      .array(
-        z.object({
-          ingredientId: z.string().min(1, 'กรุณาเลือกสินค้าที่ได้'),
-          quantity: positiveText('กรุณากรอกจำนวนที่มากกว่า 0'),
-          unitId: z.string().optional(),
-          portionWeight: optionalPositiveText,
-        }),
-      )
-      .min(1, 'กรุณาเพิ่มสินค้าที่ได้อย่างน้อย 1 รายการ'),
-    wasteQuantity: optionalNonNegativeText,
-    updateDefaultCost: z.boolean(),
-    remark: z.string(),
-  })
-  .superRefine((values, ctx) => {
-    const seen = new Set<string>()
-    values.outputs.forEach((output, index) => {
-      if (!output.ingredientId) {
-        return
-      }
-      if (output.ingredientId === values.inputIngredientId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['outputs', index, 'ingredientId'],
-          message: 'ต้องไม่ใช่วัตถุดิบตั้งต้น',
-        })
-      } else if (seen.has(output.ingredientId)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['outputs', index, 'ingredientId'], message: 'เลือกสินค้านี้ซ้ำแล้ว' })
-      }
-      seen.add(output.ingredientId)
-    })
-  })
-type FormValues = z.infer<typeof formSchema>
-
-const EMPTY_OUTPUT: FormValues['outputs'][number] = { ingredientId: '', quantity: '', unitId: '', portionWeight: '' }
-
-const emptyForm = (zoneId: string): FormValues => ({
-  zoneId,
-  inputIngredientId: '',
-  inputQuantity: '',
-  inputUnitId: '',
-  inputUnitCost: '',
-  outputs: [{ ...EMPTY_OUTPUT }],
-  wasteQuantity: '',
-  updateDefaultCost: false,
-  remark: '',
-})
-
-const optionalNumber = (value: string | undefined) => (value === undefined || isBlank(value) ? undefined : toNumber(value))
-
-/** Query keys whose data a production batch changes (stock, movements, reports; standard cost when updated). */
-const AFFECTED_QUERY_KEYS = [['production'], ['inventory'], ['stock-movements'], ['reports'], ['dashboard']]
+import { invalidateAfter } from '@/api/invalidation'
+import { EMPTY_OUTPUT, emptyForm, formSchema, type FormValues, optionalNumber, toNumber } from './productionFormSchema'
+import { useOnce } from '@/hooks/useOnce'
 
 interface ProductionFormProps {
   zones: Zone[]
@@ -101,6 +30,7 @@ interface ProductionFormProps {
 }
 
 export function ProductionForm({ zones, ingredients, units }: ProductionFormProps) {
+  const once = useOnce()
   const toast = useToast()
   const queryClient = useQueryClient()
   const canReadInventory = usePermission(PERMISSIONS.INVENTORY_READ)
@@ -176,7 +106,14 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
       const options = getUnitOptions(ingredient, units)
       const selected = options.find((option) => option.unitId === output?.unitId) ?? options[0]
       const quantity = optionalNumber(output?.quantity) ?? 0
-      return { index, ingredient, selected, baseUnit: getBaseUnit(ingredient, units), quantity, portionWeight: optionalNumber(output?.portionWeight) }
+      return {
+        index,
+        ingredient,
+        selected,
+        baseUnit: getBaseUnit(ingredient, units),
+        quantity,
+        portionWeight: optionalNumber(output?.portionWeight),
+      }
     })
     .filter((row) => row.ingredient && row.selected && row.quantity > 0)
 
@@ -201,7 +138,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
   const wasteQuantity = optionalNumber(values.wasteQuantity)
   const wastePercent = wasteQuantity !== undefined && inputQuantity > 0 ? (wasteQuantity / inputQuantity) * 100 : null
 
-  const onSubmit = async (form: FormValues) => {
+  const onSubmit = once(async (form: FormValues) => {
     const payload: CreateProductionPayload = {
       zoneId: form.zoneId,
       inputIngredientId: form.inputIngredientId,
@@ -222,12 +159,11 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
       const batch = await productionApi.create(payload)
       toast.show('success', `บันทึกการแปรรูป ${batch.code} สำเร็จ`)
       reset(emptyForm(form.zoneId))
-      const keys = form.updateDefaultCost ? [...AFFECTED_QUERY_KEYS, ['ingredients']] : AFFECTED_QUERY_KEYS
-      await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+      await invalidateAfter(queryClient, 'stockChanged')
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }
-  }
+  })
 
   const ingredientOptions = (excludeId: string | undefined) =>
     activeIngredients
@@ -267,11 +203,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
                 step="any"
                 min="0"
                 error={errors.inputQuantity?.message}
-                hint={
-                  available !== null && rawBaseUnit
-                    ? `คงเหลือในโซนนี้ ${formatNumber(available)} ${rawBaseUnit.name}`
-                    : undefined
-                }
+                hint={available !== null && rawBaseUnit ? `คงเหลือในโซนนี้ ${formatNumber(available)} ${rawBaseUnit.name}` : undefined}
                 {...register('inputQuantity')}
               />
               <UnitSelect

@@ -1,12 +1,8 @@
-import { useMemo } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { inventoryApi } from '@/api/endpoints/inventory'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
@@ -16,8 +12,11 @@ import { UnitSelect } from '@/components/UnitSelect'
 import { Card, CardBody } from '@/components/Card'
 import { useToast } from '@/components/Toast'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
-import { useResetUnitOnIngredientChange } from './components/inventoryFormat'
 import { PageHeader } from '@/components/PageHeader'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
+import { useResetUnitOnIngredientChange } from '@/hooks/useResetUnitOnIngredientChange'
+import { useOnce } from '@/hooks/useOnce'
 
 const formSchema = z.object({
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
@@ -30,13 +29,13 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>
 
 export function AdjustmentPage() {
+  const once = useOnce()
   const toast = useToast()
   const queryClient = useQueryClient()
   const accessibleZoneIds = useAccessibleZoneIds()
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: zones } = useZones()
+  const { rows: units } = useUnits()
 
   const accessibleZones = (zones ?? []).filter((z) => !accessibleZoneIds || accessibleZoneIds.includes(z._id))
 
@@ -53,7 +52,7 @@ export function AdjustmentPage() {
   const quantityDelta = Number(watch('quantityDelta')) || 0
   useResetUnitOnIngredientChange(selectedIngredient, units, (unitId) => setValue('unitId', unitId))
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = once(async (values: FormValues) => {
     try {
       await inventoryApi.adjust({
         ingredientId: values.ingredientId,
@@ -65,14 +64,11 @@ export function AdjustmentPage() {
       })
       toast.show('success', 'ปรับปรุงสต๊อกสำเร็จ')
       reset({ ingredientId: '', zoneId: values.zoneId, quantityDelta: 0, unitId: '', reason: '', remark: '' })
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['stock-movements'] }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
-      ])
+      await invalidateAfter(queryClient, 'stockChanged')
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }
-  }
+  })
 
   return (
     <div className="flex flex-col gap-4">

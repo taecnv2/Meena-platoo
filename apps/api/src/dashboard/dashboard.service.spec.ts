@@ -66,6 +66,33 @@ describe('DashboardService', () => {
     service = module.get(DashboardService);
   });
 
+  it('counts what waits for approval with four counts and nothing else', async () => {
+    requisitionModel.countDocuments.mockResolvedValue(3);
+    purchaseOrderModel.countDocuments.mockResolvedValue(2);
+    wasteModel.countDocuments.mockResolvedValue(1);
+    stockCountModel.countDocuments.mockResolvedValue(4);
+
+    const pending = await service.getPending();
+
+    expect(pending).toEqual({
+      requisitions: 3,
+      purchaseOrders: 2,
+      waste: 1,
+      stockCounts: 4,
+    });
+    for (const model of [
+      requisitionModel,
+      purchaseOrderModel,
+      wasteModel,
+      stockCountModel,
+    ]) {
+      expect(model.countDocuments).toHaveBeenCalledTimes(1);
+    }
+    expect(stockMovementModel.aggregate).not.toHaveBeenCalled();
+    const summary = await service.getOwnerSummary();
+    expect(summary.operations.pending).toEqual(pending);
+  });
+
   it('counts low/out-of-stock ingredients at the <=0 and <=minimumStock boundaries', async () => {
     zoneStockModel.aggregate.mockResolvedValueOnce([{ totalValue: 1000 }]);
     ingredientModel.aggregate.mockResolvedValueOnce([

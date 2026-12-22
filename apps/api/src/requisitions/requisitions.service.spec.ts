@@ -1,3 +1,4 @@
+import { withBatchLookups } from '../../test/support/batch-lookups';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
@@ -133,7 +134,10 @@ describe('RequisitionsService', () => {
           provide: getModelToken(Requisition.name),
           useValue: requisitionModel,
         },
-        { provide: IngredientsService, useValue: ingredientsService },
+        {
+          provide: IngredientsService,
+          useValue: withBatchLookups(ingredientsService),
+        },
         { provide: TransfersService, useValue: transfersService },
         { provide: ZonesService, useValue: zonesService },
         { provide: AuditLogsService, useValue: auditLogsService },
@@ -330,6 +334,20 @@ describe('RequisitionsService', () => {
   });
 
   describe('fulfill', () => {
+    /** Read before the transfer, again inside its transaction, and once more for the reply. */
+    function findsRequisition(doc: ReturnType<typeof buildRequisitionDoc>) {
+      requisitionModel.findById
+        .mockResolvedValueOnce(doc)
+        .mockResolvedValueOnce(doc)
+        .mockReturnValueOnce({ lean: () => Promise.resolve(doc) });
+      transfersService.executeTransfer.mockImplementation(
+        async (
+          _input: unknown,
+          inSameTransaction: (session: unknown) => Promise<void>,
+        ) => inSameTransaction({}),
+      );
+    }
+
     it('rejects when the requisition is not APPROVED or PARTIALLY_FULFILLED', async () => {
       requisitionModel.findById.mockResolvedValueOnce(
         buildRequisitionDoc({ status: 'PENDING' }),
@@ -385,7 +403,7 @@ describe('RequisitionsService', () => {
           },
         ],
       });
-      requisitionModel.findById.mockResolvedValueOnce(doc);
+      findsRequisition(doc);
 
       const result = await service.fulfill(
         'id',
@@ -400,6 +418,7 @@ describe('RequisitionsService', () => {
           requisitionId: 'id',
           performedBy: userId,
         }),
+        expect.any(Function),
       );
       expect(result.status).toBe('PARTIALLY_FULFILLED');
       expect(
@@ -422,7 +441,7 @@ describe('RequisitionsService', () => {
           },
         ],
       });
-      requisitionModel.findById.mockResolvedValueOnce(doc);
+      findsRequisition(doc);
 
       const result = await service.fulfill(
         'id',
@@ -501,6 +520,7 @@ describe('RequisitionsService', () => {
             reversalReason: 'กดผิด',
             reversalTransferId: transferId,
           }) as Record<string, unknown>,
+          $inc: { __v: 1 },
         },
         { session: { session: true } },
       );

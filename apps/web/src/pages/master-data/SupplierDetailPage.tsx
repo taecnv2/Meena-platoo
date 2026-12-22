@@ -22,7 +22,7 @@ export function SupplierDetailPage() {
   const canReadOrders = usePermission(PERMISSIONS.PURCHASING_READ)
   const canReadReports = usePermission(PERMISSIONS.REPORTS_READ)
   const canEdit = usePermission(PERMISSIONS.SUPPLIERS_UPDATE)
-  const { suppliers, byId, nameOf: supplierName } = useSuppliers()
+  const { rows: suppliers, byId, nameOf: supplierName } = useSuppliers()
   const { ingredients, nameOf, quantityOf } = useIngredientNames()
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['purchasing', 'supplier-insight', id],

@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Printer, Receipt } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
-import { suppliersApi } from '@/api/endpoints/suppliers'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -13,11 +12,12 @@ import { ExcelExportButton } from '@/components/ExcelExportButton'
 import { LoadingState } from '@/components/LoadingState'
 import { Select } from '@/components/Select'
 import { formatDate } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import { SupplierStatementDocument } from './components/SupplierStatementDocument'
-import { useUnitNameByCode } from './components/useUnitNameByCode'
+import { useUnitNameByCode } from '@/hooks/useUnitNameByCode'
 import { PageHeader } from '@/components/PageHeader'
+import { useSuppliers } from '@/hooks/useMasterData'
 
 /** A4 page setup while this page is mounted; AppLayout itself drops its fixed-height shell in print. */
 const PRINT_STYLES = `
@@ -61,14 +61,13 @@ export function SupplierStatementPage() {
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const unitName = useUnitNameByCode()
 
-  const suppliersQuery = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
+  const suppliersQuery = useSuppliers()
   const statementQuery = useQuery({
     queryKey: ['reports', 'supplier-statement', supplierId, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       reportsApi.supplierStatement({
         supplierId,
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
       }),
     enabled: Boolean(supplierId),
   })
@@ -76,10 +75,10 @@ export function SupplierStatementPage() {
 
   const supplierOptions = useMemo(
     () =>
-      [...(suppliersQuery.data ?? [])]
+      [...(suppliersQuery.rows ?? [])]
         .sort((a, b) => a.name.localeCompare(b.name, 'th'))
         .map((supplier) => ({ value: supplier._id, label: `${supplier.name} (${supplier.code})` })),
-    [suppliersQuery.data],
+    [suppliersQuery.rows],
   )
 
   const exportRows = useMemo<ExportRow[]>(() => {
@@ -123,9 +122,12 @@ export function SupplierStatementPage() {
       <style>{PRINT_STYLES}</style>
 
       <div className="flex flex-col gap-4 print:hidden">
-        <PageHeader title="ใบวางบิล Supplier" description="
+        <PageHeader
+          title="ใบวางบิล Supplier"
+          description="
             รวมรายการรับสินค้าจาก Supplier ในช่วงวันที่ที่เลือก ใช้ตรวจยอดกับบิลของ Supplier และพิมพ์เป็นใบวางบิล
-          " />
+          "
+        />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <div className="lg:w-80">
@@ -154,7 +156,11 @@ export function SupplierStatementPage() {
       {!supplierId ? (
         <Card>
           <CardBody>
-            <EmptyState icon={Receipt} title="เลือก Supplier เพื่อดูใบวางบิล" description="ระบบจะรวมรายการรับสินค้าจาก Supplier นั้นในช่วงวันที่ที่เลือก" />
+            <EmptyState
+              icon={Receipt}
+              title="เลือก Supplier เพื่อดูใบวางบิล"
+              description="ระบบจะรวมรายการรับสินค้าจาก Supplier นั้นในช่วงวันที่ที่เลือก"
+            />
           </CardBody>
         </Card>
       ) : statementQuery.isLoading ? (

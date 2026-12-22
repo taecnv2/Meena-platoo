@@ -1,3 +1,4 @@
+import { round2 } from '../common/utils/number.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -97,7 +98,10 @@ export class IngredientInsightService {
     const unit = ingredient.baseUnitId.code;
     const [overview, lots, waste, movements, purchases, menus] =
       await Promise.all([
-        this.stockOverviewService.getOverview(zoneIds),
+        this.stockOverviewService.getOverview({
+          zoneIds,
+          ingredientIds: [id],
+        }),
         this.stockLotsService.findAll({ ingredientIds: [id], zoneIds }),
         this.getWaste(id, unit, zoneIds),
         this.movementModel
@@ -253,8 +257,4 @@ export class IngredientInsightService {
 
 function sumQuantity(rows: Array<{ quantity: number }>): number {
   return roundQuantity(rows.reduce((sum, row) => sum + row.quantity, 0));
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }

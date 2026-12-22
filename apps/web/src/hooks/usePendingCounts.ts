@@ -12,13 +12,12 @@ export function usePendingCounts(): Record<string, number> {
     '/waste': usePermission(PERMISSIONS.WASTE_APPROVE),
     '/stock-counts': usePermission(PERMISSIONS.STOCK_COUNT_APPROVE),
   }
-  const { data } = useQuery({
-    queryKey: ['dashboard', 'owner'],
-    queryFn: () => dashboardApi.ownerSummary(),
+  const { data: pending } = useQuery({
+    queryKey: ['dashboard', 'pending'],
+    queryFn: dashboardApi.pending,
     enabled: canSeeDashboard && Object.values(approves).some(Boolean),
     refetchInterval: 60_000,
   })
-  const pending = data?.operations.pending
   if (!pending) {
     return {}
   }

@@ -3,7 +3,7 @@ import type { HomeInsight } from '@/api/endpoints/insights'
 import { Card } from '@/components/Card'
 import { LinkButton } from '@/components/LinkButton'
 import { useIngredientNames, useZones } from '@/hooks/useMasterData'
-import type { RequisitionPrefill } from '@/pages/requisitions/CreateRequisitionPage'
+import type { RequisitionPrefill } from '@/types/navigation'
 import { cn } from '@/utils/cn'
 import { formatNumber } from '@/utils/format'
 

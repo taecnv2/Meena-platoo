@@ -26,6 +26,8 @@ import { formatCalendarDate, today } from '@/utils/calendarDate'
 import type { DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import { formatCurrency, formatNumber } from '@/utils/format'
+import { invalidateAfter } from '@/api/invalidation'
+import { toDateParams } from '@/utils/dateRange'
 
 type Filter = 'ALL' | 'OVER' | 'LEAST'
 
@@ -59,7 +61,7 @@ export function MenuProfitPage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['reports', 'menu-profit', range.dateFrom, range.dateTo],
-    queryFn: () => reportsApi.menuProfit({ dateFrom: range.dateFrom ?? undefined, dateTo: range.dateTo ?? undefined }),
+    queryFn: () => reportsApi.menuProfit(toDateParams(range)),
   })
 
   const rows = (data?.rows ?? []).filter((row) => filter !== 'OVER' || row.isOverTarget)
@@ -231,8 +233,8 @@ export function MenuProfitPage() {
           ) : null}
           {data.otherAmount > 0 ? (
             <p className="px-1 text-xs text-text-secondary">
-              ไม่รวมของที่ขายโดยไม่มีสูตร เช่น เครื่องดื่ม อีก {formatCurrency(data.otherAmount)} ในช่วง{' '}
-              {formatCalendarDate(data.dateFrom)} ถึง {formatCalendarDate(data.dateTo)}
+              ไม่รวมของที่ขายโดยไม่มีสูตร เช่น เครื่องดื่ม อีก {formatCurrency(data.otherAmount)} ในช่วง {formatCalendarDate(data.dateFrom)}{' '}
+              ถึง {formatCalendarDate(data.dateTo)}
             </p>
           ) : null}
           {isSettingTarget ? <TargetModal current={data.targetPercent} onClose={() => setIsSettingTarget(false)} /> : null}
@@ -254,7 +256,7 @@ function TargetModal({ current, onClose }: { current: number; onClose: () => voi
     setIsSaving(true)
     try {
       await recipesApi.setTarget(percent)
-      await Promise.all(['reports', 'recipes'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+      await invalidateAfter(queryClient, 'recipesChanged')
       toast.show('success', `ตั้งเป้าต้นทุนไม่เกิน ${formatNumber(percent)}% แล้ว`)
       onClose()
     } catch (error) {

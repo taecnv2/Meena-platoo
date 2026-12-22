@@ -10,6 +10,7 @@ import { SearchableSelect } from '@/components/SearchableSelect'
 import { formatFactor } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import type { Ingredient, Unit } from '@/types/entities'
+import { invalidateAfter } from '@/api/invalidation'
 
 interface LinkBarcodeModalProps {
   code: string
@@ -38,7 +39,7 @@ export function LinkBarcodeModal({ code, ingredients, units, onClose, onLinked }
     setError(null)
     try {
       const barcode = await barcodesApi.create({ code, ingredientId, unitId })
-      await queryClient.invalidateQueries({ queryKey: ['barcodes'] })
+      await invalidateAfter(queryClient, 'barcodesChanged')
       onLinked(barcode)
     } catch (saveError) {
       setError(getErrorMessage(saveError))

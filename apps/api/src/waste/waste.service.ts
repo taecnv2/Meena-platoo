@@ -1,3 +1,4 @@
+import { createWithCode } from '../common/utils/document-code.util';
 import {
   BadRequestException,
   ConflictException,
@@ -13,6 +14,10 @@ import { InventoryService } from '../inventory/inventory.service';
 import { StockLotsService } from '../inventory/stock-lots.service';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
+import {
+  ALREADY_HANDLED_MESSAGE,
+  saveOrConflict,
+} from '../common/utils/save-document.util';
 import { CreateWasteDto } from './dto/create-waste.dto';
 import { RejectWasteDto } from './dto/reject-waste.dto';
 import { WastePhotosService } from './waste-photos.service';
@@ -25,8 +30,6 @@ export interface FindWasteFilter {
   dateFrom?: string;
   dateTo?: string;
 }
-
-const MAX_CODE_RETRIES = 5;
 
 @Injectable()
 export class WasteService {
@@ -103,10 +106,11 @@ export class WasteService {
       await this.wastePhotosService.save(wasteId, dto.photo);
     }
 
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      const code = await this.generateCode();
-      try {
-        const created = await this.wasteModel.create({
+    const created = await createWithCode({
+      prefix: 'WS',
+      count: (code) => this.wasteModel.countDocuments({ code }),
+      create: (code) =>
+        this.wasteModel.create({
           _id: wasteId,
           code,
           zoneId: dto.zoneId,
@@ -120,42 +124,35 @@ export class WasteService {
           reportedBy: userId,
           remark: dto.remark ?? null,
           hasPhoto: Boolean(dto.photo),
-        });
-        const waste = created.toObject();
-        await this.auditLogsService.log({
-          userId,
-          action: 'WASTE_CREATED',
-          entity: 'Waste',
-          entityId: waste._id.toString(),
-          after: {
-            code: waste.code,
-            zoneId: waste.zoneId,
-            ingredientId: waste.ingredientId,
-            quantity: waste.quantity,
-            unit: waste.unit,
-            reason: waste.reason,
-          },
-        });
-        await this.notificationsService.notifyByPermission({
-          permissions: [PERMISSION_CODES.WASTE_APPROVE],
-          zoneId: dto.zoneId,
-          exceptUserId: userId,
-          type: 'WASTE_PENDING',
-          title: 'มีของเสียรออนุมัติ',
-          message: `${waste.code}: ${resolved.ingredient.name}`,
-          entity: 'Waste',
-          entityId: waste._id.toString(),
-        });
-        return waste;
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่รายการของเสียได้ กรุณาลองใหม่',
-    );
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่รายการของเสียได้ กรุณาลองใหม่',
+    });
+    const waste = created.toObject();
+    await this.auditLogsService.log({
+      userId,
+      action: 'WASTE_CREATED',
+      entity: 'Waste',
+      entityId: waste._id.toString(),
+      after: {
+        code: waste.code,
+        zoneId: waste.zoneId,
+        ingredientId: waste.ingredientId,
+        quantity: waste.quantity,
+        unit: waste.unit,
+        reason: waste.reason,
+      },
+    });
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.WASTE_APPROVE],
+      zoneId: dto.zoneId,
+      exceptUserId: userId,
+      type: 'WASTE_PENDING',
+      title: 'มีของเสียรออนุมัติ',
+      message: `${waste.code}: ${resolved.ingredient.name}`,
+      entity: 'Waste',
+      entityId: waste._id.toString(),
+    });
+    return waste;
   }
 
   async approve(id: string, userId: string): Promise<Waste> {
@@ -167,31 +164,37 @@ export class WasteService {
       throw new BadRequestException('รายการของเสียนี้ไม่อยู่ในสถานะรออนุมัติ');
     }
 
-    await this.inventoryService.withTransaction((session) =>
-      this.inventoryService.decrement(
-        {
-          ingredientId: waste.ingredientId.toString(),
-          zoneId: waste.zoneId.toString(),
-          quantity: waste.quantity,
-          unit: waste.unit,
-          movementType: 'WASTE',
-          referenceType: 'WASTE',
-          referenceId: waste._id.toString(),
-          unitCost: waste.unitCost,
-          performedBy: userId,
-          reason: waste.reason,
-          remark: waste.remark,
-          preferredLotId: waste.stockLotId?.toString() ?? null,
-        },
-        session,
-      ),
+    const approved = await this.inventoryService.withTransaction(
+      async (session) => {
+        // Read again with the session: MongoDB may run this more than once.
+        const current = await this.wasteModel.findById(id, null, { session });
+        if (current?.status !== 'PENDING_APPROVAL') {
+          throw new ConflictException(ALREADY_HANDLED_MESSAGE);
+        }
+        await this.inventoryService.decrement(
+          {
+            ingredientId: current.ingredientId.toString(),
+            zoneId: current.zoneId.toString(),
+            quantity: current.quantity,
+            unit: current.unit,
+            movementType: 'WASTE',
+            referenceType: 'WASTE',
+            referenceId: current._id.toString(),
+            unitCost: current.unitCost,
+            performedBy: userId,
+            reason: current.reason,
+            remark: current.remark,
+            preferredLotId: current.stockLotId?.toString() ?? null,
+          },
+          session,
+        );
+        current.status = 'APPROVED';
+        current.approvedBy = new Types.ObjectId(userId);
+        current.approvedAt = new Date();
+        await saveOrConflict(current, session);
+        return current.toObject();
+      },
     );
-
-    waste.status = 'APPROVED';
-    waste.approvedBy = new Types.ObjectId(userId);
-    waste.approvedAt = new Date();
-    await waste.save();
-    const approved = waste.toObject();
     await this.logDecision('WASTE_APPROVED', approved, userId);
     await this.notificationsService.create({
       userId: approved.reportedBy.toString(),
@@ -220,7 +223,7 @@ export class WasteService {
     waste.status = 'REJECTED';
     waste.rejectedBy = new Types.ObjectId(userId);
     waste.rejectionReason = dto.rejectionReason;
-    await waste.save();
+    await saveOrConflict(waste);
     const rejected = waste.toObject();
     await this.logDecision('WASTE_REJECTED', rejected, userId);
     await this.notificationsService.create({
@@ -280,20 +283,4 @@ export class WasteService {
       throw new ConflictException('ล็อตนี้แจ้งเป็นของเสียแล้ว รออนุมัติอยู่');
     }
   }
-
-  private async generateCode(): Promise<string> {
-    const year = new Date().getFullYear();
-    const count = await this.wasteModel.countDocuments({
-      code: new RegExp(`^WS-${year}-`),
-    });
-    return `WS-${year}-${String(count + 1).padStart(4, '0')}`;
-  }
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

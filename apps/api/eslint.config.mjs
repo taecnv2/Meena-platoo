@@ -32,4 +32,19 @@ export default tseslint.config(
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      // The server's clock may be in any timezone: use common/utils/business-date.util.ts.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name=/^(get|set)(FullYear|Month|Date|Day|Hours|Minutes)$/]",
+          message:
+            'Local time depends on the server. Use business-date.util.ts (Bangkok time).',
+        },
+      ],
+    },
+  },
 );

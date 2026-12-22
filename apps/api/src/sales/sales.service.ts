@@ -1,3 +1,5 @@
+import { round2 } from '../common/utils/number.util';
+import { isDuplicateKeyError } from '../common/utils/mongo-error.util';
 import {
   BadRequestException,
   ConflictException,
@@ -22,11 +24,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { ExpiredStockException } from '../inventory/stock-lots.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { nameKey } from '../recipes/name-key.util';
-import {
-  costLines,
-  round2,
-  type CostContext,
-} from '../recipes/recipe-cost.util';
+import { costLines, type CostContext } from '../recipes/recipe-cost.util';
 import { RecipesService, type RecipeView } from '../recipes/recipes.service';
 import {
   StockCount,
@@ -280,7 +278,7 @@ export class SalesService {
         return day.toObject();
       });
     } catch (error) {
-      if ((error as { code?: number }).code === 11000) {
+      if (isDuplicateKeyError(error)) {
         throw new ConflictException(DUPLICATE_DAY);
       }
       if (

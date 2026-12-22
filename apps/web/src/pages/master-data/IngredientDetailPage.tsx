@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { insightsApi, type IngredientInsight } from '@/api/endpoints/insights'
-import { categoriesApi } from '@/api/endpoints/categories'
 import { Badge } from '@/components/Badge'
 import { ChipGroup } from '@/components/ChipGroup'
 import { CompactTable } from '@/components/CompactTable'
@@ -16,15 +15,15 @@ import { SectionCard } from '@/components/SectionCard'
 import { StatusTile } from '@/components/StatusTile'
 import { MOVEMENT_TYPE_LABEL } from '@/constants/labels'
 import { PERMISSIONS } from '@/constants/permissions'
-import { useIngredientNames, useSuppliers, useZones } from '@/hooks/useMasterData'
+import { useCategories, useIngredientNames, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
 import { usePermission } from '@/hooks/usePermission'
 import { useUserNames } from '@/hooks/useUserNames'
-import { buildUnitNameByCode, formatMovementReason } from '@/pages/inventory/components/inventoryFormat'
-import { PriceChart } from '@/pages/purchasing/components/PriceChart'
+import { PriceChart } from '@/components/PriceChart'
 import { IN_MOVEMENT_TYPES } from '@/types/entities'
 import { daysBetween, formatCalendarDate, formatShortDateTime, today } from '@/utils/calendarDate'
 import { formatCurrency, formatDate, formatFactor, formatNumber, formatQuantity } from '@/utils/format'
 import { formatPackBreakdown } from '@/utils/units'
+import { formatMovementReason } from '@/utils/ingredientFormat'
 
 type Tab = 'movements' | 'suppliers' | 'menus'
 
@@ -39,14 +38,11 @@ export function IngredientDetailPage() {
   const canRequest = usePermission(PERMISSIONS.REQUISITION_CREATE)
   const canCompare = usePermission(PERMISSIONS.PURCHASING_READ)
   const { byId, units, unitName, ingredients } = useIngredientNames()
+  const { nameByCode: unitNames } = useUnits()
   const { nameOf: supplierName } = useSuppliers()
   const { nameOf: zoneName } = useZones()
   const userNames = useUserNames()
-  const { data: categories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: categoriesApi.list,
-    enabled: usePermission(PERMISSIONS.CATEGORIES_READ),
-  })
+  const { rows: categories } = useCategories()
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['inventory', 'insight', id],
     queryFn: () => insightsApi.ingredient(id),
@@ -68,7 +64,6 @@ export function IngredientDetailPage() {
   }
 
   const unit = unitName(id)
-  const unitNames = buildUnitNameByCode(units)
   const suppliers = data.purchases?.suppliers ?? []
   const usual = suppliers.find((row) => row.supplierId === data.purchases?.usualSupplierId) ?? suppliers[0]
   const category = categories?.find((row) => row._id === ingredient.categoryId)

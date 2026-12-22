@@ -1,3 +1,7 @@
+import {
+  Ingredient,
+  IngredientSchema,
+} from '../ingredients/schemas/ingredient.schema';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
@@ -39,6 +43,7 @@ import { ZoneStock, ZoneStockSchema } from './schemas/zone-stock.schema';
 @Module({
   imports: [
     MongooseModule.forFeature([
+      { name: Ingredient.name, schema: IngredientSchema },
       { name: ZoneStock.name, schema: ZoneStockSchema },
       { name: StockLot.name, schema: StockLotSchema },
       // Read-only here: BaseUnitChangeService checks for open documents before converting.

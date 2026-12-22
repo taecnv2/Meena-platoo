@@ -99,7 +99,6 @@ export class StockMovement {
     type: MongooseSchema.Types.ObjectId,
     ref: 'Ingredient',
     required: true,
-    index: true,
   })
   ingredientId!: Types.ObjectId;
 
@@ -107,7 +106,6 @@ export class StockMovement {
     type: MongooseSchema.Types.ObjectId,
     ref: 'Zone',
     required: true,
-    index: true,
   })
   zoneId!: Types.ObjectId;
 
@@ -117,7 +115,7 @@ export class StockMovement {
   @Prop({ required: true })
   unit!: string;
 
-  @Prop({ type: String, enum: MOVEMENT_TYPES, required: true, index: true })
+  @Prop({ type: String, enum: MOVEMENT_TYPES, required: true })
   movementType!: MovementType;
 
   @Prop({ type: String, enum: REFERENCE_TYPES, required: true })
@@ -157,7 +155,6 @@ export class StockMovement {
     type: MongooseSchema.Types.ObjectId,
     ref: 'Supplier',
     default: null,
-    index: true,
   })
   supplierId!: Types.ObjectId | null;
 
@@ -170,7 +167,12 @@ export class StockMovement {
 }
 
 export const StockMovementSchema = SchemaFactory.createForClass(StockMovement);
+// Each index serves a named read; a field that already leads one needs no index of its own.
+StockMovementSchema.index({ createdAt: -1 });
 StockMovementSchema.index({ ingredientId: 1, createdAt: -1 });
+// Stock overview: when an ingredient last moved in a zone, and the last price paid for it.
+StockMovementSchema.index({ ingredientId: 1, zoneId: 1, createdAt: -1 });
+StockMovementSchema.index({ ingredientId: 1, movementType: 1, createdAt: -1 });
 StockMovementSchema.index({ zoneId: 1, createdAt: -1 });
 StockMovementSchema.index({ movementType: 1, createdAt: -1 });
 StockMovementSchema.index({ supplierId: 1, createdAt: -1 });

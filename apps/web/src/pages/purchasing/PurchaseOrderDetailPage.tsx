@@ -1,11 +1,7 @@
-import { useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
 import { purchasingApi } from '@/api/endpoints/purchasing'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
-import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
 import { LinkButton } from '@/components/LinkButton'
@@ -15,22 +11,21 @@ import { Modal } from '@/components/Modal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
-import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { PURCHASE_ORDER_STATUS_COLOR, purchaseOrderBadgeLabel } from '@/constants/labels'
 import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
 import { useUserNames } from '@/hooks/useUserNames'
-import { SupplierLink, IngredientLink } from '@/components/DetailLink'
+import { IngredientLink, SupplierLink } from '@/components/DetailLink'
 import { RescheduleModal } from './components/RescheduleModal'
 import { describeDueDate, orderTotal } from './components/orderFigures'
 import type { PurchaseOrderItem } from '@/types/entities'
+import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
+import { useSaveAction } from '@/hooks/useSaveAction'
 
 export function PurchaseOrderDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const toast = useToast()
 
   const userNames = useUserNames()
   const canCreate = usePermission(PERMISSIONS.PURCHASING_CREATE)
@@ -44,21 +39,20 @@ export function PurchaseOrderDetailPage() {
   const [isClosingShortage, setIsClosingShortage] = useState(false)
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
   const [isRescheduling, setIsRescheduling] = useState(false)
-  const [isMutating, setIsMutating] = useState(false)
 
-  const { data: purchaseOrder, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data: purchaseOrder,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['purchasing', id],
     queryFn: () => purchasingApi.get(id as string),
     enabled: Boolean(id),
   })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-
-  const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const supplierMap = useMemo(() => new Map((suppliers ?? []).map((s) => [s._id, s.name])), [suppliers])
-  const unitById = useMemo(() => new Map((units ?? []).map((u) => [u._id, u])), [units])
-  const unitByCode = useMemo(() => new Map((units ?? []).map((u) => [u.code, u])), [units])
+  const { byId: ingredientById } = useIngredients()
+  const { names: supplierMap } = useSuppliers()
+  const { byId: unitById, byCode: unitByCode } = useUnits()
 
   /** Display name of the unit a PO line was ordered in (ลัง, กก. ...), falling back to the stored code. */
   const lineUnitName = (item: PurchaseOrderItem) =>
@@ -73,86 +67,59 @@ export function PurchaseOrderDetailPage() {
     return baseName ? `1 ${lineUnitName(item)} = ${formatNumber(factor)} ${baseName}` : null
   }
 
-  const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['purchasing'] }),
-      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
-    ])
+  const { run, isSaving: isMutating } = useSaveAction({
+    action: (step: { call: () => Promise<unknown>; success: string; done?: () => void }) => step.call(),
+    success: (_result, step) => step.success,
+    changed: ['purchaseChanged'],
+    onSuccess: (_result, step) => step.done?.(),
+  })
 
   const handleSubmitOrder = async () => {
     if (!purchaseOrder) return
-    setIsMutating(true)
-    try {
-      await purchasingApi.submit(purchaseOrder._id)
-      toast.show('success', 'ส่งใบสั่งซื้อเพื่อขออนุมัติสำเร็จ')
-      await invalidate()
-      setIsConfirmingSubmit(false)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => purchasingApi.submit(purchaseOrder._id),
+      success: 'ส่งใบสั่งซื้อเพื่อขออนุมัติสำเร็จ',
+      done: () => setIsConfirmingSubmit(false),
+    })
   }
 
   const handleApprove = async () => {
     if (!purchaseOrder) return
-    setIsMutating(true)
-    try {
-      await purchasingApi.approve(purchaseOrder._id)
-      toast.show('success', 'อนุมัติใบสั่งซื้อสำเร็จ')
-      await invalidate()
-      setIsConfirmingApprove(false)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => purchasingApi.approve(purchaseOrder._id),
+      success: 'อนุมัติใบสั่งซื้อสำเร็จ',
+      done: () => setIsConfirmingApprove(false),
+    })
   }
 
   const handleReject = async () => {
     if (!purchaseOrder || !rejectionReason.trim()) return
-    setIsMutating(true)
-    try {
-      await purchasingApi.reject(purchaseOrder._id, rejectionReason.trim())
-      toast.show('success', 'ปฏิเสธใบสั่งซื้อสำเร็จ')
-      await invalidate()
-      setIsRejecting(false)
-      setRejectionReason('')
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => purchasingApi.reject(purchaseOrder._id, rejectionReason.trim()),
+      success: 'ปฏิเสธใบสั่งซื้อสำเร็จ',
+      done: () => {
+        setIsRejecting(false)
+        setRejectionReason('')
+      },
+    })
   }
 
   const handleCloseShortage = async () => {
     if (!purchaseOrder) return
-    setIsMutating(true)
-    try {
-      await purchasingApi.closeShortage(purchaseOrder._id)
-      toast.show('success', 'ปิดยอดส่วนที่ขาดแล้ว ใบสั่งซื้อเสร็จสมบูรณ์')
-      await invalidate()
-      setIsClosingShortage(false)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => purchasingApi.closeShortage(purchaseOrder._id),
+      success: 'ปิดยอดส่วนที่ขาดแล้ว ใบสั่งซื้อเสร็จสมบูรณ์',
+      done: () => setIsClosingShortage(false),
+    })
   }
 
   const handleCancel = async () => {
     if (!purchaseOrder) return
-    setIsMutating(true)
-    try {
-      await purchasingApi.cancel(purchaseOrder._id)
-      toast.show('success', 'ยกเลิกใบสั่งซื้อสำเร็จ')
-      await invalidate()
-      setIsConfirmingCancel(false)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => purchasingApi.cancel(purchaseOrder._id),
+      success: 'ยกเลิกใบสั่งซื้อสำเร็จ',
+      done: () => setIsConfirmingCancel(false),
+    })
   }
 
   if (isLoading) {
@@ -187,12 +154,8 @@ export function PurchaseOrderDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canCreate && purchaseOrder.status === 'DRAFT' ? (
-            <Button onClick={() => setIsConfirmingSubmit(true)}>ส่งขออนุมัติ</Button>
-          ) : null}
-          {canApprove && purchaseOrder.status === 'PENDING' ? (
-            <Button onClick={() => setIsConfirmingApprove(true)}>อนุมัติ</Button>
-          ) : null}
+          {canCreate && purchaseOrder.status === 'DRAFT' ? <Button onClick={() => setIsConfirmingSubmit(true)}>ส่งขออนุมัติ</Button> : null}
+          {canApprove && purchaseOrder.status === 'PENDING' ? <Button onClick={() => setIsConfirmingApprove(true)}>อนุมัติ</Button> : null}
           {canApprove && purchaseOrder.status === 'PENDING' ? (
             <Button variant="danger" onClick={() => setIsRejecting(true)}>
               ปฏิเสธ
@@ -264,10 +227,18 @@ export function PurchaseOrderDetailPage() {
                       {lineConversion(item) ? <span className="text-sm text-text-secondary">{lineConversion(item)}</span> : null}
                     </div>
                   </td>
-                  <td className="py-2" data-label="สั่งซื้อ">{formatQuantity(item.orderedQuantity, lineUnitName(item))}</td>
-                  <td className="py-2" data-label="รับแล้ว">{formatQuantity(item.receivedQuantity, lineUnitName(item))}</td>
-                  <td className="py-2" data-label="ราคาต่อหน่วยที่สั่ง">{formatCurrency(item.unitCost)}</td>
-                  <td className="py-2" data-label="มูลค่ารวม">{formatCurrency(item.unitCost * item.orderedQuantity)}</td>
+                  <td className="py-2" data-label="สั่งซื้อ">
+                    {formatQuantity(item.orderedQuantity, lineUnitName(item))}
+                  </td>
+                  <td className="py-2" data-label="รับแล้ว">
+                    {formatQuantity(item.receivedQuantity, lineUnitName(item))}
+                  </td>
+                  <td className="py-2" data-label="ราคาต่อหน่วยที่สั่ง">
+                    {formatCurrency(item.unitCost)}
+                  </td>
+                  <td className="py-2" data-label="มูลค่ารวม">
+                    {formatCurrency(item.unitCost * item.orderedQuantity)}
+                  </td>
                 </tr>
               ))}
             </tbody>
