@@ -10,6 +10,7 @@ import { HelpChat } from '@/features/help/HelpChat'
 import { openHelpChat } from '@/features/help/openHelpChat'
 import { useAuth } from '@/features/auth/AuthContext'
 import { QUICK_ACTIONS, findNavItemForPath, hasNavPermission } from '@/constants/nav'
+import { usePinnedNav } from '@/features/pinned-nav/usePinnedNav'
 import { MobileTabBar } from './MobileTabBar'
 import { SidebarContent } from './SidebarContent'
 
@@ -28,6 +29,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const pinnedNav = usePinnedNav()
   const current = findNavItemForPath(location.pathname)
 
   useEffect(() => {
@@ -50,6 +52,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }, [user])
 
   const openSearch = () => setIsSearchOpen(true)
+  const closeMobileNav = () => {
+    pinnedNav.finishEditing()
+    setIsMobileNavOpen(false)
+  }
 
   return (
     <div
@@ -58,22 +64,22 @@ export function AppLayout({ children }: { children: ReactNode }) {
       className="flex h-dvh gap-4 lg:p-4 print:block print:h-auto print:p-0"
     >
       <aside className="glass hidden w-68 shrink-0 overflow-hidden rounded-3xl lg:flex print:hidden">
-        <SidebarContent onOpenSearch={openSearch} />
+        <SidebarContent pinnedNav={pinnedNav} onOpenSearch={openSearch} />
       </aside>
 
       {isMobileNavOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden print:hidden">
-          <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setIsMobileNavOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={closeMobileNav} />
           <div className="glass-strong animate-rise relative m-3 mb-[calc(0.75rem+env(safe-area-inset-bottom))] flex w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-3xl">
             <button
               type="button"
               className="absolute right-3 top-4 z-10 flex size-10 items-center justify-center rounded-xl text-text-secondary hover:bg-slate-100"
-              onClick={() => setIsMobileNavOpen(false)}
+              onClick={closeMobileNav}
               aria-label="ปิดเมนู"
             >
               <X className="size-5" />
             </button>
-            <SidebarContent onNavigate={() => setIsMobileNavOpen(false)} onOpenSearch={openSearch} />
+            <SidebarContent pinnedNav={pinnedNav} onNavigate={closeMobileNav} onOpenSearch={openSearch} />
           </div>
         </div>
       ) : null}
@@ -132,7 +138,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <MobileTabBar onOpenSearch={openSearch} onOpenMenu={() => setIsMobileNavOpen(true)} />
+      <MobileTabBar pins={pinnedNav.pins} onOpenSearch={openSearch} onOpenMenu={() => setIsMobileNavOpen(true)} />
       <CommandPalette isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
       <HelpChat />
     </div>

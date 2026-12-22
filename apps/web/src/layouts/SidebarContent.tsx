@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { ChevronDown, LogOut, MessageCircleQuestion, Search } from 'lucide-react'
+import { ChevronDown, LogOut, MessageCircleQuestion, Pin, Search } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
 import { openHelpChat } from '@/features/help/openHelpChat'
 import { useAuth } from '@/features/auth/AuthContext'
-import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, NAV_WHATS_NEW, hasNavPermission } from '@/constants/nav'
+import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, NAV_WHATS_NEW, hasNavPermission, type NavItem } from '@/constants/nav'
+import { PinEditor } from '@/features/pinned-nav/PinEditor'
+import type { PinnedNav } from '@/features/pinned-nav/usePinnedNav'
 import { usePendingCounts } from '@/hooks/usePendingCounts'
 import { cn } from '@/utils/cn'
 import { navLinkClass } from './navLinkClass'
@@ -30,7 +32,13 @@ function UserInitial({ name }: { name?: string }) {
   )
 }
 
-export function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () => void; onOpenSearch: () => void }) {
+interface SidebarContentProps {
+  pinnedNav: PinnedNav
+  onNavigate?: () => void
+  onOpenSearch: () => void
+}
+
+export function SidebarContent({ pinnedNav, onNavigate, onOpenSearch }: SidebarContentProps) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const pendingCounts = usePendingCounts()
@@ -53,11 +61,50 @@ export function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () =
     void logout().then(() => navigate('/login'))
   }
 
+  const { pins } = pinnedNav
+
+  const renderLink = (item: NavItem, isPinnedRow = false) => (
+    <NavLink
+      key={item.path}
+      to={item.path}
+      end
+      // A pinned page is listed twice; only its row at the top is highlighted.
+      className={({ isActive }) =>
+        navLinkClass({ isActive: isActive && (isPinnedRow || !pins.some((pin) => pin.path === item.path)) })
+      }
+      onClick={onNavigate}
+    >
+      <item.icon className="size-4 shrink-0" />
+      <span className="flex-1">{item.label}</span>
+      {pendingCounts[item.path] > 0 ? (
+        <span
+          className="num rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
+          aria-label={`รออนุมัติ ${pendingCounts[item.path]} รายการ`}
+        >
+          {pendingCounts[item.path]}
+        </span>
+      ) : null}
+    </NavLink>
+  )
+
+  const logo = (
+    <div className="px-5 pb-3 pt-5">
+      <BrandLogo variant="full" />
+    </div>
+  )
+
+  if (pinnedNav.isEditing) {
+    return (
+      <div className="flex h-full min-h-0 w-full flex-col">
+        {logo}
+        <PinEditor nav={pinnedNav} />
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
-      <div className="px-5 pb-3 pt-5">
-        <BrandLogo variant="full" />
-      </div>
+      {logo}
       <div className="px-3 pb-2">
         <button
           type="button"
@@ -74,16 +121,39 @@ export function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () =
       </div>
 
       <nav aria-label="เมนูหลัก" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
+        {pins.length > 0 ? (
+          <section aria-label="เมนูโปรด" className="mb-1 flex shrink-0 flex-col gap-0.5 rounded-2xl bg-primary/8 p-1">
+            <div className="flex items-center gap-2 pl-3 text-xs font-semibold text-primary-hover">
+              <Pin className="size-4 shrink-0" />
+              <span className="flex-1">เมนูโปรด</span>
+              <button
+                type="button"
+                onClick={pinnedNav.startEditing}
+                disabled={pinnedNav.isSaving}
+                aria-label="แก้ไขเมนูโปรด"
+                className="min-h-11 rounded-xl px-3 hover:bg-white/70 disabled:opacity-50"
+              >
+                แก้ไข
+              </button>
+            </div>
+            {pins.map((item) => renderLink(item, true))}
+          </section>
+        ) : (
+          <button
+            type="button"
+            onClick={pinnedNav.startEditing}
+            disabled={pinnedNav.isSaving}
+            className="mb-1 flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl border border-dashed border-primary/40 px-3 text-sm font-medium text-primary hover:bg-primary/8 disabled:opacity-50"
+          >
+            <Pin className="size-4 shrink-0" />
+            ปักเมนูที่ใช้บ่อย
+          </button>
+        )}
         <NavLink to={NAV_HOME.path} className={navLinkClass} onClick={onNavigate}>
           <NAV_HOME.icon className="size-4 shrink-0" />
           {NAV_HOME.label}
         </NavLink>
-        {hasNavPermission(user, NAV_STANDALONE.permission) ? (
-          <NavLink to={NAV_STANDALONE.path} className={navLinkClass} onClick={onNavigate}>
-            <NAV_STANDALONE.icon className="size-4 shrink-0" />
-            {NAV_STANDALONE.label}
-          </NavLink>
-        ) : null}
+        {hasNavPermission(user, NAV_STANDALONE.permission) ? renderLink(NAV_STANDALONE) : null}
         {NAV_GROUPS.map((group) => {
           const items = group.items.filter((item) => hasNavPermission(user, item.permission))
           if (items.length === 0) {
@@ -108,20 +178,7 @@ export function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () =
               >
                 <div className="overflow-hidden">
                   <div className="flex flex-col gap-0.5 py-1">
-                    {items.map((item) => (
-                      <NavLink key={item.path} to={item.path} end className={navLinkClass} onClick={onNavigate}>
-                        <item.icon className="size-4 shrink-0" />
-                        <span className="flex-1">{item.label}</span>
-                        {pendingCounts[item.path] > 0 ? (
-                          <span
-                            className="num rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
-                            aria-label={`รออนุมัติ ${pendingCounts[item.path]} รายการ`}
-                          >
-                            {pendingCounts[item.path]}
-                          </span>
-                        ) : null}
-                      </NavLink>
-                    ))}
+                    {items.map((item) => renderLink(item))}
                   </div>
                 </div>
               </div>

@@ -1,18 +1,26 @@
 import { NavLink } from 'react-router-dom'
-import { FileText, Menu, Package, Search } from 'lucide-react'
+import { FileText, Menu, Search } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthContext'
-import { NAV_HOME, hasNavPermission } from '@/constants/nav'
-import { PERMISSIONS } from '@/constants/permissions'
+import { NAV_HOME, type NavItem } from '@/constants/nav'
+import { bottomBarItems } from '@/features/pinned-nav/pinnedNav'
+import { usePendingCounts } from '@/hooks/usePendingCounts'
 import { cn } from '@/utils/cn'
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors',
+    'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors',
     isActive ? 'text-primary' : 'text-slate-500 hover:text-slate-800',
   )
 
-export function MobileTabBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void; onOpenMenu: () => void }) {
+interface MobileTabBarProps {
+  pins: NavItem[]
+  onOpenSearch: () => void
+  onOpenMenu: () => void
+}
+
+export function MobileTabBar({ pins, onOpenSearch, onOpenMenu }: MobileTabBarProps) {
   const { user } = useAuth()
+  const pendingCounts = usePendingCounts()
   return (
     <nav
       aria-label="เมนูลัด"
@@ -22,18 +30,27 @@ export function MobileTabBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () =>
         <NAV_HOME.icon className="size-5" />
         {NAV_HOME.label}
       </NavLink>
-      {hasNavPermission(user, PERMISSIONS.INVENTORY_READ) ? (
-        <NavLink to="/inventory/balances" className={tabClass}>
-          <Package className="size-5" />
-          สต๊อก
-        </NavLink>
-      ) : null}
-      {hasNavPermission(user, PERMISSIONS.REQUISITION_READ) ? (
-        <NavLink to="/requisitions" end className={tabClass}>
-          <FileText className="size-5" />
-          ใบเบิก
-        </NavLink>
-      ) : null}
+      {bottomBarItems(pins, user).map((item) => {
+        // This tab has always had its own icon.
+        const Icon = item.path === '/requisitions' ? FileText : item.icon
+        const pending = pendingCounts[item.path]
+        return (
+          <NavLink key={item.path} to={item.path} end className={tabClass}>
+            <span className="relative">
+              <Icon className="size-5" />
+              {pending > 0 ? (
+                <span
+                  className="num absolute -top-1.5 left-3.5 rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800"
+                  aria-label={`รออนุมัติ ${pending} รายการ`}
+                >
+                  {pending}
+                </span>
+              ) : null}
+            </span>
+            <span className="max-w-full truncate">{item.shortLabel ?? item.label}</span>
+          </NavLink>
+        )
+      })}
       <button type="button" onClick={onOpenSearch} className={tabClass({ isActive: false })}>
         <Search className="size-5" />
         ค้นหา
