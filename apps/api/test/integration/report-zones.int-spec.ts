@@ -115,4 +115,55 @@ describe('reports by zone', () => {
     await get('cost?zoneId=abc', ownerToken).expect(400);
     await get('cost?dateFrom=&zoneId=', ownerToken).expect(200);
   });
+
+  it('leaves moves between the user’s own zones out of the ledger, and keeps the others', async () => {
+    const coldRoom = await createStock(testApp, 0);
+    await createUser(testApp, {
+      username: 'manager',
+      permissions: ['reports.read'],
+      zoneIds: [stock.warehouseId, stock.kitchenId],
+    });
+    const token = await login(testApp, 'manager');
+    const move = async (toZoneId: string, quantity: number) => {
+      const id = new Types.ObjectId();
+      const createdAt = new Date('2026-06-15T05:00:00.000Z');
+      const from = new Types.ObjectId(stock.warehouseId);
+      const to = new Types.ObjectId(toZoneId);
+      await testApp.connection.collection('transfers').insertOne({
+        _id: id,
+        fromZoneId: from,
+        toZoneId: to,
+        status: 'COMPLETED',
+        items: [],
+        createdAt,
+      });
+      const half = (movementType: string, zoneId: Types.ObjectId) => ({
+        ingredientId: new Types.ObjectId(stock.ingredientId),
+        zoneId,
+        quantity,
+        unit: stock.unitCode,
+        movementType,
+        referenceType: 'TRANSFER',
+        referenceId: id,
+        createdAt,
+      });
+      await testApp.connection
+        .collection('stockMovements')
+        .insertMany([half('TRANSFER_OUT', from), half('TRANSFER_IN', to)]);
+    };
+    await move(stock.kitchenId, 10);
+    await move(coldRoom.kitchenId, 3);
+    const days = 'dateFrom=2026-06-14&dateTo=2026-06-16';
+    type Ledger = { rows: Array<{ totalIn: number; totalOut: number }> };
+    const totals = async (query: string) =>
+      (await data<Ledger>(`ledger?${query}`, token)).rows.map((row) => [
+        row.totalIn,
+        row.totalOut,
+      ]);
+    expect(await totals(days)).toEqual([[0, 3]]);
+    // One zone alone still shows everything that came in and went out of it.
+    expect(await totals(`${days}&zoneId=${stock.warehouseId}`)).toEqual([
+      [0, 13],
+    ]);
+  });
 });

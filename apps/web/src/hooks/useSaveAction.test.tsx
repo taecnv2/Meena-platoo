@@ -53,4 +53,14 @@ describe('useSaveAction', () => {
       expect(await result.current.run()).toBe(true)
     })
   })
+
+  it('saves when there is nothing to do afterwards', async () => {
+    const action = vi.fn().mockResolvedValue('ok')
+    const { result } = renderHook(() => useSaveAction({ action, success: 'ปิดใช้งานแล้ว', changed: [] }), { wrapper })
+    await act(async () => {
+      expect(await result.current.run('user-1')).toBe(true)
+    })
+    expect(action).toHaveBeenCalledWith('user-1')
+    expect(screen.getByText('ปิดใช้งานแล้ว')).toBeTruthy()
+  })
 })

@@ -91,10 +91,11 @@ export function ZonesPage() {
     }
   }
 
-  const { run: toggleStatus } = useSaveAction({
+  const { run: toggleStatus, isSaving: isToggling } = useSaveAction({
     action: (zone: Zone) => zonesApi.setStatus(zone._id, zone.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'),
     success: 'อัปเดตสถานะสำเร็จ',
     changed: ['zonesChanged'],
+    onSuccess: () => setDeactivating(null),
   })
 
   const columns: Array<DataTableColumn<Zone>> = [
@@ -114,7 +115,7 @@ export function ZonesPage() {
         <div className="flex flex-wrap justify-end gap-1">
           {canUpdate ? <EditAction onClick={() => openEdit(row)} /> : null}
           {canDisable ? (
-            <RowAction tone="muted" onClick={() => requestToggleStatus(row)}>
+            <RowAction tone="muted" disabled={isToggling} onClick={() => requestToggleStatus(row)}>
               {row.status === 'ACTIVE' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
             </RowAction>
           ) : null}
@@ -169,6 +170,7 @@ export function ZonesPage() {
       </FormModal>
       <ConfirmDialog
         isOpen={deactivating !== null}
+        isLoading={isToggling}
         title="ปิดใช้งานโซน"
         message={`ปิดใช้งานโซน ${deactivating?.name ?? ''}? โซนนี้จะไม่ให้เลือกในงานใหม่ (รับ เบิก โอน ตรวจนับ) สต๊อกและประวัติเดิมยังอยู่ครบ เปิดใช้งานกลับได้ภายหลัง`}
         confirmLabel="ปิดใช้งาน"
@@ -177,7 +179,6 @@ export function ZonesPage() {
           if (deactivating) {
             void toggleStatus(deactivating)
           }
-          setDeactivating(null)
         }}
         onCancel={() => setDeactivating(null)}
       />

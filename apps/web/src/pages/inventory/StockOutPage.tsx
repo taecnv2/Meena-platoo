@@ -120,8 +120,8 @@ export function StockOutPage() {
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     } finally {
-      setIsSaving(false)
       await invalidateAfter(queryClient, 'stockChanged')
+      setIsSaving(false)
     }
   })
 

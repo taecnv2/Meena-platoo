@@ -90,8 +90,8 @@ export function StockCountDetailPage() {
     } catch (actionError) {
       toast.show('error', getErrorMessage(actionError))
     } finally {
-      setIsSaving(false)
       await invalidateAfter(queryClient, 'countChanged', 'stockChanged')
+      setIsSaving(false)
     }
   })
 

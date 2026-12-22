@@ -1,3 +1,7 @@
+import {
+  Transfer,
+  type TransferDocument,
+} from '../transfers/schemas/transfer.schema';
 import { inZones } from '../common/utils/zone-access.util';
 import { round2 } from '../common/utils/number.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -140,6 +144,8 @@ export class OperationalReportsService {
     private readonly supplierModel: Model<SupplierDocument>,
     @InjectModel(PurchaseOrder.name)
     private readonly purchaseOrderModel: Model<PurchaseOrderDocument>,
+    @InjectModel(Transfer.name)
+    private readonly transferModel: Model<TransferDocument>,
     @InjectModel(Zone.name) private readonly zoneModel: Model<ZoneDocument>,
   ) {}
 
@@ -177,10 +183,14 @@ export class OperationalReportsService {
     ]);
     const ingredientIds = ingredients.map((ingredient) => ingredient._id);
     const zoneMatch = inZones(params.zoneIds);
-    // Restaurant-wide (no zone) a transfer is just a move between zones -- it nets to zero,
-    // so it is left out instead of inflating both the in and out columns.
+    // A transfer inside the zones shown nets to zero, so it is left out instead of inflating both
+    // the in and out columns: every transfer restaurant-wide, else those between these zones.
     const typeMatch = params.zoneIds
-      ? {}
+      ? {
+          referenceId: {
+            $nin: await this.findTransfersWithin(params.zoneIds, range.$gte),
+          },
+        }
       : { movementType: { $nin: TRANSFER_TYPES } };
     const signedQuantity = {
       $cond: [
@@ -309,6 +319,24 @@ export class OperationalReportsService {
       days,
       rows,
     };
+  }
+
+  /** Transfers since `from` with both ends inside `zoneIds`. */
+  private findTransfersWithin(
+    zoneIds: string[],
+    from: Date,
+  ): Promise<Types.ObjectId[]> {
+    if (zoneIds.length < 2) {
+      return Promise.resolve([]);
+    }
+    return this.transferModel
+      .find({
+        fromZoneId: { $in: zoneIds },
+        toZoneId: { $in: zoneIds },
+        // Saved just before its movements, so one made at midnight may carry the day before.
+        createdAt: { $gte: new Date(from.getTime() - 60_000) },
+      })
+      .distinct('_id');
   }
 
   async getSupplierStatement(params: {

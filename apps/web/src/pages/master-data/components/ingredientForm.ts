@@ -64,3 +64,8 @@ export function formatConversions(ingredient: Ingredient, unitById: Map<string, 
     .filter((text): text is string => text !== null)
     .join(', ')
 }
+
+/** The edited part of a form: untouched fields stay out, so they can't undo someone else's change. */
+export function changedFields<T extends object>(values: T, dirty: Partial<Record<keyof T, unknown>>): Partial<T> {
+  return Object.fromEntries(Object.entries(values).filter(([key]) => Boolean(dirty[key as keyof T]))) as Partial<T>
+}

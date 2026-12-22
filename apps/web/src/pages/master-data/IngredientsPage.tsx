@@ -28,7 +28,7 @@ import { useCategories, useIngredients, useUnits } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { StatusBadge } from '@/components/StatusBadge'
 import { EditAction } from '@/components/RowAction'
-import { formatConversions, formSchema, type FormValues, parseTags } from './components/ingredientForm'
+import { changedFields, formatConversions, formSchema, type FormValues, parseTags } from './components/ingredientForm'
 
 export function IngredientsPage() {
   const queryClient = useQueryClient()
@@ -42,7 +42,7 @@ export function IngredientsPage() {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
 
-  const { rows: data, isLoading, error: loadError, refetch } = useIngredients({ fresh: true })
+  const { rows: data, isLoading, isFetching, error: loadError, refetch } = useIngredients({ fresh: true })
   const { rows: categories, names: categoryMap } = useCategories()
   const { rows: units, byId: unitById } = useUnits()
 
@@ -63,7 +63,7 @@ export function IngredientsPage() {
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { unitConversions: [] } })
   const {
     fields: conversionFields,
@@ -115,7 +115,7 @@ export function IngredientsPage() {
     setEditing(ingredient)
   }
 
-  useEditParam(canUpdate ? data : undefined, openEdit)
+  useEditParam(canUpdate && !isFetching ? data : undefined, openEdit)
 
   const onSubmit = async (values: FormValues) => {
     const { code, tags, consignmentOwner, unitConversions, ...rest } = values
@@ -131,7 +131,7 @@ export function IngredientsPage() {
         toast.show('success', 'สร้างวัตถุดิบสำเร็จ')
       } else if (editing) {
         // null clears a previous consignment owner (= back to restaurant-owned).
-        await ingredientsApi.update(editing._id, { ...shared, consignmentOwner: owner || null })
+        await ingredientsApi.update(editing._id, changedFields({ ...shared, consignmentOwner: owner || null }, dirtyFields))
         toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
       }
       await invalidateAfter(queryClient, 'ingredientsChanged')

@@ -92,10 +92,11 @@ export function UsersPage() {
     }
   }
 
-  const { run: toggleStatus } = useSaveAction({
+  const { run: toggleStatus, isSaving: isToggling } = useSaveAction({
     action: (user: UserAccount) => usersApi.setStatus(user._id, user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'),
     success: 'อัปเดตสถานะสำเร็จ',
     changed: ['usersChanged'],
+    onSuccess: () => setDeactivating(null),
   })
 
   const handleResetPassword = async () => {
@@ -136,7 +137,7 @@ export function UsersPage() {
             </RowAction>
           ) : null}
           {canDisable ? (
-            <RowAction tone="muted" onClick={() => requestToggleStatus(row)}>
+            <RowAction tone="muted" disabled={isToggling} onClick={() => requestToggleStatus(row)}>
               {row.status === 'ACTIVE' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
             </RowAction>
           ) : null}
@@ -233,6 +234,7 @@ export function UsersPage() {
       </Modal>
       <ConfirmDialog
         isOpen={deactivating !== null}
+        isLoading={isToggling}
         title="ปิดใช้งานผู้ใช้"
         message={`ปิดใช้งานผู้ใช้ ${deactivating?.username ?? ''}? ผู้ใช้นี้จะเข้าสู่ระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง ข้อมูลที่เคยบันทึกไว้ยังอยู่ครบ`}
         confirmLabel="ปิดใช้งาน"
@@ -241,7 +243,6 @@ export function UsersPage() {
           if (deactivating) {
             void toggleStatus(deactivating)
           }
-          setDeactivating(null)
         }}
         onCancel={() => setDeactivating(null)}
       />

@@ -1,3 +1,4 @@
+import { Transfer, TransferSchema } from '../transfers/schemas/transfer.schema';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
@@ -56,6 +57,7 @@ import { ComparisonReportService } from './services/comparison-report.service';
       { name: Requisition.name, schema: RequisitionSchema },
       { name: StockMovement.name, schema: StockMovementSchema },
       { name: User.name, schema: UserSchema },
+      { name: Transfer.name, schema: TransferSchema },
       { name: PurchaseOrder.name, schema: PurchaseOrderSchema },
       { name: Supplier.name, schema: SupplierSchema },
       { name: Waste.name, schema: WasteSchema },

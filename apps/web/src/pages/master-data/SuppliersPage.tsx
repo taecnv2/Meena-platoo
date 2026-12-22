@@ -41,7 +41,7 @@ export function SuppliersPage() {
   const canDelete = usePermission(PERMISSIONS.SUPPLIERS_DELETE)
   const [deleting, setDeleting] = useState<Supplier | null>(null)
 
-  const { rows: data, isLoading, error: loadError, refetch } = useSuppliers({ fresh: true })
+  const { rows: data, isLoading, isFetching, error: loadError, refetch } = useSuppliers({ fresh: true })
 
   const form = useForm<FormValues>({ resolver: zodResolver(formSchema) })
   const {
@@ -72,7 +72,7 @@ export function SuppliersPage() {
   })
   const { openCreate, openEdit } = editor
 
-  useEditParam(canUpdate ? data : undefined, openEdit)
+  useEditParam(canUpdate && !isFetching ? data : undefined, openEdit)
 
   const { run: remove, isSaving: isDeleting } = useSaveAction({
     action: (supplier: Supplier) => suppliersApi.remove(supplier._id),

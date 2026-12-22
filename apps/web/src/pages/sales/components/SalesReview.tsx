@@ -126,8 +126,8 @@ export function SalesReview({ payload, onRecorded }: SalesReviewProps) {
     } catch (saveError) {
       toast.show('error', getErrorMessage(saveError))
     } finally {
-      setIsSaving(false)
       await invalidateAfter(queryClient, 'salesChanged', 'stockChanged')
+      setIsSaving(false)
     }
   })
 

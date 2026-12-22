@@ -30,7 +30,6 @@ const TEMPLATE_COLUMNS: Array<ExcelColumn<TemplateRow>> = INGREDIENT_IMPORT_COLU
   width: 20,
 }))
 
-/** Query keys whose data an import can change (ingredients, auto-created categories/units, opening balances). */
 function StepHeading({ step, title, description }: { step: number; title: string; description?: ReactNode }) {
   return (
     <div className="flex items-start gap-3">

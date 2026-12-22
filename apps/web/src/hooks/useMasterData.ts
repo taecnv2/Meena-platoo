@@ -43,19 +43,22 @@ function lookupsOf<T extends Row>(rows: T[]): Lookups<T> {
 const NO_ROWS: never[] = []
 
 interface MasterDataOptions {
-  /** For pages that edit the list: always load the latest first, so nobody's change is overwritten. */
+  /**
+   * For pages that edit the list or convert with it (stock counts): load the latest on opening.
+   * The kept list shows meanwhile; wait for `isFetching` to end before filling a form from it.
+   */
   fresh?: boolean
 }
 
 function useMasterList<T extends Row>(key: string, list: () => Promise<T[]>, permission: PermissionCode, options?: MasterDataOptions) {
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: [key],
     queryFn: list,
     enabled: usePermission(permission),
     staleTime: options?.fresh ? 0 : MASTER_STALE_MS,
   })
   const { byId, names } = lookupsOf<T>(data ?? NO_ROWS)
-  return { rows: data, byId, names, nameOf: (id: string) => names.get(id) ?? '-', isLoading, error, refetch }
+  return { rows: data, byId, names, nameOf: (id: string) => names.get(id) ?? '-', isLoading, isFetching, error, refetch }
 }
 
 export const useIngredients = (options?: MasterDataOptions) =>

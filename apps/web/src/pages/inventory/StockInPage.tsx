@@ -62,6 +62,12 @@ export function StockInPage() {
     enabled: Boolean(orderId),
   })
   const { rows: units } = useUnits()
+  // The order as it was when receiving began. If saving the order part completes it but the extra
+  // goods fail, the form has to stay open with what was typed.
+  const [opened, setOpened] = useState<PurchaseOrder | null>(null)
+  if (order && order._id !== opened?._id && RECEIVABLE_STATUSES.includes(order.status)) {
+    setOpened(order)
+  }
 
   if (!orderId) {
     return <ReceiveForm key="free" />
@@ -79,7 +85,7 @@ export function StockInPage() {
       />
     )
   }
-  if (!RECEIVABLE_STATUSES.includes(order.status)) {
+  if (opened?._id !== order._id) {
     return (
       <Card className="max-w-lg">
         <CardBody className="flex flex-col items-start gap-3">
@@ -91,7 +97,7 @@ export function StockInPage() {
       </Card>
     )
   }
-  return <ReceiveForm key={order._id} order={order} orderLines={orderToLines(order, units)} />
+  return <ReceiveForm key={opened._id} order={opened} orderLines={orderToLines(opened, units)} />
 }
 
 function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderLines?: ReceiveLine[] }) {
@@ -245,8 +251,8 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
         toast.show('error', getErrorMessage(error))
       }
     } finally {
-      setIsSaving(false)
       await invalidateAfter(queryClient, 'stockChanged', 'purchaseChanged')
+      setIsSaving(false)
     }
   })
 

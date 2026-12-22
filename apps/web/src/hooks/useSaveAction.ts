@@ -45,7 +45,9 @@ export function useSaveAction<TArgs extends unknown[], TResult>({
     }
     isRunning.current = true
     try {
-      onSuccess?.(await mutateAsync(args), ...args)
+      // On its own line: `onSuccess?.(await ...)` would skip the save itself when there is no onSuccess.
+      const result = await mutateAsync(args)
+      onSuccess?.(result, ...args)
       return true
     } catch (error) {
       toast.show('error', getErrorMessage(error))

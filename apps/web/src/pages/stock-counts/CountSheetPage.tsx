@@ -115,7 +115,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
   const [isConfirming, setIsConfirming] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
-  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: ingredients, byId: ingredientMap } = useIngredients({ fresh: true })
   const { rows: units } = useUnits()
   const { data: sheet, isLoading, error, refetch } = useQuery({
     queryKey: ['stock-counts', 'sheet', zoneId, recountOf],

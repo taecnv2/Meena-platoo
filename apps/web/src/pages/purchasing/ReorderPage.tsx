@@ -116,8 +116,8 @@ export function ReorderPage() {
     } catch (createError) {
       toast.show('error', getErrorMessage(createError))
     } finally {
-      setIsSaving(false)
       await invalidateAfter(queryClient, 'purchaseChanged')
+      setIsSaving(false)
     }
   })
 

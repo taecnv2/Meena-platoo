@@ -23,8 +23,6 @@ import { invalidateAfter } from '@/api/invalidation'
 import { EMPTY_OUTPUT, emptyForm, formSchema, type FormValues, optionalNumber, toNumber } from './productionFormSchema'
 import { useOnce } from '@/hooks/useOnce'
 
-/** Query keys whose data a production batch changes (stock, movements, reports; standard cost when updated). */
-
 interface ProductionFormProps {
   zones: Zone[]
   ingredients: Ingredient[]

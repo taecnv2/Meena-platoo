@@ -96,7 +96,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
   const text = MODE_TEXT[mode]
 
   const barcodesQuery = useQuery({ queryKey: ['barcodes'], queryFn: barcodesApi.list })
-  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: ingredients, byId: ingredientMap } = useIngredients({ fresh: true })
   const { rows: units } = useUnits()
   const { rows: zones } = useZones()
   const { rows: suppliers } = useSuppliers()
@@ -205,8 +205,8 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     } finally {
-      setIsSaving(false)
       await invalidateAfter(queryClient, 'stockChanged')
+      setIsSaving(false)
     }
   })
 
