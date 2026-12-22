@@ -58,6 +58,8 @@ export interface NavItem {
   path: string
   permission: PermissionCode
   icon: LucideIcon
+  /** For the phone tab bar, where a long name does not fit. */
+  shortLabel?: string
 }
 
 export interface NavGroup {
@@ -92,31 +94,31 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'สต๊อกสินค้า',
     icon: Boxes,
     items: [
-      { label: 'สต๊อกคงเหลือ', path: '/inventory/balances', permission: PERMISSIONS.INVENTORY_READ, icon: Package },
+      { label: 'สต๊อกคงเหลือ', path: '/inventory/balances', permission: PERMISSIONS.INVENTORY_READ, icon: Package, shortLabel: 'สต๊อก' },
       { label: 'รับสินค้า', path: '/inventory/stock-in', permission: PERMISSIONS.INVENTORY_CREATE, icon: PackagePlus },
       { label: 'จ่ายสินค้า', path: '/inventory/stock-out', permission: PERMISSIONS.INVENTORY_CREATE, icon: PackageMinus },
-      { label: 'สแกนบาร์โค้ด', path: '/inventory/scan', permission: PERMISSIONS.INVENTORY_CREATE, icon: ScanBarcode },
+      { label: 'สแกนบาร์โค้ด', path: '/inventory/scan', permission: PERMISSIONS.INVENTORY_CREATE, icon: ScanBarcode, shortLabel: 'สแกน' },
       { label: 'โอนสินค้า', path: '/inventory/transfers', permission: PERMISSIONS.TRANSFER_READ, icon: ArrowLeftRight },
       { label: 'วันหมดอายุ', path: '/inventory/expiry', permission: PERMISSIONS.INVENTORY_READ, icon: CalendarClock },
-      { label: 'แปรรูป / แบ่ง Portion', path: '/production', permission: PERMISSIONS.PRODUCTION_READ, icon: ChefHat },
-      { label: 'ปรับปรุงสต๊อก', path: '/inventory/adjust', permission: PERMISSIONS.INVENTORY_ADJUST, icon: SlidersHorizontal },
-      { label: 'ตรวจนับสต๊อก', path: '/stock-counts', permission: PERMISSIONS.STOCK_COUNT_READ, icon: ClipboardCheck },
-      { label: 'ประวัติการเคลื่อนไหว', path: '/inventory/movements', permission: PERMISSIONS.INVENTORY_READ, icon: History },
+      { label: 'แปรรูป / แบ่ง Portion', path: '/production', permission: PERMISSIONS.PRODUCTION_READ, icon: ChefHat, shortLabel: 'แปรรูป' },
+      { label: 'ปรับปรุงสต๊อก', path: '/inventory/adjust', permission: PERMISSIONS.INVENTORY_ADJUST, icon: SlidersHorizontal, shortLabel: 'ปรับสต๊อก' },
+      { label: 'ตรวจนับสต๊อก', path: '/stock-counts', permission: PERMISSIONS.STOCK_COUNT_READ, icon: ClipboardCheck, shortLabel: 'ตรวจนับ' },
+      { label: 'ประวัติการเคลื่อนไหว', path: '/inventory/movements', permission: PERMISSIONS.INVENTORY_READ, icon: History, shortLabel: 'ประวัติ' },
     ],
   },
   {
     label: 'ขาย',
     icon: Calculator,
     items: [
-      { label: 'นำเข้ายอดขาย', path: '/sales', permission: PERMISSIONS.SALES_READ, icon: FileUp },
-      { label: 'กรอกยอดขาย', path: '/sales/manual', permission: PERMISSIONS.SALES_CREATE, icon: Calculator },
+      { label: 'นำเข้ายอดขาย', path: '/sales', permission: PERMISSIONS.SALES_READ, icon: FileUp, shortLabel: 'นำเข้ายอด' },
+      { label: 'กรอกยอดขาย', path: '/sales/manual', permission: PERMISSIONS.SALES_CREATE, icon: Calculator, shortLabel: 'กรอกยอด' },
     ],
   },
   {
     label: 'ใบเบิกสินค้า',
     icon: FileText,
     items: [
-      { label: 'รายการใบเบิก', path: '/requisitions', permission: PERMISSIONS.REQUISITION_READ, icon: ListChecks },
+      { label: 'รายการใบเบิก', path: '/requisitions', permission: PERMISSIONS.REQUISITION_READ, icon: ListChecks, shortLabel: 'ใบเบิก' },
       { label: 'สร้างใบเบิก', path: '/requisitions/new', permission: PERMISSIONS.REQUISITION_CREATE, icon: FilePlus },
     ],
   },
@@ -126,32 +128,32 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'ควรสั่งซื้อ', path: '/purchasing/reorder', permission: PERMISSIONS.PURCHASING_CREATE, icon: ShoppingBasket },
       { label: 'ใบสั่งซื้อ', path: '/purchasing', permission: PERMISSIONS.PURCHASING_READ, icon: ListChecks },
-      { label: 'สร้างใบสั่งซื้อ', path: '/purchasing/new', permission: PERMISSIONS.PURCHASING_CREATE, icon: FilePlus },
-      { label: 'บิลและการจ่าย', path: '/purchasing/bills', permission: PERMISSIONS.PURCHASING_READ, icon: ReceiptText },
-      { label: 'เทียบราคา Supplier', path: '/purchasing/prices', permission: PERMISSIONS.PURCHASING_READ, icon: LineChart },
+      { label: 'สร้างใบสั่งซื้อ', path: '/purchasing/new', permission: PERMISSIONS.PURCHASING_CREATE, icon: FilePlus, shortLabel: 'สร้างใบสั่ง' },
+      { label: 'บิลและการจ่าย', path: '/purchasing/bills', permission: PERMISSIONS.PURCHASING_READ, icon: ReceiptText, shortLabel: 'บิล' },
+      { label: 'เทียบราคา Supplier', path: '/purchasing/prices', permission: PERMISSIONS.PURCHASING_READ, icon: LineChart, shortLabel: 'เทียบราคา' },
     ],
   },
   {
     label: 'ของเสีย',
     icon: Trash2,
-    items: [{ label: 'รายการของเสีย', path: '/waste', permission: PERMISSIONS.WASTE_READ, icon: Trash2 }],
+    items: [{ label: 'รายการของเสีย', path: '/waste', permission: PERMISSIONS.WASTE_READ, icon: Trash2, shortLabel: 'ของเสีย' }],
   },
   {
     label: 'รายงาน',
     icon: BarChart3,
     items: [
       { label: 'กำไรต่อเมนู', path: '/reports/menu-profit', permission: PERMISSIONS.REPORTS_READ, icon: TrendingUp },
-      { label: 'ควรใช้เทียบใช้จริง', path: '/reports/usage-variance', permission: PERMISSIONS.REPORTS_READ, icon: Scale },
+      { label: 'ควรใช้เทียบใช้จริง', path: '/reports/usage-variance', permission: PERMISSIONS.REPORTS_READ, icon: Scale, shortLabel: 'เทียบใช้จริง' },
       { label: 'สต๊อกรายวัน', path: '/reports/ledger', permission: PERMISSIONS.REPORTS_READ, icon: CalendarDays },
       { label: 'รายงานสต๊อก', path: '/reports/inventory', permission: PERMISSIONS.REPORTS_READ, icon: Wheat },
-      { label: 'รายงานตามโซน', path: '/reports/zone', permission: PERMISSIONS.REPORTS_READ, icon: MapPinned },
-      { label: 'รายงานใบเบิกสินค้า', path: '/reports/requisition', permission: PERMISSIONS.REPORTS_READ, icon: ClipboardList },
-      { label: 'รายงานจัดซื้อ', path: '/reports/purchase', permission: PERMISSIONS.REPORTS_READ, icon: ShoppingCart },
-      { label: 'ใบวางบิล Supplier', path: '/reports/supplier-statement', permission: PERMISSIONS.REPORTS_READ, icon: Receipt },
-      { label: 'สินค้าฝากขาย', path: '/reports/consignment', permission: PERMISSIONS.REPORTS_READ, icon: Wine },
-      { label: 'รายงานของเสีย', path: '/reports/waste', permission: PERMISSIONS.REPORTS_READ, icon: Trash2 },
-      { label: 'รายงานต้นทุน', path: '/reports/cost', permission: PERMISSIONS.REPORTS_READ, icon: Wallet },
-      { label: 'รายงานเปรียบเทียบ', path: '/reports/comparison', permission: PERMISSIONS.REPORTS_READ, icon: GitCompareArrows },
+      { label: 'รายงานตามโซน', path: '/reports/zone', permission: PERMISSIONS.REPORTS_READ, icon: MapPinned, shortLabel: 'รายงานโซน' },
+      { label: 'รายงานใบเบิกสินค้า', path: '/reports/requisition', permission: PERMISSIONS.REPORTS_READ, icon: ClipboardList, shortLabel: 'รายงานเบิก' },
+      { label: 'รายงานจัดซื้อ', path: '/reports/purchase', permission: PERMISSIONS.REPORTS_READ, icon: ShoppingCart, shortLabel: 'รายงานซื้อ' },
+      { label: 'ใบวางบิล Supplier', path: '/reports/supplier-statement', permission: PERMISSIONS.REPORTS_READ, icon: Receipt, shortLabel: 'ใบวางบิล' },
+      { label: 'สินค้าฝากขาย', path: '/reports/consignment', permission: PERMISSIONS.REPORTS_READ, icon: Wine, shortLabel: 'ฝากขาย' },
+      { label: 'รายงานของเสีย', path: '/reports/waste', permission: PERMISSIONS.REPORTS_READ, icon: Trash2, shortLabel: 'สรุปของเสีย' },
+      { label: 'รายงานต้นทุน', path: '/reports/cost', permission: PERMISSIONS.REPORTS_READ, icon: Wallet, shortLabel: 'ต้นทุน' },
+      { label: 'รายงานเปรียบเทียบ', path: '/reports/comparison', permission: PERMISSIONS.REPORTS_READ, icon: GitCompareArrows, shortLabel: 'เปรียบเทียบ' },
     ],
   },
   {
@@ -160,10 +162,10 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'วัตถุดิบ', path: '/master-data/ingredients', permission: PERMISSIONS.INGREDIENTS_READ, icon: Wheat },
       { label: 'สูตรอาหาร', path: '/master-data/recipes', permission: PERMISSIONS.RECIPES_READ, icon: CookingPot },
-      { label: 'สูตรซอสและของเตรียม', path: '/master-data/prep-recipes', permission: PERMISSIONS.RECIPES_READ, icon: Soup },
-      { label: 'ตั้งราคาและขั้นต่ำ', path: '/master-data/pricing', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BadgeDollarSign },
-      { label: 'ตั้งค่าสั่งซื้อและวันหมดอายุ', path: '/master-data/order-setup', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BellRing },
-      { label: 'นำเข้าจาก Excel', path: '/master-data/import', permission: PERMISSIONS.INGREDIENTS_IMPORT, icon: FileSpreadsheet },
+      { label: 'สูตรซอสและของเตรียม', path: '/master-data/prep-recipes', permission: PERMISSIONS.RECIPES_READ, icon: Soup, shortLabel: 'สูตรซอส' },
+      { label: 'ตั้งราคาและขั้นต่ำ', path: '/master-data/pricing', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BadgeDollarSign, shortLabel: 'ตั้งราคา' },
+      { label: 'ตั้งค่าสั่งซื้อและวันหมดอายุ', path: '/master-data/order-setup', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BellRing, shortLabel: 'ตั้งค่าซื้อ' },
+      { label: 'นำเข้าจาก Excel', path: '/master-data/import', permission: PERMISSIONS.INGREDIENTS_IMPORT, icon: FileSpreadsheet, shortLabel: 'นำเข้าไฟล์' },
       { label: 'หมวดหมู่', path: '/master-data/categories', permission: PERMISSIONS.CATEGORIES_READ, icon: Tags },
       { label: 'หน่วยนับ', path: '/master-data/units', permission: PERMISSIONS.UNITS_READ, icon: Ruler },
       { label: 'Supplier', path: '/master-data/suppliers', permission: PERMISSIONS.SUPPLIERS_READ, icon: Truck },
@@ -176,8 +178,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'ผู้ใช้งาน', path: '/management/users', permission: PERMISSIONS.USERS_READ, icon: Users },
       { label: 'บทบาท', path: '/management/roles', permission: PERMISSIONS.ROLES_READ, icon: ShieldCheck },
-      { label: 'สรุปเข้า LINE', path: '/management/line', permission: PERMISSIONS.LINE_MANAGE, icon: MessageSquareShare },
-      { label: 'ประวัติการใช้งาน', path: '/management/audit-logs', permission: PERMISSIONS.AUDIT_READ, icon: AuditHistory },
+      { label: 'สรุปเข้า LINE', path: '/management/line', permission: PERMISSIONS.LINE_MANAGE, icon: MessageSquareShare, shortLabel: 'สรุป LINE' },
+      { label: 'ประวัติการใช้งาน', path: '/management/audit-logs', permission: PERMISSIONS.AUDIT_READ, icon: AuditHistory, shortLabel: 'ประวัติใช้งาน' },
     ],
   },
 ]
@@ -244,7 +246,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   },
 ]
 
-type NavUser = { isSuperScope: boolean; permissions: string[] }
+export type NavUser = { isSuperScope: boolean; permissions: string[] }
 
 export function hasNavPermission(user: NavUser | null | undefined, permission: PermissionCode): boolean {
   return Boolean(user && (user.isSuperScope || user.permissions.includes(permission)))

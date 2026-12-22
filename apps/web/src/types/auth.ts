@@ -9,6 +9,8 @@ export interface AuthUser {
   zoneIds: string[]
   isSuperScope: boolean
   mustChangePassword: boolean
+  /** Menu pages kept at the top, in order; missing while an older API version is running. */
+  pinnedNavPaths?: string[]
 }
 
 export interface AuthResponse {

@@ -20,6 +20,7 @@ export interface AuthContext extends RequestUser {
   /** Display name, for greeting the person; may be empty on old accounts. */
   name: string;
   status: 'ACTIVE' | 'INACTIVE';
+  pinnedNavPaths: string[];
 }
 
 /** User shape safe to return to clients -- passwordHash is never included. */
@@ -100,6 +101,7 @@ export class UsersService {
   async findAuthContextById(id: string): Promise<AuthContext | null> {
     const user = await this.userModel
       .findById(id)
+      .select('+pinnedNavPaths')
       .populate<{ roleId: PopulatedRole }>('roleId')
       .lean();
     if (!user) {
@@ -116,7 +118,13 @@ export class UsersService {
       isSuperScope: user.roleId.allZoneAccess,
       mustChangePassword: user.mustChangePassword,
       status: user.status,
+      // Accounts from before pinning have no such field.
+      pinnedNavPaths: user.pinnedNavPaths ?? [],
     };
+  }
+
+  async setPinnedNav(id: string, paths: string[]): Promise<void> {
+    await this.userModel.updateOne({ _id: id }, { pinnedNavPaths: paths });
   }
 
   async create(dto: CreateUserDto): Promise<SafeUser> {
