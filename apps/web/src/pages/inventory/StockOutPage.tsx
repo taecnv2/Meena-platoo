@@ -2,9 +2,6 @@ import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Trash2 } from 'lucide-react'
 import { inventoryApi, stockMovementsApi } from '@/api/endpoints/inventory'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -29,13 +26,14 @@ import { getUnitOptions } from '@/utils/units'
 import { STOCK_OUT_REASONS, type ExpiryLot, type StockMovement, type StockOutReason } from '@/types/entities'
 import { planPick } from './components/planPick'
 import {
-  buildUnitNameByCode,
   formatKeyedQuantity,
   formatMovementReason,
   formatWeight,
   getBaseUnitName,
   toOptionalNumber,
 } from './components/inventoryFormat'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 interface IssueLine {
   ingredientId: string
@@ -58,12 +56,9 @@ export function StockOutPage() {
   const [isSaving, setIsSaving] = useState(false)
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
-  const unitNameByCode = useMemo(() => buildUnitNameByCode(units), [units])
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: zones, names: zoneMap } = useZones()
+  const { rows: units, nameByCode: unitNameByCode } = useUnits()
 
   const accessibleZones = (zones ?? []).filter(
     (z) => z.status === 'ACTIVE' && (!accessibleZoneIds || accessibleZoneIds.includes(z._id)),
@@ -130,9 +125,7 @@ export function StockOutPage() {
       toast.show('error', getErrorMessage(error))
     } finally {
       setIsSaving(false)
-      await Promise.all(
-        ['stock-movements', 'inventory', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
-      )
+      await invalidateAfter(queryClient, 'stockChanged')
     }
   }
 

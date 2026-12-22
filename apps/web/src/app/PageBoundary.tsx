@@ -3,17 +3,20 @@ import { useLocation } from 'react-router-dom'
 import { Button } from '@/components/Button'
 import { LoadingState } from '@/components/LoadingState'
 
-class PageErrorBoundary extends Component<{ path: string; children: ReactNode }, { hasError: boolean }> {
-  state = { hasError: false }
+interface BoundaryProps {
+  path: string
+  children: ReactNode
+}
+
+class PageErrorBoundary extends Component<BoundaryProps, { path: string; hasError: boolean }> {
+  state = { path: this.props.path, hasError: false }
 
   static getDerivedStateFromError() {
     return { hasError: true }
   }
 
-  componentDidUpdate(previous: { path: string }) {
-    if (this.state.hasError && previous.path !== this.props.path) {
-      this.setState({ hasError: false })
-    }
+  static getDerivedStateFromProps(props: BoundaryProps, state: { path: string }) {
+    return props.path === state.path ? null : { path: props.path, hasError: false }
   }
 
   render() {

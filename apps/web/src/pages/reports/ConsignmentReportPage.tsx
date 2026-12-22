@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { AlertCircle, Wine } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody, CardHeader } from '@/components/Card'
@@ -20,6 +19,7 @@ import type { ConsignmentItemRow } from '@/types/entities'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
 import { PageHeader } from '@/components/PageHeader'
 import { Alert } from '@/components/Alert'
+import { useIngredients } from '@/hooks/useMasterData'
 
 type ExportRow = ConsignmentItemRow & { owner: string }
 
@@ -30,7 +30,7 @@ export function ConsignmentReportPage() {
   const [owner, setOwner] = useState('')
   const unitName = useUnitNameByCode()
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
+  const { rows: ingredients } = useIngredients()
   const reportQuery = useQuery({
     queryKey: ['reports', 'consignment', dateRange.dateFrom, dateRange.dateTo, owner],
     queryFn: () =>

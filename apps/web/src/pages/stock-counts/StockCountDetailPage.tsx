@@ -1,10 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { stockCountsApi } from '@/api/endpoints/stockCounts'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
@@ -25,6 +22,8 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { STOCK_COUNT_STATUS_COLOR, STOCK_COUNT_STATUS_LABEL } from '@/constants/labels'
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format'
 import type { StockCountItem } from '@/types/entities'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 const signed = (value: number, format: (value: number) => string) => (value > 0 ? `+${format(value)}` : format(value))
 
@@ -46,11 +45,9 @@ export function StockCountDetailPage() {
     queryFn: () => stockCountsApi.get(id as string),
     enabled: Boolean(id),
   })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const unitByCode = useMemo(() => new Map((units ?? []).map((u) => [u.code, u.name])), [units])
+  const { byId: ingredientMap } = useIngredients()
+  const { nameByCode: unitByCode } = useUnits()
+  const { rows: zones } = useZones()
 
   if (isLoading) {
     return <LoadingState />
@@ -92,9 +89,7 @@ export function StockCountDetailPage() {
       toast.show('error', getErrorMessage(actionError))
     } finally {
       setIsSaving(false)
-      await Promise.all(
-        ['stock-counts', 'inventory', 'stock-movements', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
-      )
+      await invalidateAfter(queryClient, 'countChanged', 'stockChanged')
     }
   }
 

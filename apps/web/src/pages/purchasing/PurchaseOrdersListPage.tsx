@@ -41,7 +41,7 @@ export function PurchaseOrdersListPage() {
   const [statusFilter, setStatusFilter] = useState<PurchaseOrderStatus | ''>('')
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
   const [rescheduling, setRescheduling] = useState<PurchaseOrder | null>(null)
-  const { suppliers, byId: supplierById, nameOf: supplierName } = useSuppliers()
+  const { rows: suppliers, byId: supplierById, nameOf: supplierName } = useSuppliers()
   const { nameOf: ingredientName } = useIngredientNames()
   const userNames = useUserNames()
 

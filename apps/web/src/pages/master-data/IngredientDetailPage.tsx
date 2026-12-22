@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { insightsApi, type IngredientInsight } from '@/api/endpoints/insights'
-import { categoriesApi } from '@/api/endpoints/categories'
 import { Badge } from '@/components/Badge'
 import { ChipGroup } from '@/components/ChipGroup'
 import { CompactTable } from '@/components/CompactTable'
@@ -16,7 +15,7 @@ import { SectionCard } from '@/components/SectionCard'
 import { StatusTile } from '@/components/StatusTile'
 import { MOVEMENT_TYPE_LABEL } from '@/constants/labels'
 import { PERMISSIONS } from '@/constants/permissions'
-import { useIngredientNames, useSuppliers, useZones } from '@/hooks/useMasterData'
+import { useCategories, useIngredientNames, useSuppliers, useZones } from '@/hooks/useMasterData'
 import { usePermission } from '@/hooks/usePermission'
 import { useUserNames } from '@/hooks/useUserNames'
 import { buildUnitNameByCode, formatMovementReason } from '@/pages/inventory/components/inventoryFormat'
@@ -42,11 +41,7 @@ export function IngredientDetailPage() {
   const { nameOf: supplierName } = useSuppliers()
   const { nameOf: zoneName } = useZones()
   const userNames = useUserNames()
-  const { data: categories } = useQuery({
-    queryKey: ['categories'],
-    queryFn: categoriesApi.list,
-    enabled: usePermission(PERMISSIONS.CATEGORIES_READ),
-  })
+  const { rows: categories } = useCategories()
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['inventory', 'insight', id],
     queryFn: () => insightsApi.ingredient(id),

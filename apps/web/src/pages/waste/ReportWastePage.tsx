@@ -24,6 +24,7 @@ import { WASTE_REASONS, type WasteReason } from '@/types/entities'
 import { formatCurrency } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import { PhotoPicker } from './components/PhotoPicker'
+import { invalidateAfter } from '@/api/invalidation'
 
 const REASON_OPTIONS = WASTE_REASONS.map((value) => ({ value, label: WASTE_REASON_LABEL[value] }))
 
@@ -35,7 +36,7 @@ export function ReportWastePage() {
   const canSeeList = usePermission(PERMISSIONS.WASTE_READ)
   const canSeeStock = usePermission(PERMISSIONS.INVENTORY_READ)
   const accessibleZoneIds = useAccessibleZoneIds()
-  const { zones } = useZones()
+  const { rows: zones } = useZones()
   const { ingredients, units, byId, quantityOf } = useIngredientNames()
 
   const [zoneChoice, setZoneChoice] = useState<string | null>(null)
@@ -88,7 +89,7 @@ export function ReportWastePage() {
         remark: remark.trim() || undefined,
         photo: photo ?? undefined,
       })
-      await Promise.all(['waste', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+      await invalidateAfter(queryClient, 'wasteChanged')
       toast.show('success', `ส่ง ${waste.code} ให้ผู้จัดการแล้ว`)
       navigate(canSeeList ? '/waste' : '/home')
     } catch (error) {

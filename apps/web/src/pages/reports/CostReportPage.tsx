@@ -44,7 +44,7 @@ const formatChange = (value: number | null) => (value === null ? 'ไม่ม�
 
 export function CostReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
-  const { zones } = useZones()
+  const { rows: zones } = useZones()
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const [zoneFilter, setZoneFilter] = useState('')
   const [tab, setTab] = useState<Tab>('byCategory')

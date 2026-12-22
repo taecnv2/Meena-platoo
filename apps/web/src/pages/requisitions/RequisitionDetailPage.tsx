@@ -2,9 +2,6 @@ import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
@@ -24,6 +21,8 @@ import { formatDateTime, formatQuantity } from '@/utils/format'
 import { formatPackBreakdown } from '@/utils/units'
 import { ApprovalPanel } from './components/ApprovalPanel'
 import type { RequisitionItem } from '@/types/entities'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 export function RequisitionDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -52,13 +51,10 @@ export function RequisitionDetailPage() {
     queryFn: () => requisitionsApi.get(id as string),
     enabled: Boolean(id),
   })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { byId: ingredientById } = useIngredients()
+  const { names: zoneMap } = useZones()
+  const { rows: units, nameByCode: unitByCode } = useUnits()
 
-  const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
-  const unitByCode = useMemo(() => new Map((units ?? []).map((u) => [u.code, u.name])), [units])
 
   /** Base-unit quantity plus a "2 ลัง 3 ขวด" breakdown when the ingredient has a pack unit. */
   const renderQuantity = (quantity: number, item: RequisitionItem) => {
@@ -72,10 +68,7 @@ export function RequisitionDetailPage() {
   }
 
   const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['requisitions'] }),
-      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
-    ])
+    invalidateAfter(queryClient, 'requisitionChanged', 'stockChanged')
 
   const handleApprove = async (items: Array<{ ingredientId: string; approvedQuantity: number }>) => {
     if (!requisition) return
@@ -128,7 +121,7 @@ export function RequisitionDetailPage() {
     try {
       await requisitionsApi.reverse(requisition._id, reversalReason.trim())
       toast.show('success', 'ยกเลิกใบเบิกและโอนของคืนเรียบร้อย')
-      await Promise.all([invalidate(), queryClient.invalidateQueries({ queryKey: ['transfers'] })])
+      await invalidate()
       setIsReversing(false)
       setReversalReason('')
     } catch (error) {

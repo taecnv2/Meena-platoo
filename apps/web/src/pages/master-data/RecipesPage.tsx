@@ -2,10 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { recipesApi, type Recipe, type RecipeList } from '@/api/endpoints/recipes'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
@@ -27,6 +24,8 @@ import { cn } from '@/utils/cn'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import type { Ingredient, Unit } from '@/types/entities'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 interface DraftLine {
   ingredientId: string
@@ -62,8 +61,8 @@ export function RecipesPage() {
   const [leavingTo, setLeavingTo] = useState<string | null>(null)
 
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['recipes'], queryFn: recipesApi.list })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: ingredients } = useIngredients()
+  const { rows: units } = useUnits()
 
   if (isLoading || !ingredients || !units) {
     return <LoadingState />
@@ -177,7 +176,7 @@ function RecipeEditor({ recipe, list, ingredients, units, canEdit, onDirtyChange
   const [draft, setDraft] = useState<Draft>(() => (recipe ? toDraft(recipe) : EMPTY_DRAFT))
   const [showErrors, setShowErrors] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: zones } = useZones()
   const ingredientMap = useMemo(() => new Map(ingredients.map((row) => [row._id, row])), [ingredients])
   const kitchen = (zones ?? []).find((zone) => zone.type === 'KITCHEN' && zone.status === 'ACTIVE')
 
@@ -228,7 +227,7 @@ function RecipeEditor({ recipe, list, ingredients, units, canEdit, onDirtyChange
         lines: draft.lines.map((line) => ({ ...line, quantity: Number(line.quantity) })),
       }
       const saved = recipe ? await recipesApi.update(recipe._id, payload) : await recipesApi.create(payload)
-      await Promise.all(['recipes', 'reports', 'sales'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+      await invalidateAfter(queryClient, 'recipesChanged')
       toast.show('success', `บันทึกสูตร ${saved.name} แล้ว`)
       onSaved(saved._id)
     } catch (error) {

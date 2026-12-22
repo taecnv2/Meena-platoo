@@ -2,8 +2,6 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Search } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
-import { categoriesApi } from '@/api/endpoints/categories'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -22,6 +20,7 @@ import { LedgerDailyTable } from './components/LedgerDailyTable'
 import { countDays, formatDayShort, MAX_LEDGER_DAYS } from './components/ledgerDays'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
 import { PageHeader } from '@/components/PageHeader'
+import { useCategories, useZones } from '@/hooks/useMasterData'
 
 type ViewMode = 'summary' | 'daily'
 
@@ -53,8 +52,8 @@ export function LedgerReportPage() {
 
   const rangeError = validateRange(dateRange)
 
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
+  const { rows: zones } = useZones()
+  const { rows: categories } = useCategories()
   const ledgerQuery = useQuery({
     queryKey: ['reports', 'ledger', dateRange.dateFrom, dateRange.dateTo, zoneId, categoryId],
     queryFn: () =>

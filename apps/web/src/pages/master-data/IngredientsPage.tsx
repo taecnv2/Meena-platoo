@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ArrowLeftRight, Plus, Pencil, Trash2, Upload } from 'lucide-react'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { categoriesApi } from '@/api/endpoints/categories'
-import { unitsApi } from '@/api/endpoints/units'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
@@ -27,6 +25,8 @@ import { IngredientLink } from '@/components/DetailLink'
 import { useEditParam } from '@/hooks/useEditParam'
 import { PageHeader } from '@/components/PageHeader'
 import { LinkButton } from '@/components/LinkButton'
+import { useCategories, useIngredients, useUnits } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 /** Optional number field: blank is fine, anything else must be a number that is not negative. */
 const nonNegative = z.coerce
@@ -98,12 +98,10 @@ export function IngredientsPage() {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: data, isLoading, error: loadError, refetch } = useIngredients({ fresh: true })
+  const { rows: categories, names: categoryMap } = useCategories()
+  const { rows: units, byId: unitById } = useUnits()
 
-  const categoryMap = useMemo(() => new Map((categories ?? []).map((c) => [c._id, c.name])), [categories])
-  const unitById = useMemo(() => new Map((units ?? []).map((u) => [u._id, u])), [units])
 
   const filteredRows = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -189,7 +187,7 @@ export function IngredientsPage() {
         await ingredientsApi.update(editing._id, { ...shared, consignmentOwner: owner || null })
         toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
       }
-      await queryClient.invalidateQueries({ queryKey: ['ingredients'] })
+      await invalidateAfter(queryClient, 'ingredientsChanged')
       setEditing(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))

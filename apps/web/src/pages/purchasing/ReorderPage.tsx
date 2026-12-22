@@ -1,11 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDownRight } from 'lucide-react'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { procurementApi, type ReorderRow } from '@/api/endpoints/procurement'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
 import { getErrorMessage } from '@/api/errors'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
@@ -23,6 +20,8 @@ import { usePermission } from '@/hooks/usePermission'
 import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { cn } from '@/utils/cn'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
+import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 const DAY_CHOICES = [3, 7, 14]
 
@@ -47,13 +46,10 @@ export function ReorderPage() {
     queryKey: ['procurement', 'reorder', days],
     queryFn: () => procurementApi.reorder(days),
   })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
+  const { byId: ingredientMap } = useIngredients()
+  const { rows: units, names: unitNameById } = useUnits()
+  const { rows: suppliers, names: supplierNameById } = useSuppliers()
 
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
-  const unitNameById = useMemo(() => new Map((units ?? []).map((unit) => [unit._id, unit.name])), [units])
-  const supplierNameById = useMemo(() => new Map((suppliers ?? []).map((row) => [row._id, row.name])), [suppliers])
   const supplierOptions = (suppliers ?? [])
     .filter((supplier) => supplier.status === 'ACTIVE')
     .map((supplier) => ({ value: supplier._id, label: supplier.name }))
@@ -119,9 +115,7 @@ export function ReorderPage() {
       toast.show('error', getErrorMessage(createError))
     } finally {
       setIsSaving(false)
-      await Promise.all(
-        ['purchasing', 'procurement', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
-      )
+      await invalidateAfter(queryClient, 'purchaseChanged')
     }
   }
 

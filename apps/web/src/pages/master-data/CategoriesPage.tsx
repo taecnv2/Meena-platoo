@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -17,6 +17,8 @@ import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Category } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { useCategories } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -33,7 +35,7 @@ export function CategoriesPage() {
   const canExport = usePermission(PERMISSIONS.CATEGORIES_EXPORT)
   const [editing, setEditing] = useState<Category | 'new' | null>(null)
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
+  const { rows: data, isLoading, error: loadError, refetch } = useCategories({ fresh: true })
 
   const {
     register,
@@ -60,7 +62,7 @@ export function CategoriesPage() {
         await categoriesApi.update(editing._id, { name: values.name, description: values.description })
         toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
       }
-      await queryClient.invalidateQueries({ queryKey: ['categories'] })
+      await invalidateAfter(queryClient, 'categoriesChanged')
       setEditing(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))

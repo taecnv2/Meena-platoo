@@ -1,14 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import { barcodesApi, type IngredientBarcode } from '@/api/endpoints/barcodes'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { inventoryApi } from '@/api/endpoints/inventory'
 import { stockCountsApi } from '@/api/endpoints/stockCounts'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
@@ -35,6 +31,8 @@ import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { formatFactor, formatNumber } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import { STOCK_OUT_REASONS, type StockOutReason } from '@/types/entities'
+import { useIngredients, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 type Mode = 'IN' | 'OUT' | 'COUNT'
 
@@ -96,11 +94,10 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
   const text = MODE_TEXT[mode]
 
   const barcodesQuery = useQuery({ queryKey: ['barcodes'], queryFn: barcodesApi.list })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list, enabled: mode === 'IN' })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: units } = useUnits()
+  const { rows: zones } = useZones()
+  const { rows: suppliers } = useSuppliers()
 
   useEffect(() => {
     try {
@@ -196,7 +193,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
         })
         toast.show('success', `ส่งผลตรวจนับ ${count.code} แล้ว รออนุมัติ`)
         localStorage.removeItem(draftKey)
-        await queryClient.invalidateQueries({ queryKey: ['stock-counts'] })
+        await invalidateAfter(queryClient, 'countChanged')
         navigate(`/stock-counts/${count._id}`)
         return
       }
@@ -207,9 +204,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
       toast.show('error', getErrorMessage(error))
     } finally {
       setIsSaving(false)
-      await Promise.all(
-        ['stock-movements', 'inventory', 'dashboard', 'ingredients'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
-      )
+      await invalidateAfter(queryClient, 'stockChanged')
     }
   }
 

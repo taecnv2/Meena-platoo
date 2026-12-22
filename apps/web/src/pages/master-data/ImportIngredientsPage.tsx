@@ -19,6 +19,7 @@ import { readSpreadsheet } from '@/utils/excel'
 import type { ImportIngredientRow, ImportResult } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
 import { Alert } from '@/components/Alert'
+import { invalidateAfter } from '@/api/invalidation'
 
 type TemplateRow = Array<string | number>
 
@@ -30,8 +31,6 @@ const TEMPLATE_COLUMNS: Array<ExcelColumn<TemplateRow>> = INGREDIENT_IMPORT_COLU
 }))
 
 /** Query keys whose data an import can change (ingredients, auto-created categories/units, opening balances). */
-const AFFECTED_QUERY_KEYS = [['ingredients'], ['categories'], ['units'], ['inventory'], ['stock-movements'], ['reports'], ['dashboard']]
-
 function StepHeading({ step, title, description }: { step: number; title: string; description?: ReactNode }) {
   return (
     <div className="flex items-start gap-3">
@@ -148,7 +147,7 @@ export function ImportIngredientsPage() {
           error > 0 ? ` (ข้าม ${formatNumber(error)} แถวที่มีปัญหา)` : ''
         }`,
       )
-      await Promise.all(AFFECTED_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+      await invalidateAfter(queryClient, 'ingredientsChanged', 'categoriesChanged', 'unitsChanged', 'stockChanged')
     } catch (error) {
       setIsConfirmOpen(false)
       toast.show('error', getErrorMessage(error))

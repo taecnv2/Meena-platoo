@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -21,6 +21,8 @@ import { UNIT_TYPE_LABEL } from '@/constants/labels'
 import { UNIT_TYPES, type Unit, type UnitType } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
 import { Alert } from '@/components/Alert'
+import { useUnits } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -40,7 +42,7 @@ export function UnitsPage() {
   const canExport = usePermission(PERMISSIONS.UNITS_EXPORT)
   const [editing, setEditing] = useState<Unit | 'new' | null>(null)
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: data, isLoading, error: loadError, refetch } = useUnits({ fresh: true })
 
   const {
     register,
@@ -67,7 +69,7 @@ export function UnitsPage() {
         await unitsApi.update(editing._id, { name: values.name, type: values.type, conversionFactor: values.conversionFactor })
         toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
       }
-      await queryClient.invalidateQueries({ queryKey: ['units'] })
+      await invalidateAfter(queryClient, 'unitsChanged')
       setEditing(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))

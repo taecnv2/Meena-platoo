@@ -3,9 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { stockCountsApi } from '@/api/endpoints/stockCounts'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -24,6 +21,8 @@ import { cn } from '@/utils/cn'
 import { formatNumber } from '@/utils/format'
 import { getBaseUnitName, getLargestPackUnit } from '@/pages/inventory/components/inventoryFormat'
 import type { Ingredient, Unit } from '@/types/entities'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 /** Both empty = not counted yet, which is different from counting 0. */
 interface CountEntry {
@@ -62,7 +61,7 @@ export function CountSheetPage() {
   const accessibleZoneIds = useAccessibleZoneIds()
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: zones } = useZones()
   const recountOf = searchParams.get('recountOf') ?? undefined
   const accessibleZones = (zones ?? []).filter(
     (z) => z.status === 'ACTIVE' && (!accessibleZoneIds || accessibleZoneIds.includes(z._id)),
@@ -114,8 +113,8 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
   const [isConfirming, setIsConfirming] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: units } = useUnits()
   const { data: sheet, isLoading, error, refetch } = useQuery({
     queryKey: ['stock-counts', 'sheet', zoneId, recountOf],
     queryFn: () => stockCountsApi.sheet(zoneId, recountOf),
@@ -130,7 +129,6 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
     }
   }, [draft, draftKey])
 
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
   const items = useMemo(
     () =>
       [...new Set([...(sheet?.ingredientIds ?? []), ...draft.addedIds])]
@@ -171,7 +169,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
         })),
       })
       localStorage.removeItem(draftKey)
-      await queryClient.invalidateQueries({ queryKey: ['stock-counts'] })
+      await invalidateAfter(queryClient, 'countChanged')
       toast.show('success', `ส่งผลตรวจนับ ${created.code} แล้ว รออนุมัติ`)
       navigate(`/stock-counts/${created._id}`, { replace: true })
     } catch (submitError) {

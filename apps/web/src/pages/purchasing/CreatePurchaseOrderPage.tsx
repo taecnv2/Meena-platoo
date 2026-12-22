@@ -6,9 +6,6 @@ import { z } from 'zod'
 import { Plus, Trash2 } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { purchasingApi } from '@/api/endpoints/purchasing'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
@@ -25,6 +22,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { getUnitOptions } from '@/utils/units'
 import { LastPriceHint } from './components/LastPriceHint'
 import { PageHeader } from '@/components/PageHeader'
+import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
 
 const formSchema = z.object({
   supplierId: z.string().min(1, 'กรุณาเลือก Supplier'),
@@ -55,14 +53,13 @@ export function CreatePurchaseOrderPage() {
   const [params] = useSearchParams()
   const canSeePrices = usePermission(PERMISSIONS.PURCHASING_READ)
 
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: suppliers } = useSuppliers()
+  const { rows: ingredients, byId: ingredientById } = useIngredients()
+  const { rows: units } = useUnits()
 
   const { data: prices } = useQuery({ queryKey: ['procurement', 'prices'], queryFn: procurementApi.prices, enabled: canSeePrices })
   const pricesById = useMemo(() => new Map((prices ?? []).map((row) => [row.ingredientId, row.suppliers])), [prices])
   const supplierName = (id: string) => suppliers?.find((row) => row._id === id)?.name ?? '-'
-  const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
 
   const {
     register,

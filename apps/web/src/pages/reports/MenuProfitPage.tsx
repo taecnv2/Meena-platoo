@@ -26,6 +26,7 @@ import { formatCalendarDate, today } from '@/utils/calendarDate'
 import type { DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import { formatCurrency, formatNumber } from '@/utils/format'
+import { invalidateAfter } from '@/api/invalidation'
 
 type Filter = 'ALL' | 'OVER' | 'LEAST'
 
@@ -254,7 +255,7 @@ function TargetModal({ current, onClose }: { current: number; onClose: () => voi
     setIsSaving(true)
     try {
       await recipesApi.setTarget(percent)
-      await Promise.all(['reports', 'recipes'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+      await invalidateAfter(queryClient, 'recipesChanged')
       toast.show('success', `ตั้งเป้าต้นทุนไม่เกิน ${formatNumber(percent)}% แล้ว`)
       onClose()
     } catch (error) {

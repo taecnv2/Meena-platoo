@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ShoppingCart, PackageCheck, Wallet } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
-import { suppliersApi } from '@/api/endpoints/suppliers'
 import { StatCard } from '@/components/StatCard'
 import { Select } from '@/components/Select'
 import { Card, CardBody, CardHeader } from '@/components/Card'
@@ -17,13 +16,14 @@ import { formatCurrency, formatDate, formatNumber, formatQuantity } from '@/util
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { PurchaseReportIngredientRow, PurchaseReportSupplierRow } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { useSuppliers } from '@/hooks/useMasterData'
 
 export function PurchaseReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const [supplierFilter, setSupplierFilter] = useState('')
 
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
+  const { rows: suppliers } = useSuppliers()
   const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'purchase', dateRange.dateFrom, dateRange.dateTo, supplierFilter],
     queryFn: () =>

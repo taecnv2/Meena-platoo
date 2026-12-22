@@ -3,11 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ChevronDown, Trash2 } from 'lucide-react'
 import { inventoryApi, stockMovementsApi } from '@/api/endpoints/inventory'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { purchasingApi } from '@/api/endpoints/purchasing'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -34,7 +30,9 @@ import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import type { Ingredient, PurchaseOrder, StockMovement } from '@/types/entities'
-import { buildUnitNameByCode, formatKeyedQuantity, toOptionalNumber } from './components/inventoryFormat'
+import { formatKeyedQuantity, toOptionalNumber } from './components/inventoryFormat'
+import { useIngredients, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 interface ReceiveLine {
   ingredientId: string
@@ -65,7 +63,7 @@ export function StockInPage() {
     queryFn: () => purchasingApi.get(orderId as string),
     enabled: Boolean(orderId),
   })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: units } = useUnits()
 
   if (!orderId) {
     return <ReceiveForm key="free" />
@@ -121,7 +119,6 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
   const queryClient = useQueryClient()
   const userNames = useUserNames()
   const accessibleZoneIds = useAccessibleZoneIds()
-  const canReadSuppliers = usePermission(PERMISSIONS.SUPPLIERS_READ)
   const canReadOrders = usePermission(PERMISSIONS.PURCHASING_READ)
   const canReceiveOrders = usePermission(PERMISSIONS.PURCHASING_RECEIVE)
   const canReceiveFreely = usePermission(PERMISSIONS.INVENTORY_CREATE)
@@ -136,16 +133,11 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
   const [isSaving, setIsSaving] = useState(false)
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones, isLoading: isZonesLoading, isError: isZonesError } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: units, nameByCode: unitNameByCode } = useUnits()
+  const { rows: zones, isLoading: isZonesLoading, error: isZonesError, names: zoneMap } = useZones()
   // Some roles cannot read suppliers; a failed or empty list simply hides the supplier field.
-  const { data: suppliers } = useQuery({
-    queryKey: ['suppliers'],
-    queryFn: suppliersApi.list,
-    enabled: canReadSuppliers,
-    retry: false,
-  })
+  const { rows: suppliers, names: supplierMap } = useSuppliers()
   const { data: orders } = useQuery({
     queryKey: ['purchasing', 'list'],
     queryFn: () => purchasingApi.list(),
@@ -167,11 +159,7 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
     enabled: !order && canSeeStock,
   })
 
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
-  const supplierMap = useMemo(() => new Map((suppliers ?? []).map((s) => [s._id, s.name])), [suppliers])
   const lastCostMap = useMemo(() => new Map((overview?.rows ?? []).map((row) => [row.ingredientId, row.lastPurchaseCost])), [overview])
-  const unitNameByCode = useMemo(() => buildUnitNameByCode(units), [units])
   const activeSuppliers = (suppliers ?? []).filter((s) => s.status === 'ACTIVE')
   const openOrders = (orders ?? []).filter((row) => RECEIVABLE_STATUSES.includes(row.status))
 
@@ -292,11 +280,7 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
       }
     } finally {
       setIsSaving(false)
-      await Promise.all(
-        ['stock-movements', 'inventory', 'ingredients', 'purchasing', 'dashboard'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
-      )
+      await invalidateAfter(queryClient, 'stockChanged', 'purchaseChanged')
     }
   }
 

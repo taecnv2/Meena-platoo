@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { Plus, Pencil, KeyRound } from 'lucide-react'
 import { usersApi } from '@/api/endpoints/users'
 import { rolesApi } from '@/api/endpoints/roles'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
@@ -21,6 +20,8 @@ import { PERMISSIONS } from '@/constants/permissions'
 import type { UserAccount } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 const createSchema = z.object({
   username: z.string().min(3, 'อย่างน้อย 3 ตัวอักษร'),
@@ -44,7 +45,7 @@ export function UsersPage() {
 
   const { data: users, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
   const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: zones, names: zoneMap } = useZones()
   const { data: defaultPasswordInfo } = useQuery({
     queryKey: ['users', 'default-password'],
     queryFn: usersApi.getDefaultPassword,
@@ -52,7 +53,6 @@ export function UsersPage() {
   })
 
   const roleMap = useMemo(() => new Map((roles ?? []).map((r) => [r._id, r.name])), [roles])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
 
   const {
     register,
@@ -81,7 +81,7 @@ export function UsersPage() {
         await usersApi.update(editing._id, rest)
         toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
       }
-      await queryClient.invalidateQueries({ queryKey: ['users'] })
+      await invalidateAfter(queryClient, 'usersChanged')
       setEditing(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))
@@ -102,7 +102,7 @@ export function UsersPage() {
   const toggleStatus = async (user: UserAccount) => {
     try {
       await usersApi.setStatus(user._id, user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')
-      await queryClient.invalidateQueries({ queryKey: ['users'] })
+      await invalidateAfter(queryClient, 'usersChanged')
       toast.show('success', 'อัปเดตสถานะสำเร็จ')
     } catch (error) {
       toast.show('error', getErrorMessage(error))

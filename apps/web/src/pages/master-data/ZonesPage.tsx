@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -21,6 +21,8 @@ import { WAREHOUSE_ZONE_CODE } from '@/constants/zones'
 import { ZONE_TYPES, type Zone, type ZoneType } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 const formSchema = z.object({
   name: z.string().min(1, 'กรุณากรอกชื่อ'),
@@ -45,7 +47,7 @@ export function ZonesPage() {
   const canExport = usePermission(PERMISSIONS.ZONES_EXPORT)
   const [editing, setEditing] = useState<Zone | 'new' | null>(null)
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: data, isLoading, error: loadError, refetch } = useZones({ fresh: true })
 
   const {
     register,
@@ -80,7 +82,7 @@ export function ZonesPage() {
         })
         toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
       }
-      await queryClient.invalidateQueries({ queryKey: ['zones'] })
+      await invalidateAfter(queryClient, 'zonesChanged')
       setEditing(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))
@@ -101,7 +103,7 @@ export function ZonesPage() {
   const toggleStatus = async (zone: Zone) => {
     try {
       await zonesApi.setStatus(zone._id, zone.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')
-      await queryClient.invalidateQueries({ queryKey: ['zones'] })
+      await invalidateAfter(queryClient, 'zonesChanged')
       toast.show('success', 'อัปเดตสถานะสำเร็จ')
     } catch (error) {
       toast.show('error', getErrorMessage(error))

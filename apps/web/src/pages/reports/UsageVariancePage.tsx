@@ -1,9 +1,6 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { reportsApi, type UsageVarianceRow } from '@/api/endpoints/reports'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Alert } from '@/components/Alert'
 import { Badge } from '@/components/Badge'
 import { Card, CardBody } from '@/components/Card'
@@ -22,6 +19,7 @@ import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { addDays, formatShortDate, today } from '@/utils/calendarDate'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatFactor, formatNumber } from '@/utils/format'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 
 const NAMES_SHOWN = 8
 
@@ -50,11 +48,9 @@ export function UsageVariancePage() {
         zoneId: zoneId || undefined,
       }),
   })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((zone) => [zone._id, zone.name])), [zones])
+  const { byId: ingredientMap } = useIngredients()
+  const { rows: units } = useUnits()
+  const { rows: zones, names: zoneMap } = useZones()
   const nameOf = (ingredientId: string) => ingredientMap.get(ingredientId)?.name ?? '-'
 
   return (

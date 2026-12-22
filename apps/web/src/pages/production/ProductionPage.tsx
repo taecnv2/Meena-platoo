@@ -2,9 +2,6 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Eye } from 'lucide-react'
 import { productionApi } from '@/api/endpoints/production'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -23,6 +20,7 @@ import type { ProductionBatch } from '@/types/entities'
 import { ProductionForm } from './components/ProductionForm'
 import { ProductionDetailModal } from './components/ProductionDetailModal'
 import { PageHeader } from '@/components/PageHeader'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 
 export function ProductionPage() {
   const canCreate = usePermission(PERMISSIONS.PRODUCTION_CREATE)
@@ -30,9 +28,9 @@ export function ProductionPage() {
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  const zonesQuery = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const ingredientsQuery = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const unitsQuery = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const zonesQuery = useZones()
+  const ingredientsQuery = useIngredients()
+  const unitsQuery = useUnits()
   const batchesQuery = useQuery({
     queryKey: ['production', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
@@ -42,24 +40,17 @@ export function ProductionPage() {
       }),
   })
 
-  const zoneMap = useMemo(() => new Map((zonesQuery.data ?? []).map((zone) => [zone._id, zone.name])), [zonesQuery.data])
-  const ingredientMap = useMemo(
-    () => new Map((ingredientsQuery.data ?? []).map((ingredient) => [ingredient._id, ingredient.name])),
-    [ingredientsQuery.data],
-  )
-  const unitNameByCode = useMemo(() => new Map((unitsQuery.data ?? []).map((unit) => [unit.code, unit.name])), [unitsQuery.data])
-
   const formZones = useMemo(
     () =>
-      (zonesQuery.data ?? []).filter(
+      (zonesQuery.rows ?? []).filter(
         (zone) => zone.status === 'ACTIVE' && (!accessibleZoneIds || accessibleZoneIds.includes(zone._id)),
       ),
-    [zonesQuery.data, accessibleZoneIds],
+    [zonesQuery.rows, accessibleZoneIds],
   )
 
-  const ingredientName = (id: string) => ingredientMap.get(id) ?? '-'
-  const unitName = (code: string) => unitNameByCode.get(code) ?? code
-  const zoneName = (id: string) => zoneMap.get(String(id)) ?? '-'
+  const { nameOf: ingredientName } = ingredientsQuery
+  const unitName = (code: string) => unitsQuery.nameByCode.get(code) ?? code
+  const { nameOf: zoneName } = zonesQuery
   const describeOutputs = (batch: ProductionBatch) =>
     batch.outputs
       .map((line) => `${ingredientName(String(line.ingredientId))} ${formatNumber(line.inputQuantity)} ${unitName(line.inputUnit)}`)
@@ -106,7 +97,7 @@ export function ProductionPage() {
     { header: 'หมายเหตุ', value: (row) => row.remark ?? '' },
   ]
 
-  const formDataReady = zonesQuery.data && ingredientsQuery.data && unitsQuery.data
+  const formDataReady = zonesQuery.rows && ingredientsQuery.rows && unitsQuery.rows
 
   return (
     <div className="flex flex-col gap-4">
@@ -124,9 +115,9 @@ export function ProductionPage() {
               </CardBody>
             </Card>
           ) : (
-            <ProductionForm zones={formZones} ingredients={ingredientsQuery.data ?? []} units={unitsQuery.data ?? []} />
+            <ProductionForm zones={formZones} ingredients={ingredientsQuery.rows ?? []} units={unitsQuery.rows ?? []} />
           )
-        ) : zonesQuery.isError || ingredientsQuery.isError || unitsQuery.isError ? (
+        ) : !zonesQuery.isLoading && !ingredientsQuery.isLoading && !unitsQuery.isLoading ? (
           <Card>
             <CardBody>
               <EmptyState

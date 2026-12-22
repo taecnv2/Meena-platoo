@@ -1,10 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
 import { purchasingApi } from '@/api/endpoints/purchasing'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
@@ -25,6 +22,8 @@ import { SupplierLink, IngredientLink } from '@/components/DetailLink'
 import { RescheduleModal } from './components/RescheduleModal'
 import { describeDueDate, orderTotal } from './components/orderFigures'
 import type { PurchaseOrderItem } from '@/types/entities'
+import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 export function PurchaseOrderDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -51,14 +50,10 @@ export function PurchaseOrderDetailPage() {
     queryFn: () => purchasingApi.get(id as string),
     enabled: Boolean(id),
   })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { byId: ingredientById } = useIngredients()
+  const { names: supplierMap } = useSuppliers()
+  const { byId: unitById, byCode: unitByCode } = useUnits()
 
-  const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const supplierMap = useMemo(() => new Map((suppliers ?? []).map((s) => [s._id, s.name])), [suppliers])
-  const unitById = useMemo(() => new Map((units ?? []).map((u) => [u._id, u])), [units])
-  const unitByCode = useMemo(() => new Map((units ?? []).map((u) => [u.code, u])), [units])
 
   /** Display name of the unit a PO line was ordered in (ลัง, กก. ...), falling back to the stored code. */
   const lineUnitName = (item: PurchaseOrderItem) =>
@@ -74,10 +69,7 @@ export function PurchaseOrderDetailPage() {
   }
 
   const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['purchasing'] }),
-      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
-    ])
+    invalidateAfter(queryClient, 'purchaseChanged')
 
   const handleSubmitOrder = async () => {
     if (!purchaseOrder) return

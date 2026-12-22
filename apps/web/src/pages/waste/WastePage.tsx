@@ -29,6 +29,7 @@ import { cn } from '@/utils/cn'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { WasteDetail, WastePicture } from './components/WasteDetail'
+import { invalidateAfter } from '@/api/invalidation'
 
 export function WastePage() {
   const toast = useToast()
@@ -67,7 +68,7 @@ export function WastePage() {
   const valueOf = (row: Waste) => row.quantity * row.unitCost
   // An approval takes stock out, so balances and the overview change with it.
   const invalidate = () =>
-    Promise.all(['waste', 'inventory', 'dashboard', 'insights'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+    invalidateAfter(queryClient, 'wasteChanged', 'stockChanged')
 
   const handleApprove = async () => {
     if (!approvingId) return

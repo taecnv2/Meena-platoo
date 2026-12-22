@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { auditLogsApi, type AuditGroup } from '@/api/endpoints/auditLogs'
-import { categoriesApi } from '@/api/endpoints/categories'
 import { rolesApi } from '@/api/endpoints/roles'
 import { usersApi } from '@/api/endpoints/users'
 import { Badge } from '@/components/Badge'
@@ -14,7 +13,7 @@ import { SectionCard } from '@/components/SectionCard'
 import { Select } from '@/components/Select'
 import { AUDIT_ACTION_LABEL } from '@/constants/labels'
 import { PERMISSIONS } from '@/constants/permissions'
-import { useIngredientNames, useSuppliers, useZones } from '@/hooks/useMasterData'
+import { useCategories, useIngredientNames, useSuppliers, useZones } from '@/hooks/useMasterData'
 import { usePermission } from '@/hooks/usePermission'
 import { useUserNames } from '@/hooks/useUserNames'
 import { AUDIT_ACTIONS, type AuditAction, type AuditLog, type UserAccount } from '@/types/entities'
@@ -40,7 +39,6 @@ interface AuditRow extends AuditDescription {
 export function AuditLogListPage() {
   const canViewUsers = usePermission(PERMISSIONS.USERS_READ)
   const canViewRoles = usePermission(PERMISSIONS.ROLES_READ)
-  const canViewCategories = usePermission(PERMISSIONS.CATEGORIES_READ)
   const [group, setGroup] = useState<AuditGroup | 'ALL'>('ALL')
   const [actionFilter, setActionFilter] = useState<AuditAction | ''>('')
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
@@ -62,9 +60,8 @@ export function AuditLogListPage() {
   const userNames = useUserNames()
   const { data: users } = useQuery({ queryKey: ['users'], queryFn: usersApi.list, enabled: canViewUsers })
   const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list, enabled: canViewRoles })
-  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list, enabled: canViewCategories })
+  const { names: categoryById } = useCategories()
   const roleById = useMemo(() => new Map((roles ?? []).map((row) => [row._id, row])), [roles])
-  const categoryById = useMemo(() => new Map((categories ?? []).map((row) => [row._id, row.name])), [categories])
   // Entries name a unit by id or by code.
   const unitNames = useMemo(
     () => new Map((units ?? []).flatMap((row) => [[row._id, row.name] as const, [row.code, row.name] as const])),

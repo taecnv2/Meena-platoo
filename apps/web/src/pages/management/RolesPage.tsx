@@ -19,6 +19,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import type { Role } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
 import { PERMISSION_MODULE_LABEL } from '@/constants/labels'
+import { invalidateAfter } from '@/api/invalidation'
 
 const formSchema = z.object({
   name: z.string().min(1, 'กรุณากรอกชื่อบทบาท'),
@@ -75,7 +76,7 @@ export function RolesPage() {
         await rolesApi.update(editing._id, values)
         toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
       }
-      await queryClient.invalidateQueries({ queryKey: ['roles'] })
+      await invalidateAfter(queryClient, 'rolesChanged')
       setEditing(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))

@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Printer, Receipt } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
-import { suppliersApi } from '@/api/endpoints/suppliers'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -18,6 +17,7 @@ import type { ExcelColumn } from '@/utils/excel'
 import { SupplierStatementDocument } from './components/SupplierStatementDocument'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
 import { PageHeader } from '@/components/PageHeader'
+import { useSuppliers } from '@/hooks/useMasterData'
 
 /** A4 page setup while this page is mounted; AppLayout itself drops its fixed-height shell in print. */
 const PRINT_STYLES = `
@@ -61,7 +61,7 @@ export function SupplierStatementPage() {
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const unitName = useUnitNameByCode()
 
-  const suppliersQuery = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
+  const suppliersQuery = useSuppliers()
   const statementQuery = useQuery({
     queryKey: ['reports', 'supplier-statement', supplierId, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
@@ -76,10 +76,10 @@ export function SupplierStatementPage() {
 
   const supplierOptions = useMemo(
     () =>
-      [...(suppliersQuery.data ?? [])]
+      [...(suppliersQuery.rows ?? [])]
         .sort((a, b) => a.name.localeCompare(b.name, 'th'))
         .map((supplier) => ({ value: supplier._id, label: `${supplier.name} (${supplier.code})` })),
-    [suppliersQuery.data],
+    [suppliersQuery.rows],
   )
 
   const exportRows = useMemo<ExportRow[]>(() => {

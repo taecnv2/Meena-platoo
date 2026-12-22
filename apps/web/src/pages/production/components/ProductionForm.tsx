@@ -20,6 +20,7 @@ import { formatCurrency, formatNumber } from '@/utils/format'
 import { getBaseUnit, getUnitOptions } from '@/utils/units'
 import type { Ingredient, Unit, Zone } from '@/types/entities'
 import { computeProductionPreview, type PreviewOutput } from './productionCostPreview'
+import { invalidateAfter } from '@/api/invalidation'
 
 const isBlank = (value: string) => value.trim() === ''
 const toNumber = (value: string) => Number(value.trim())
@@ -92,7 +93,6 @@ const emptyForm = (zoneId: string): FormValues => ({
 const optionalNumber = (value: string | undefined) => (value === undefined || isBlank(value) ? undefined : toNumber(value))
 
 /** Query keys whose data a production batch changes (stock, movements, reports; standard cost when updated). */
-const AFFECTED_QUERY_KEYS = [['production'], ['inventory'], ['stock-movements'], ['reports'], ['dashboard']]
 
 interface ProductionFormProps {
   zones: Zone[]
@@ -222,8 +222,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
       const batch = await productionApi.create(payload)
       toast.show('success', `บันทึกการแปรรูป ${batch.code} สำเร็จ`)
       reset(emptyForm(form.zoneId))
-      const keys = form.updateDefaultCost ? [...AFFECTED_QUERY_KEYS, ['ingredients']] : AFFECTED_QUERY_KEYS
-      await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+      await invalidateAfter(queryClient, 'stockChanged')
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }

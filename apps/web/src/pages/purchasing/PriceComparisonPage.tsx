@@ -1,10 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { procurementApi, type PriceComparisonRow } from '@/api/endpoints/procurement'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
 import { getErrorMessage } from '@/api/errors'
 import { Alert } from '@/components/Alert'
 import { Badge } from '@/components/Badge'
@@ -21,6 +18,8 @@ import { usePermission } from '@/hooks/usePermission'
 import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { formatCurrency, formatDate, formatNumber } from '@/utils/format'
 import { PriceChart } from './components/PriceChart'
+import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 /** Checked for colour-blind separation as a set; suppliers beyond these are in the table only. */
 const LINE_COLORS = ['#2563eb', '#c2410c', '#0d9488', '#9333ea']
@@ -37,11 +36,9 @@ export function PriceComparisonPage() {
 
   const { data: rows, isLoading, error, refetch } = useQuery({ queryKey: ['procurement', 'prices'], queryFn: procurementApi.prices })
   const { data: settings } = useQuery({ queryKey: ['procurement', 'settings'], queryFn: procurementApi.settings })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
-  const supplierMap = useMemo(() => new Map((suppliers ?? []).map((row) => [row._id, row])), [suppliers])
+  const { byId: ingredientMap } = useIngredients()
+  const { rows: units } = useUnits()
+  const { byId: supplierMap } = useSuppliers()
 
   const alertPercent = settings?.priceAlertPercent ?? 10
   const raised = (rows ?? []).filter((row) => highestIncrease(row) >= alertPercent).sort((a, b) => highestIncrease(b) - highestIncrease(a))
@@ -81,7 +78,7 @@ export function PriceComparisonPage() {
       await procurementApi.updateSettings({
         items: [{ ingredientId: row.ingredientId, preferredSupplierId: cheapest.supplierId }],
       })
-      await Promise.all(['ingredients', 'procurement'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+      await invalidateAfter(queryClient, 'ingredientsChanged')
       toast.show('success', `ตั้ง ${nameOf(cheapest.supplierId)} เป็นเจ้าประจำของ ${ingredient?.name ?? ''} แล้ว`)
     } catch (saveError) {
       toast.show('error', getErrorMessage(saveError))

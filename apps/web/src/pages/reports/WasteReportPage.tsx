@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2, ListChecks, Wallet, Clock } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
-import { zonesApi } from '@/api/endpoints/zones'
 import { StatCard } from '@/components/StatCard'
 import { Select } from '@/components/Select'
 import { Card, CardBody, CardHeader } from '@/components/Card'
@@ -18,13 +17,14 @@ import { formatCurrency, formatDate, formatNumber, formatQuantity } from '@/util
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { WasteReportIngredientRow, WasteReportReasonRow, WasteReportZoneRow } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { useZones } from '@/hooks/useMasterData'
 
 export function WasteReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const [zoneFilter, setZoneFilter] = useState('')
 
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: zones } = useZones()
   const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'waste', dateRange.dateFrom, dateRange.dateTo, zoneFilter],
     queryFn: () =>

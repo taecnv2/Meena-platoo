@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -21,6 +21,8 @@ import type { Supplier } from '@/types/entities'
 import { SupplierLink } from '@/components/DetailLink'
 import { useEditParam } from '@/hooks/useEditParam'
 import { PageHeader } from '@/components/PageHeader'
+import { useSuppliers } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -44,7 +46,7 @@ export function SuppliersPage() {
   const [deleting, setDeleting] = useState<Supplier | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
+  const { rows: data, isLoading, error: loadError, refetch } = useSuppliers({ fresh: true })
 
   const {
     register,
@@ -83,7 +85,7 @@ export function SuppliersPage() {
         await suppliersApi.update(editing._id, rest)
         toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
       }
-      await queryClient.invalidateQueries({ queryKey: ['suppliers'] })
+      await invalidateAfter(queryClient, 'suppliersChanged')
       setEditing(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))
@@ -98,7 +100,7 @@ export function SuppliersPage() {
     try {
       await suppliersApi.remove(deleting._id)
       toast.show('success', `ลบ Supplier ${deleting.name} แล้ว`)
-      await queryClient.invalidateQueries({ queryKey: ['suppliers'] })
+      await invalidateAfter(queryClient, 'suppliersChanged')
       setDeleting(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))

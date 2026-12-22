@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Select } from '@/components/Select'
 import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -17,6 +16,7 @@ import type { DateRangeValue } from '@/utils/dateRange'
 import { REQUISITION_STATUSES, type Requisition, type RequisitionStatus } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
 import { LinkButton } from '@/components/LinkButton'
+import { useZones } from '@/hooks/useMasterData'
 
 export function RequisitionsListPage() {
   const canCreate = usePermission(PERMISSIONS.REQUISITION_CREATE)
@@ -24,7 +24,7 @@ export function RequisitionsListPage() {
   const [statusFilter, setStatusFilter] = useState<RequisitionStatus | ''>('')
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { names: zoneMap } = useZones()
   const { data: requisitions, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['requisitions', statusFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
@@ -35,7 +35,6 @@ export function RequisitionsListPage() {
       }),
   })
 
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
 
   const columns: Array<DataTableColumn<Requisition>> = [
     {

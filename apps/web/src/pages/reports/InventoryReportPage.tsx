@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { reportsApi } from '@/api/endpoints/reports'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Badge } from '@/components/Badge'
 import { Select } from '@/components/Select'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -14,13 +13,14 @@ import { formatCurrency, formatQuantity } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { InventoryReportRow } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { useZones } from '@/hooks/useMasterData'
 
 export function InventoryReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const [zoneFilter, setZoneFilter] = useState('')
 
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: zones } = useZones()
   const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'inventory', dateRange.dateFrom, dateRange.dateTo, zoneFilter],
     queryFn: () =>

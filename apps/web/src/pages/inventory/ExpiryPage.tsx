@@ -1,11 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { inventoryApi } from '@/api/endpoints/inventory'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
 import { wasteApi } from '@/api/endpoints/waste'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
@@ -25,6 +21,8 @@ import type { ExpiryLot, UndatedStock } from '@/types/entities'
 import { addDays, daysBetween, formatCalendarDate } from '@/utils/calendarDate'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import { getBaseUnitName } from './components/inventoryFormat'
+import { useIngredients, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 type Filter = 'all' | 'expired' | 'expiring' | 'risk'
 type Dialog = { kind: 'date'; lot: ExpiryLot } | { kind: 'waste'; lot: ExpiryLot } | { kind: 'undated'; stock: UndatedStock }
@@ -42,24 +40,15 @@ export function ExpiryPage() {
   const queryClient = useQueryClient()
   const canEditDates = usePermission(PERMISSIONS.INVENTORY_ADJUST)
   const canReportWaste = usePermission(PERMISSIONS.WASTE_CREATE)
-  const canReadSuppliers = usePermission(PERMISSIONS.SUPPLIERS_READ)
   const canEditRules = usePermission(PERMISSIONS.INGREDIENTS_UPDATE)
   const [filter, setFilter] = useState<Filter>('all')
   const [dialog, setDialog] = useState<Dialog | null>(null)
 
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['inventory', 'lots'], queryFn: inventoryApi.lots })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: suppliers } = useQuery({
-    queryKey: ['suppliers'],
-    queryFn: suppliersApi.list,
-    enabled: canReadSuppliers,
-    retry: false,
-  })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
-  const zoneNameById = useMemo(() => new Map((zones ?? []).map((zone) => [zone._id, zone.name])), [zones])
-  const supplierNameById = useMemo(() => new Map((suppliers ?? []).map((row) => [row._id, row.name])), [suppliers])
+  const { rows: ingredients, byId: ingredientMap } = useIngredients()
+  const { rows: units } = useUnits()
+  const { names: zoneNameById } = useZones()
+  const { names: supplierNameById } = useSuppliers()
 
   if (isLoading) {
     return <LoadingState />
@@ -88,7 +77,7 @@ export function ExpiryPage() {
 
   const closeAndRefresh = async () => {
     setDialog(null)
-    await Promise.all(['inventory', 'waste', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+    await invalidateAfter(queryClient, 'stockChanged', 'wasteChanged')
   }
 
   return (

@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileUp } from 'lucide-react'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { salesApi, type SalesDaySummary, type SellableItem } from '@/api/endpoints/sales'
 import { getErrorMessage } from '@/api/errors'
 import { Alert } from '@/components/Alert'
@@ -26,6 +25,8 @@ import { readSpreadsheet, type ExcelColumn } from '@/utils/excel'
 import { formatCurrency, formatFactor, formatNumber } from '@/utils/format'
 import { SalesReview } from './components/SalesReview'
 import { dateFromFileName, readSalesSheet, toSalesLines, type SalesSheet } from './components/salesSheet'
+import { useIngredients } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 /** Headers of the columns picked last time, so a till with odd headers is only set up once. */
 const COLUMNS_KEY = 'meena.sales.columns'
@@ -284,7 +285,7 @@ function SalesDayModal({ day, onClose }: { day: SalesDaySummary; onClose: () => 
   const [reason, setReason] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const { data, error } = useQuery({ queryKey: ['sales', 'days', day._id], queryFn: () => salesApi.get(day._id) })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
+  const { rows: ingredients } = useIngredients()
 
   const cancel = async () => {
     setIsSaving(true)
@@ -296,9 +297,7 @@ function SalesDayModal({ day, onClose }: { day: SalesDaySummary; onClose: () => 
       toast.show('error', getErrorMessage(cancelError))
     } finally {
       setIsSaving(false)
-      await Promise.all(
-        ['sales', 'reports', 'inventory', 'stock-movements', 'dashboard'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
-      )
+      await invalidateAfter(queryClient, 'salesChanged', 'stockChanged')
     }
   }
 

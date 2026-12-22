@@ -2,9 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Info, Wand2 } from 'lucide-react'
 import { ingredientsApi, type PricingChange } from '@/api/endpoints/ingredients'
-import { categoriesApi } from '@/api/endpoints/categories'
 import { inventoryApi } from '@/api/endpoints/inventory'
-import { unitsApi } from '@/api/endpoints/units'
 import { getErrorMessage } from '@/api/errors'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
@@ -21,6 +19,8 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import type { Ingredient } from '@/types/entities'
 import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
+import { useCategories, useIngredients, useUnits } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 type Field = 'defaultCost' | 'minimumStock'
 type Drafts = Record<string, Partial<Record<Field, string>>>
@@ -40,12 +40,9 @@ export function PricingPage() {
   const [show, setShow] = useState<'all' | 'incomplete'>('all')
   const [isSaving, setIsSaving] = useState(false)
 
-  const { data: ingredients, isLoading, error: loadError, refetch } = useQuery({
-    queryKey: ['ingredients'],
-    queryFn: ingredientsApi.list,
-  })
-  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: ingredients, isLoading, error: loadError, refetch } = useIngredients({ fresh: true })
+  const { rows: categories } = useCategories()
+  const { rows: units } = useUnits()
   const { data: overview } = useQuery({
     queryKey: ['inventory', 'overview'],
     queryFn: inventoryApi.overview,
@@ -107,11 +104,7 @@ export function PricingPage() {
     setIsSaving(true)
     try {
       const { updated } = await ingredientsApi.updatePricing(changes)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['ingredients'] }),
-        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-      ])
+      await invalidateAfter(queryClient, 'ingredientsChanged')
       setDrafts({})
       toast.show('success', `บันทึกแล้ว ${formatNumber(updated)} รายการ`)
     } catch (error) {
