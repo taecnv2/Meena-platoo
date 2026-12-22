@@ -113,7 +113,35 @@ export interface UsageVarianceReport {
   missingSalesDates: string[]
 }
 
+export interface CostChange {
+  cost: number
+  previousCost: number
+  /** Share of the total. */
+  percent: number | null
+  /** null when there was nothing in the previous period. */
+  changePercent: number | null
+}
+
+export interface CostBreakdownRow extends CostChange {
+  id: string
+  name: string
+}
+
+export type CostGroup = 'USED' | 'STAFF_MEAL' | 'WASTE' | 'SHORTAGE'
+
+export interface CostBreakdown {
+  current: { from: string; to: string }
+  previous: { from: string; to: string }
+  total: CostChange
+  groups: Array<{ group: CostGroup } & CostChange>
+  byCategory: CostBreakdownRow[]
+  byIngredient: CostBreakdownRow[]
+  byZone: CostBreakdownRow[]
+}
+
 export const reportsApi = {
+  costBreakdown: (filter?: ActivityReportFilter) =>
+    axiosClient.get<CostBreakdown>('/reports/cost-breakdown', { params: filter }).then((r) => r.data),
   menuProfit: (filter?: { dateFrom?: string; dateTo?: string }) =>
     axiosClient.get<MenuProfitReport>('/reports/menu-profit', { params: filter }).then((r) => r.data),
   usageVariance: (filter?: ActivityReportFilter) =>

@@ -204,6 +204,8 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   BARCODE_LINKED: 'จับคู่บาร์โค้ด',
   BARCODE_REMOVED: 'ลบบาร์โค้ด',
   LINE_SETTINGS_UPDATED: 'แก้การส่งสรุปเข้า LINE',
+  PURCHASE_RESCHEDULED: 'เลื่อนวันนัดส่งของใบสั่งซื้อ',
+  USER_STATUS_CHANGED: 'เปิดหรือปิดบัญชีผู้ใช้',
 }
 
 /** Thai names for audit-log entity types (the API stores the model name). */

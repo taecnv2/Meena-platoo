@@ -209,7 +209,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   {
     label: 'บันทึกของเสีย',
     description: 'ของเสีย / หมดอายุ',
-    path: '/waste',
+    path: '/waste/new',
     permission: PERMISSIONS.WASTE_CREATE,
     icon: Trash2,
     chip: 'bg-red-100 text-red-700',

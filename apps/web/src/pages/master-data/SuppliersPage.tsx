@@ -18,6 +18,8 @@ import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Supplier } from '@/types/entities'
+import { SupplierLink } from '@/components/DetailLink'
+import { useEditParam } from '@/hooks/useEditParam'
 import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
@@ -68,6 +70,8 @@ export function SuppliersPage() {
     setEditing(supplier)
   }
 
+  useEditParam(canUpdate ? data : undefined, openEdit)
+
   const onSubmit = async (values: FormValues) => {
     try {
       const payload = { ...values, email: values.email || undefined }
@@ -105,7 +109,7 @@ export function SuppliersPage() {
 
   const columns: Array<DataTableColumn<Supplier>> = [
     { key: 'code', header: 'รหัส', render: (row) => row.code },
-    { key: 'name', header: 'ชื่อ Supplier', render: (row) => row.name },
+    { key: 'name', header: 'ชื่อ Supplier', render: (row) => <SupplierLink id={row._id}>{row.name}</SupplierLink> },
     { key: 'contactName', header: 'ผู้ติดต่อ', render: (row) => row.contactName || '-' },
     { key: 'phone', header: 'เบอร์โทร', render: (row) => row.phone || '-' },
     { key: 'status', header: 'สถานะ', render: (row) => <Badge color={row.status === 'ACTIVE' ? 'success' : 'gray'}>{row.status === 'ACTIVE' ? 'ใช้งาน' : 'ปิดใช้งาน'}</Badge> },

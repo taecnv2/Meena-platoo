@@ -14,7 +14,11 @@ import { ZoneStock } from './schemas/zone-stock.schema';
 
 describe('InventoryService', () => {
   let service: InventoryService;
-  let zoneStockModel: { findOneAndUpdate: jest.Mock; find: jest.Mock };
+  let zoneStockModel: {
+    findOneAndUpdate: jest.Mock;
+    find: jest.Mock;
+    findOne: jest.Mock;
+  };
   /** Quantity on hand across zones, as the summing query sees it. */
   let onHand: number;
   let notificationsService: { notifyByPermission: jest.Mock };
@@ -53,6 +57,13 @@ describe('InventoryService', () => {
         const query: { session: jest.Mock; lean: jest.Mock } = {
           session: jest.fn(() => query),
           lean: jest.fn(() => Promise.resolve([{ quantity: onHand }])),
+        };
+        return query;
+      }),
+      findOne: jest.fn(() => {
+        const query: { session: jest.Mock; lean: jest.Mock } = {
+          session: jest.fn(() => query),
+          lean: jest.fn(() => Promise.resolve({ quantity: onHand })),
         };
         return query;
       }),
@@ -413,6 +424,7 @@ describe('InventoryService', () => {
     });
 
     it('increments stock for a positive delta and writes an audit log', async () => {
+      onHand = 12;
       zoneStockModel.findOneAndUpdate.mockResolvedValue({ quantity: 12 });
 
       await service.adjust(
@@ -430,7 +442,15 @@ describe('InventoryService', () => {
         sessionMock,
       );
       expect(auditLogsService.log).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'STOCK_ADJUSTED', userId }),
+        expect.objectContaining({
+          action: 'STOCK_ADJUSTED',
+          userId,
+          before: expect.objectContaining({ quantity: 7 }) as unknown,
+          after: expect.objectContaining({
+            quantity: 12,
+            reason: 'นับใหม่',
+          }) as unknown,
+        }),
       );
     });
 

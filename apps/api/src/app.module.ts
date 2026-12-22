@@ -37,6 +37,7 @@ import { BarcodesModule } from './barcodes/barcodes.module';
 import { LineModule } from './line/line.module';
 import { RecipesModule } from './recipes/recipes.module';
 import { SalesModule } from './sales/sales.module';
+import { InsightsModule } from './insights/insights.module';
 import { HelpModule } from './help/help.module';
 
 @Module({
@@ -76,6 +77,7 @@ import { HelpModule } from './help/help.module';
     SalesModule,
     BarcodesModule,
     LineModule,
+    InsightsModule,
   ],
   controllers: [AppController],
   providers: [

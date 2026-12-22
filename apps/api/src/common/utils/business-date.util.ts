@@ -37,3 +37,16 @@ export function isCalendarDate(value: string): boolean {
     addDays(value, 0) === value
   );
 }
+
+/** The moment a business day begins, for querying timestamps. */
+export function startOfBusinessDate(date: string): Date {
+  return new Date(`${date}T00:00:00+07:00`);
+}
+
+/** First day of the month `offset` months away from `date`'s month. */
+export function firstOfMonth(date: string, offset = 0): string {
+  const [year, month] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1 + offset, 1))
+    .toISOString()
+    .slice(0, 10);
+}

@@ -3,7 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { QueryFilter, Model } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import {
+  AUDIT_GROUPS,
   AuditAction,
+  AuditGroup,
   AuditLog,
   AuditLogDocument,
 } from './schemas/audit-log.schema';
@@ -22,6 +24,7 @@ export interface FindAuditLogsFilter {
   userId?: string;
   entity?: string;
   action?: AuditAction;
+  group?: AuditGroup;
   dateFrom?: string;
   dateTo?: string;
 }
@@ -68,6 +71,8 @@ export class AuditLogsService {
     }
     if (filter.action) {
       query.action = filter.action;
+    } else if (filter.group) {
+      query.action = { $in: [...AUDIT_GROUPS[filter.group]] };
     }
     const createdAt = buildDateRangeQuery(filter.dateFrom, filter.dateTo);
     if (createdAt) {
