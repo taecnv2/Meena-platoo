@@ -278,7 +278,7 @@ export class ReportsController {
       rows,
       ZONE_REPORT_EXPORT_COLUMNS,
       {
-        title: 'รายงานตาม Zone',
+        title: 'รายงานตามโซน',
         generatedAt: new Date(),
         generatedBy: user.username,
       },

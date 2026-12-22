@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight,
   BarChart3,
@@ -38,7 +38,7 @@ type LoginFormValues = z.infer<typeof loginSchema>
 
 const TRUST_BADGES: Array<{ icon: LucideIcon; label: string }> = [
   { icon: ShieldCheck, label: 'สิทธิ์ตามบทบาท' },
-  { icon: MapPin, label: 'จำกัดการเข้าถึงราย Zone' },
+  { icon: MapPin, label: 'จำกัดการเข้าถึงราย โซน' },
   { icon: History, label: 'บันทึกการเคลื่อนไหวแก้ย้อนหลังไม่ได้' },
   { icon: Lock, label: 'เชื่อมต่อแบบเข้ารหัส HTTPS' },
   { icon: ClipboardCheck, label: 'ประวัติการใช้งานเก็บ 180 วัน' },
@@ -91,12 +91,12 @@ const ROLES: Array<{ title: string; subtitle: string; tag?: string; items: strin
   },
   {
     title: 'ผู้จัดการสต๊อก',
-    subtitle: 'คุมคลัง รับของ จ่ายของ',
+    subtitle: 'คุมคลัง รับสินค้า จ่ายสินค้า',
     tag: 'ดูแลสต๊อกทั้งร้าน',
     featured: true,
     items: [
-      'รับของ / จ่ายของ / โอนระหว่างโซน',
-      'จ่ายของตามใบเบิกที่อนุมัติแล้ว',
+      'รับสินค้า / จ่ายสินค้า / โอนระหว่างโซน',
+      'จ่ายสินค้าตามใบเบิกที่อนุมัติแล้ว',
       'แปรรูป แบ่ง Portion ตรวจนับ',
       'ประวัติการเคลื่อนไหวทั้งหมด',
     ],
@@ -107,7 +107,7 @@ const ROLES: Array<{ title: string; subtitle: string; tag?: string; items: strin
     items: [
       'แดชบอร์ดและรายงานทุกประเภท',
       'อนุมัติใบเบิก ใบสั่งซื้อ ของเสีย',
-      'จัดการผู้ใช้ บทบาท และ Zone',
+      'จัดการผู้ใช้ บทบาท และโซน',
       'ดูประวัติการใช้งานทั้งหมด',
     ],
   },
@@ -308,6 +308,11 @@ function DashboardPreview() {
 
 /** Public landing page with the sign-in form in its hero -- the only page shown before login. */
 export function LoginPage() {
+  const { user, isLoading } = useAuth()
+  // Already signed in (e.g. opened /login from a bookmark): go straight to the app.
+  if (!isLoading && user) {
+    return <Navigate to={user.mustChangePassword ? '/change-password' : getDefaultRouteForUser(user)} replace />
+  }
   return (
     <div className="min-h-screen overflow-x-hidden text-text-primary">
       <div className="sticky top-0 z-30 mx-auto max-w-6xl px-3 pt-3 sm:px-6 sm:pt-5">

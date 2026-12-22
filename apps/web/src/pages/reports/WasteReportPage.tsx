@@ -42,7 +42,7 @@ export function WasteReportPage() {
   ]
 
   const zoneColumns: Array<DataTableColumn<WasteReportZoneRow>> = [
-    { key: 'zone', header: 'Zone', render: (row) => row.zoneName },
+    { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
     { key: 'quantity', header: 'จำนวน', render: (row) => formatNumber(row.quantity) },
     { key: 'value', header: 'มูลค่า', render: (row) => formatCurrency(row.value) },
   ]
@@ -56,7 +56,7 @@ export function WasteReportPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานของเสีย" description="สรุปของเสียที่อนุมัติแล้วตามสาเหตุ Zone และวัตถุดิบ" />
+        <PageHeader title="รายงานของเสีย" description="สรุปของเสียที่อนุมัติแล้วตามสาเหตุ โซน และวัตถุดิบ" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>
@@ -74,8 +74,8 @@ export function WasteReportPage() {
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
         <div className="max-w-xs">
           <Select
-            label="Zone"
-            placeholder="ทุก Zone"
+            label="โซน"
+            placeholder="ทุกโซน"
             options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
             value={zoneFilter}
             onChange={(event) => setZoneFilter(event.target.value)}
@@ -108,7 +108,7 @@ export function WasteReportPage() {
 
             <Card>
               <CardHeader>
-                <span className="font-medium text-text-primary">ของเสียตาม Zone</span>
+                <span className="font-medium text-text-primary">ของเสียตามโซน</span>
               </CardHeader>
               <CardBody>
                 <DataTable columns={zoneColumns} rows={data.byZone} rowKey={(row) => row.zoneId} emptyMessage="ไม่มีข้อมูล" />

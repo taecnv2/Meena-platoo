@@ -137,7 +137,7 @@ export function SuppliersPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Supplier"
-        description="จัดการข้อมูลผู้จำหน่ายวัตถุดิบ"
+        description="จัดการข้อมูล Supplier ที่ส่งวัตถุดิบให้ร้าน"
         actions={
           <>
             {canExport ? <ExportButton onExport={(format) => suppliersApi.exportFile(format)} /> : null}

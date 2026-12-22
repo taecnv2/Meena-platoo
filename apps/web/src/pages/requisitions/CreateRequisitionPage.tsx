@@ -23,8 +23,8 @@ import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z
   .object({
-    toZoneId: z.string().min(1, 'กรุณาเลือก Zone ของคุณ'),
-    fromZoneId: z.string().min(1, 'กรุณาเลือก Zone ที่ต้องการเบิก'),
+    toZoneId: z.string().min(1, 'กรุณาเลือกโซนของคุณ'),
+    fromZoneId: z.string().min(1, 'กรุณาเลือกโซนที่ต้องการเบิก'),
     items: z
       .array(
         z.object({
@@ -37,7 +37,7 @@ const formSchema = z
   })
   .refine((values) => values.fromZoneId !== values.toZoneId, {
     path: ['fromZoneId'],
-    message: 'Zone ที่เบิกจากต้องไม่ใช่ Zone เดียวกับผู้เบิก',
+    message: 'โซนที่เบิกจากต้องไม่ใช่โซนเดียวกับผู้เบิก',
   })
 type FormValues = z.infer<typeof formSchema>
 
@@ -136,22 +136,22 @@ export function CreateRequisitionPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="สร้างใบเบิก" description="สร้างใบเบิกวัตถุดิบจากคลังสินค้าหรือห้องเย็นสำหรับ Zone ของคุณ" />
+      <PageHeader title="สร้างใบเบิก" description="สร้างใบเบิกวัตถุดิบจากคลังสินค้าหรือห้องเย็นสำหรับโซนของคุณ" />
 
       <Card className="max-w-2xl">
         <CardBody>
           <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Select
-                label="Zone ของคุณ (ผู้เบิก)"
-                placeholder="เลือก Zone"
+                label="โซนของคุณ (ผู้เบิก)"
+                placeholder="เลือกโซน"
                 options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
                 error={errors.toZoneId?.message}
                 {...register('toZoneId')}
               />
               <Select
                 label="เบิกจาก"
-                placeholder="เลือก Zone ที่ต้องการเบิก"
+                placeholder="เลือกโซนที่ต้องการเบิก"
                 options={sourceZones.map((z) => ({ value: z._id, label: z.name }))}
                 error={errors.fromZoneId?.message}
                 {...register('fromZoneId')}

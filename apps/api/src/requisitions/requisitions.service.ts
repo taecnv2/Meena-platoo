@@ -94,12 +94,12 @@ export class RequisitionsService {
   ): Promise<Requisition> {
     if (dto.fromZoneId === dto.toZoneId) {
       throw new BadRequestException(
-        'Zone ต้นทางและปลายทางต้องไม่ใช่ Zone เดียวกัน',
+        'โซนต้นทางและปลายทางต้องไม่ใช่โซนเดียวกัน',
       );
     }
     if (!(await this.zonesService.isStockSource(dto.fromZoneId))) {
       throw new BadRequestException(
-        'เบิกสินค้าได้เฉพาะจากคลังสินค้า หรือ Zone ที่เปิดรับสินค้า (เช่น ห้องเย็น)',
+        'เบิกสินค้าได้เฉพาะจากคลังสินค้า หรือโซนที่เปิดรับสินค้า (เช่น ห้องเย็น)',
       );
     }
     const items = await Promise.all(

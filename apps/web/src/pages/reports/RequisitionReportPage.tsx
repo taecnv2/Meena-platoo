@@ -40,7 +40,7 @@ export function RequisitionReportPage() {
   ]
 
   const zoneColumns: Array<DataTableColumn<RequisitionReportZoneRow>> = [
-    { key: 'zone', header: 'Zone', render: (row) => row.zoneName },
+    { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
     { key: 'count', header: 'จำนวนใบเบิก', render: (row) => formatNumber(row.count) },
     { key: 'value', header: 'มูลค่า', render: (row) => formatCurrency(row.value) },
   ]
@@ -54,7 +54,7 @@ export function RequisitionReportPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานใบเบิกสินค้า" description="สรุปการเบิกสินค้าตามวัตถุดิบ Zone และผู้เบิก" />
+        <PageHeader title="รายงานใบเบิกสินค้า" description="สรุปการเบิกสินค้าตามวัตถุดิบ โซน และผู้เบิก" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>
@@ -99,7 +99,7 @@ export function RequisitionReportPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <span className="font-medium text-text-primary">การเบิกตาม Zone</span>
+                <span className="font-medium text-text-primary">การเบิกตามโซน</span>
               </CardHeader>
               <CardBody>
                 <DataTable columns={zoneColumns} rows={data.requestsByZone} rowKey={(row) => row.zoneId} emptyMessage="ไม่มีข้อมูล" />

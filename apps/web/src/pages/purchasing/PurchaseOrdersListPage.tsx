@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { purchasingApi } from '@/api/endpoints/purchasing'
 import { suppliersApi } from '@/api/endpoints/suppliers'
-import { Button } from '@/components/Button'
 import { Select } from '@/components/Select'
 import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -16,6 +15,7 @@ import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { PURCHASE_ORDER_STATUSES, type PurchaseOrder, type PurchaseOrderStatus } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { LinkButton } from '@/components/LinkButton'
 
 export function PurchaseOrdersListPage() {
   const canCreate = usePermission(PERMISSIONS.PURCHASING_CREATE)
@@ -62,11 +62,9 @@ export function PurchaseOrdersListPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader title="รายการใบสั่งซื้อ" description="ใบสั่งซื้อวัตถุดิบทั้งหมดจาก Supplier" />
         {canCreate ? (
-          <Link to="/purchasing/new">
-            <Button>
+          <LinkButton to="/purchasing/new">
               <Plus className="size-4" /> สร้างใบสั่งซื้อ
-            </Button>
-          </Link>
+          </LinkButton>
         ) : null}
       </div>
 

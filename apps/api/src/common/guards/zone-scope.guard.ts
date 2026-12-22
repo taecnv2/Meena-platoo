@@ -43,10 +43,10 @@ export class ZoneScopeGuard implements CanActivate {
       return true;
     }
     if (!targetZoneId) {
-      throw new BadRequestException('ไม่พบข้อมูล Zone ในคำขอ');
+      throw new BadRequestException('ไม่พบข้อมูลโซนในคำขอ');
     }
     if (!user.zoneIds.includes(targetZoneId)) {
-      throw new ForbiddenException('คุณไม่มีสิทธิ์เข้าถึง Zone นี้');
+      throw new ForbiddenException('คุณไม่มีสิทธิ์เข้าถึงโซนนี้');
     }
     return true;
   }

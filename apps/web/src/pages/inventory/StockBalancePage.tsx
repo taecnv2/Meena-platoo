@@ -61,7 +61,7 @@ export function StockBalancePage() {
 
   const columns: Array<DataTableColumn<ZoneStock>> = [
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     {
       key: 'quantity',
       header: 'จำนวนคงเหลือ',
@@ -70,7 +70,7 @@ export function StockBalancePage() {
         return (
           <div className="flex flex-col">
             <span>{formatQuantity(row.quantity, getBaseUnitName(row))}</span>
-            {breakdown ? <span className="text-xs text-text-secondary">= {breakdown}</span> : null}
+            {breakdown ? <span className="text-sm text-text-secondary">= {breakdown}</span> : null}
           </div>
         )
       },
@@ -91,7 +91,7 @@ export function StockBalancePage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="สต๊อกคงเหลือ" description="ดูจำนวนวัตถุดิบคงเหลือแยกตาม Zone" />
+        <PageHeader title="สต๊อกคงเหลือ" description="ดูจำนวนวัตถุดิบคงเหลือแยกตามโซน" />
         {canExport ? (
           <ExportButton onExport={(format) => inventoryApi.exportFile(format, zoneFilter ? { zoneId: zoneFilter } : undefined)} />
         ) : null}
@@ -108,8 +108,8 @@ export function StockBalancePage() {
         />
         <Select
           id="stock-balance-zone"
-          label="Zone"
-          placeholder="ทุก Zone ที่มีสิทธิ์เข้าถึง"
+          label="โซน"
+          placeholder="ทุกโซนที่มีสิทธิ์เข้าถึง"
           options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
           value={zoneFilter}
           onChange={(event) => setZoneFilter(event.target.value)}

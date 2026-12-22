@@ -21,7 +21,7 @@ import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
-  zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
+  zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
   quantityDelta: z.coerce.number().refine((value) => value !== 0, 'จำนวนที่ปรับต้องไม่เป็นศูนย์'),
   unitId: z.string().optional(),
   reason: z.string().min(1, 'กรุณาระบุเหตุผล'),
@@ -88,8 +88,8 @@ export function AdjustmentPage() {
               {...register('ingredientId')}
             />
             <Select
-              label="Zone"
-              placeholder="เลือก Zone"
+              label="โซน"
+              placeholder="เลือกโซน"
               options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
               error={errors.zoneId?.message}
               {...register('zoneId')}

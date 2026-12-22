@@ -40,6 +40,17 @@
   box-sizing: border-box;
 }
 
+/* Every checkbox: 20px box in the brand colour, and its whole label row is a 44px tap target. */
+input[type='checkbox'] {
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+label:has(> input[type='checkbox']) {
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
 html,
 body,
 #root {

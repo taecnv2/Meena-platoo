@@ -120,7 +120,7 @@ const EXPORTABLE_RESOURCES: Array<{
 }> = [
   {
     code: PERMISSION_CODES.ZONES_EXPORT,
-    name: 'ส่งออกข้อมูล Zone',
+    name: 'ส่งออกข้อมูลโซน',
     module: 'ZONE',
   },
   {
@@ -191,25 +191,25 @@ export const PERMISSION_REGISTRY: PermissionRegistryEntry[] = [
 
   {
     code: PERMISSION_CODES.ZONES_READ,
-    name: 'ดู Zone',
+    name: 'ดูโซน',
     module: 'ZONE',
     description: 'Allows user to view zones',
   },
   {
     code: PERMISSION_CODES.ZONES_CREATE,
-    name: 'สร้าง Zone',
+    name: 'สร้างโซน',
     module: 'ZONE',
     description: 'Allows user to create zones',
   },
   {
     code: PERMISSION_CODES.ZONES_UPDATE,
-    name: 'แก้ไข Zone',
+    name: 'แก้ไขโซน',
     module: 'ZONE',
     description: 'Allows user to update zones',
   },
   {
     code: PERMISSION_CODES.ZONES_DISABLE,
-    name: 'ปิดใช้งาน Zone',
+    name: 'ปิดใช้งานโซน',
     module: 'ZONE',
     description: 'Allows user to disable/enable zones',
   },

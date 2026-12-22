@@ -129,7 +129,7 @@ export function BaseUnitChangeModal({ ingredient, units, onClose, onChanged }: B
     >
       <div className="flex flex-col gap-4">
         <p className="text-sm text-text-secondary">
-          หน่วยหลักปัจจุบัน: <span className="font-medium text-text-primary">{fromName}</span> ระบบจะแปลงสต๊อกทุก Zone, หน่วยแพ็ค,
+          หน่วยหลักปัจจุบัน: <span className="font-medium text-text-primary">{fromName}</span> ระบบจะแปลงสต๊อกทุกโซน, หน่วยแพ็ค,
           ต้นทุน และสต๊อกขั้นต่ำ/สูงสุด ให้เป็นหน่วยใหม่พร้อมกัน
         </p>
 
@@ -171,12 +171,12 @@ export function BaseUnitChangeModal({ ingredient, units, onClose, onChanged }: B
             <div>
               <p className="mb-1 font-medium text-text-primary">สต๊อกคงเหลือ</p>
               {plan.zones.length === 0 ? (
-                <p className="text-text-secondary">ยังไม่มีสต๊อกในทุก Zone</p>
+                <p className="text-text-secondary">ยังไม่มีสต๊อกในทุกโซน</p>
               ) : (
                 <table className="w-full">
                   <thead>
                     <tr className="text-left text-text-secondary">
-                      <th className="py-1 font-normal">Zone</th>
+                      <th className="py-1 font-normal">โซน</th>
                       <th className="py-1 text-right font-normal">ก่อน</th>
                       <th className="py-1 text-right font-normal">หลัง</th>
                     </tr>

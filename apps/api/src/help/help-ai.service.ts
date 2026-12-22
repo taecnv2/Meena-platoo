@@ -30,7 +30,7 @@ Rules:
 const PRINCIPLES = `General principles:
 - Every stock in/out/move is recorded in ประวัติการเคลื่อนไหว and history cannot be edited; fix mistakes with ปรับปรุงสต๊อก and a reason.
 - Stock never goes negative; the system refuses if the zone does not have enough.
-- Stock is kept per Zone; restaurant total = sum of all zones. Zones: คลังสินค้า (WAREHOUSE, always receives), ห้องเย็น (Cold Room, receives from suppliers), ครัว (Kitchen) and หน้าร้าน (Front of House) get stock only via ใบเบิก or โอนสินค้า.
+- Stock is kept per โซน; restaurant total = sum of all zones. Zones: คลังสินค้า (WAREHOUSE, always receives), ห้องเย็น (Cold Room, receives from suppliers), ครัว (Kitchen) and หน้าร้าน (Front of House) get stock only via ใบเบิก or โอนสินค้า.
 - Flow: Supplier → รับสินค้า → คลังสินค้า/ห้องเย็น → ใบเบิก/โอน → ครัว/หน้าร้าน → out (use, sale, waste).
 - Quantities can be keyed in pack units (ลัง, แผง ...) if the ingredient has that pack unit; stock is stored in the base unit.
 - Default roles: เจ้าของกิจการ (everything), ผู้จัดการร้าน, ผู้จัดการสต๊อก, พนักงานครัว, พนักงานหน้าร้าน, ผู้เยี่ยมชม (read only).

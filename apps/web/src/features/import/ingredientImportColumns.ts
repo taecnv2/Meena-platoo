@@ -73,7 +73,7 @@ export const INGREDIENT_IMPORT_COLUMNS: ImportColumn[] = [
     example: ['', ''],
   },
   { field: 'description', header: 'รายละเอียด', aliases: ['description', 'หมายเหตุ'], example: ['', ''] },
-  { field: 'zone', header: 'Zone ยอดยกมา', aliases: ['zone', 'Zone', 'โซน'], example: ['ห้องเย็น', 'คลังสินค้า'] },
+  { field: 'zone', header: 'โซน ยอดยกมา', aliases: ['zone', 'โซน', 'โซน'], example: ['ห้องเย็น', 'คลังสินค้า'] },
   {
     field: 'openingQuantity',
     header: 'ยอดยกมา',

@@ -41,7 +41,7 @@ export function CostReportPage() {
   ]
 
   const zoneColumns: Array<DataTableColumn<CostReportZoneRow>> = [
-    { key: 'zone', header: 'Zone', render: (row) => row.zoneName },
+    { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
     { key: 'cost', header: 'ต้นทุนที่ใช้ไป', render: (row) => formatCurrency(row.cost) },
   ]
 
@@ -49,7 +49,7 @@ export function CostReportPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader title="รายงานต้นทุน" description="
-            ต้นทุนวัตถุดิบที่ใช้ไป (เบิกใช้ + ของเสีย + ปรับปรุงสต๊อกออก) แยกตามวัตถุดิบและ Zone
+            ต้นทุนวัตถุดิบที่ใช้ไป (เบิกใช้ + ของเสีย + ปรับปรุงสต๊อกออก) แยกตามวัตถุดิบและโซน
           " />
         {canExport ? (
           <ExportButton
@@ -68,8 +68,8 @@ export function CostReportPage() {
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
         <div className="max-w-xs">
           <Select
-            label="Zone"
-            placeholder="ทุก Zone"
+            label="โซน"
+            placeholder="ทุกโซน"
             options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
             value={zoneFilter}
             onChange={(event) => setZoneFilter(event.target.value)}
@@ -106,7 +106,7 @@ export function CostReportPage() {
 
             <Card>
               <CardHeader>
-                <span className="font-medium text-text-primary">ต้นทุนตาม Zone</span>
+                <span className="font-medium text-text-primary">ต้นทุนตามโซน</span>
               </CardHeader>
               <CardBody>
                 <DataTable columns={zoneColumns} rows={data.byZone} rowKey={(row) => row.zoneId} emptyMessage="ไม่มีข้อมูล" />

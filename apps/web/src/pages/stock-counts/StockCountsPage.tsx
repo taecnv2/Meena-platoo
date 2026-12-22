@@ -34,7 +34,7 @@ import {
 } from '@/pages/inventory/components/inventoryFormat'
 
 const formSchema = z.object({
-  zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
+  zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
   items: z
     .array(
       z.object({
@@ -132,7 +132,7 @@ export function StockCountsPage() {
   const columns: Array<DataTableColumn<StockCount>> = [
     { key: 'code', header: 'เลขที่', render: (row) => row.code },
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     {
       key: 'items',
       header: 'รายการ',
@@ -181,8 +181,8 @@ export function StockCountsPage() {
       <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} isDirty={isDirty} title="สร้างรายการตรวจนับสต๊อก">
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Select
-            label="Zone"
-            placeholder="เลือก Zone"
+            label="โซน"
+            placeholder="เลือกโซน"
             options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
             error={errors.zoneId?.message}
             {...register('zoneId')}
@@ -282,7 +282,7 @@ function CountItemRow({ index, control, register, errors, ingredients, ingredien
               {...register(`items.${index}.looseCount`)}
             />
           </div>
-          <span className="text-xs text-text-secondary">
+          <span className="text-sm text-text-secondary">
             1 {pack.name} = {formatNumber(pack.factor)} {baseUnitName} · รวมนับได้{' '}
             <span className="font-medium text-text-primary">
               {formatNumber(item ? toBaseQuantity(item, ingredient, units) : 0)} {baseUnitName}

@@ -20,6 +20,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { UNIT_TYPE_LABEL } from '@/constants/labels'
 import { UNIT_TYPES, type Unit, type UnitType } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { Alert } from '@/components/Alert'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -110,9 +111,8 @@ export function UnitsPage() {
         }
       />
 
-      <div className="rounded-xl border border-info/30 bg-info-light/50 px-4 py-3 text-sm text-text-primary">
-        <p className="font-medium">ตัวคูณเทียบหน่วยมาตรฐาน ใช้กับหน่วยน้ำหนักและปริมาตรเท่านั้น</p>
-        <ul className="mt-1 list-disc pl-5 text-text-secondary">
+      <Alert title="ตัวคูณเทียบหน่วยมาตรฐาน ใช้กับหน่วยน้ำหนักและปริมาตรเท่านั้น">
+        <ul className="list-disc pl-5">
           <li>ใช้แปลงหน่วยในกลุ่มเดียวกันอัตโนมัติ เช่น กรัม = 0.001 ของกิโลกรัม, มิลลิลิตร = 0.001 ของลิตร</li>
           <li>หน่วยมาตรฐานของกลุ่ม (กิโลกรัม, ลิตร) ให้ใส่ 1 ส่วนหน่วยนับชิ้นและอื่น ๆ ใส่ 1 ได้เลย</li>
           <li>
@@ -122,7 +122,7 @@ export function UnitsPage() {
             </Link>
           </li>
         </ul>
-      </div>
+      </Alert>
 
       <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีหน่วยนับ" />
 

@@ -31,8 +31,8 @@ import { buildUnitNameByCode, useResetUnitOnIngredientChange } from './component
 import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
-  fromZoneId: z.string().min(1, 'กรุณาเลือก Zone ต้นทาง'),
-  toZoneId: z.string().min(1, 'กรุณาเลือก Zone ปลายทาง'),
+  fromZoneId: z.string().min(1, 'กรุณาเลือกโซนต้นทาง'),
+  toZoneId: z.string().min(1, 'กรุณาเลือกโซนปลายทาง'),
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
   quantity: z.coerce.number().positive('กรุณากรอกจำนวนที่มากกว่า 0'),
   unitId: z.string().optional(),
@@ -132,7 +132,7 @@ export function TransfersPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="โอนสินค้า"
-        description="โอนวัตถุดิบระหว่าง Zone โดยตรง"
+        description="โอนวัตถุดิบระหว่างโซน โดยตรง"
         actions={
           <>
             {canExport ? (
@@ -161,15 +161,15 @@ export function TransfersPage() {
       <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} isDirty={isDirty} title="โอนสินค้า">
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Select
-            label="Zone ต้นทาง"
-            placeholder="เลือก Zone ต้นทาง"
+            label="โซนต้นทาง"
+            placeholder="เลือกโซนต้นทาง"
             options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
             error={errors.fromZoneId?.message}
             {...register('fromZoneId')}
           />
           <Select
-            label="Zone ปลายทาง"
-            placeholder="เลือก Zone ปลายทาง"
+            label="โซนปลายทาง"
+            placeholder="เลือกโซนปลายทาง"
             options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
             error={errors.toZoneId?.message}
             {...register('toZoneId')}

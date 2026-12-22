@@ -35,7 +35,7 @@ import {
 
 const formSchema = z.object({
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
-  zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
+  zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
   quantity: z.coerce.number().positive('กรุณากรอกจำนวนที่มากกว่า 0'),
   unitId: z.string().optional(),
   reason: z.enum(STOCK_OUT_REASONS),
@@ -105,7 +105,7 @@ export function StockOutPage() {
   const historyColumns: Array<DataTableColumn<StockMovement>> = [
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     { key: 'quantity', header: 'จำนวน', render: (row) => formatKeyedQuantity(row, unitNameByCode) },
     { key: 'reason', header: 'เหตุผล', render: (row) => formatMovementReason(row.reason) ?? '-' },
     { key: 'weight', header: 'น้ำหนัก (กก.)', render: (row) => formatWeight(row.weight) },
@@ -126,8 +126,8 @@ export function StockOutPage() {
               {...register('ingredientId')}
             />
             <Select
-              label="Zone ต้นทาง"
-              placeholder="เลือก Zone"
+              label="โซนต้นทาง"
+              placeholder="เลือกโซน"
               options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
               error={errors.zoneId?.message}
               {...register('zoneId')}

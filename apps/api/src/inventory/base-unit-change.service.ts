@@ -272,7 +272,7 @@ export class BaseUnitChangeService {
       if (outOfScope.length > 0) {
         blockers.push({
           code: 'ZONE_SCOPE',
-          message: `คุณไม่มีสิทธิ์ใน Zone ที่มีสต๊อกของวัตถุดิบนี้: ${outOfScope
+          message: `คุณไม่มีสิทธิ์ในโซนที่มีสต๊อกของวัตถุดิบนี้: ${outOfScope
             .map((balance) => zoneNames.get(balance.zoneId.toString()) ?? '-')
             .join(', ')}`,
         });

@@ -233,8 +233,8 @@ export function PurchaseOrderDetailPage() {
             <Button onClick={openReceive}>รับสินค้า</Button>
           ) : null}
           {canCreate && ['DRAFT', 'PENDING'].includes(purchaseOrder.status) ? (
-            <Button variant="secondary" onClick={() => setIsConfirmingCancel(true)}>
-              ยกเลิก
+            <Button variant="danger" onClick={() => setIsConfirmingCancel(true)}>
+              ยกเลิกใบสั่งซื้อ
             </Button>
           ) : null}
           <Button variant="ghost" onClick={() => navigate('/purchasing')}>
@@ -272,7 +272,7 @@ export function PurchaseOrderDetailPage() {
                   <td className="py-2" data-label="หน่วยที่สั่ง">
                     <div className="flex flex-col">
                       <span>{lineUnitName(item)}</span>
-                      {lineConversion(item) ? <span className="text-xs text-text-secondary">{lineConversion(item)}</span> : null}
+                      {lineConversion(item) ? <span className="text-sm text-text-secondary">{lineConversion(item)}</span> : null}
                     </div>
                   </td>
                   <td className="py-2" data-label="สั่งซื้อ">{formatQuantity(item.orderedQuantity, lineUnitName(item))}</td>
@@ -339,14 +339,14 @@ export function PurchaseOrderDetailPage() {
           </ul>
           {receivingZones.length > 0 ? (
             <Select
-              label="รับเข้า Zone"
+              label="รับเข้าโซน"
               id="receive-zone"
               options={receivingZones.map((zone) => ({ value: zone._id, label: zone.name }))}
               value={selectedReceiveZoneId}
               onChange={(event) => setReceiveZoneId(event.target.value)}
             />
           ) : (
-            <p className="text-sm text-danger">คุณไม่มีสิทธิ์ใน Zone ที่รับสินค้าได้ กรุณาติดต่อผู้ดูแลระบบ</p>
+            <p className="text-sm text-danger">คุณไม่มีสิทธิ์ในโซนที่รับสินค้าได้ กรุณาติดต่อผู้ดูแลระบบ</p>
           )}
           <Input
             label="เลขที่บิล/ใบส่งของ (ถ้ามี)"

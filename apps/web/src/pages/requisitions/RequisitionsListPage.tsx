@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
 import { zonesApi } from '@/api/endpoints/zones'
-import { Button } from '@/components/Button'
 import { Select } from '@/components/Select'
 import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -17,6 +16,7 @@ import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { REQUISITION_STATUSES, type Requisition, type RequisitionStatus } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { LinkButton } from '@/components/LinkButton'
 
 export function RequisitionsListPage() {
   const canCreate = usePermission(PERMISSIONS.REQUISITION_CREATE)
@@ -77,11 +77,9 @@ export function RequisitionsListPage() {
               />
             ) : null}
             {canCreate ? (
-              <Link to="/requisitions/new">
-                <Button>
+              <LinkButton to="/requisitions/new">
                   <Plus className="size-4" /> สร้างใบเบิก
-                </Button>
-              </Link>
+              </LinkButton>
             ) : null}
           </>
         }

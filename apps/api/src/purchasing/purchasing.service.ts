@@ -245,7 +245,7 @@ export class PurchasingService {
       !zoneAccess.isSuperScope &&
       !zoneAccess.zoneIds.includes(zoneId)
     ) {
-      throw new ForbiddenException('คุณไม่มีสิทธิ์เข้าถึง Zone นี้');
+      throw new ForbiddenException('คุณไม่มีสิทธิ์เข้าถึงโซนนี้');
     }
     await this.zonesService.assertCanReceive(zoneId);
     const baseUnits = new Map<string, string>();

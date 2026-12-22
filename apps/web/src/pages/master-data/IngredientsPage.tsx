@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Link } from 'react-router-dom'
 import { ArrowLeftRight, Plus, Pencil, Trash2, Upload } from 'lucide-react'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { categoriesApi } from '@/api/endpoints/categories'
@@ -25,6 +24,7 @@ import type { ExcelColumn } from '@/utils/excel'
 import type { Ingredient, Unit } from '@/types/entities'
 import { BaseUnitChangeModal } from './components/BaseUnitChangeModal'
 import { PageHeader } from '@/components/PageHeader'
+import { LinkButton } from '@/components/LinkButton'
 
 /** Optional number field: blank is fine, anything else must be a number that is not negative. */
 const nonNegative = z.coerce
@@ -282,24 +282,19 @@ export function IngredientsPage() {
         description="จัดการข้อมูลวัตถุดิบทั้งหมด"
         actions={
           <>
-            {canImport ? (
-              <Link
-                to="/master-data/import"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-medium text-text-primary hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <Upload className="size-4" aria-hidden /> นำเข้าจาก Excel
-              </Link>
-            ) : null}
-            {canExport ? (
-              <>
-                <ExportButton onExport={(format) => ingredientsApi.exportFile(format)} />
-                <ExcelExportButton fileName="วัตถุดิบ" columns={exportColumns} rows={filteredRows} label="Excel (แก้แล้วนำเข้ากลับได้)" />
-              </>
-            ) : null}
             {canCreate ? (
               <Button onClick={openCreate}>
                 <Plus className="size-4" /> เพิ่มวัตถุดิบ
               </Button>
+            ) : null}
+            {canExport ? <ExportButton onExport={(format) => ingredientsApi.exportFile(format)} /> : null}
+            {canExport ? (
+              <ExcelExportButton fileName="วัตถุดิบ" columns={exportColumns} rows={filteredRows} label="Excel (แก้แล้วนำเข้ากลับได้)" />
+            ) : null}
+            {canImport ? (
+              <LinkButton to="/master-data/import" variant="secondary">
+                <Upload className="size-4" aria-hidden /> นำเข้าจาก Excel
+              </LinkButton>
             ) : null}
           </>
         }
@@ -371,7 +366,7 @@ export function IngredientsPage() {
           )}
           {editing && editing !== 'new' ? (
             <div className="-mt-2 flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-              <span>เปลี่ยนหน่วยหลักแล้วระบบจะแปลงสต๊อกทุก Zone ให้</span>
+              <span>เปลี่ยนหน่วยหลักแล้วระบบจะแปลงสต๊อกทุกโซน ให้</span>
               <Button
                 type="button"
                 variant="secondary"
