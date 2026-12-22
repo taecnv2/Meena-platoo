@@ -172,7 +172,7 @@ export function UsersPage() {
       <DataTable columns={columns} rows={users ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีผู้ใช้งาน" />
 
       <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มผู้ใช้งาน' : 'แก้ไขผู้ใช้งาน'}>
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="ชื่อผู้ใช้งาน" disabled={editing !== 'new'} error={errors.username?.message} {...register('username')} />
           <Input label="อีเมล" error={errors.email?.message} {...register('email')} />
           <Input label="ชื่อ-นามสกุล" error={errors.name?.message} {...register('name')} />

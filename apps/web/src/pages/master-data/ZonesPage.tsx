@@ -158,7 +158,7 @@ export function ZonesPage() {
       <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีโซน" />
 
       <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มโซน' : 'แก้ไขโซน'}>
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="ชื่อโซน" error={errors.name?.message} {...register('name')} />
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
           <Select label="ประเภท" options={TYPE_OPTIONS} error={errors.type?.message} {...register('type')} />

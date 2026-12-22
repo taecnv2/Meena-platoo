@@ -30,14 +30,16 @@ export function DateRangeFilter({ value, onChange, className }: DateRangeFilterP
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* One swipeable row on phones so the presets don't push the results below the fold. */}
+      <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {DATE_PRESETS.map((preset) => (
           <button
             key={preset}
             type="button"
+            aria-pressed={activePreset === preset}
             onClick={() => handlePreset(preset)}
             className={cn(
-              'h-9 rounded-xl border px-3 text-sm font-medium transition-colors',
+              'h-10 shrink-0 whitespace-nowrap rounded-xl border px-3 text-sm font-medium transition-colors',
               activePreset === preset
                 ? 'border-primary bg-primary-light text-primary'
                 : 'border-border bg-white text-text-secondary hover:bg-slate-50',
@@ -47,7 +49,7 @@ export function DateRangeFilter({ value, onChange, className }: DateRangeFilterP
           </button>
         ))}
         {value.dateFrom || value.dateTo ? (
-          <Button type="button" variant="ghost" size="sm" onClick={handleClear}>
+          <Button type="button" variant="ghost" size="sm" className="shrink-0 whitespace-nowrap" onClick={handleClear}>
             ล้างตัวกรอง
           </Button>
         ) : null}

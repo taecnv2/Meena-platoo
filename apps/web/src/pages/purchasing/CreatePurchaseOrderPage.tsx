@@ -28,15 +28,16 @@ const formSchema = z.object({
       z.object({
         ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
         unitId: z.string().optional(),
-        orderedQuantity: z.coerce.number().positive('กรุณากรอกจำนวนที่มากกว่า 0'),
-        unitCost: z.coerce.number().min(0, 'ราคาต้องไม่ติดลบ'),
+        orderedQuantity: z.coerce.number({ invalid_type_error: 'กรุณากรอกเป็นตัวเลข' }).positive('กรุณากรอกจำนวนที่มากกว่า 0'),
+        unitCost: z.coerce.number({ invalid_type_error: 'กรุณากรอกเป็นตัวเลข' }).min(0, 'ราคาต้องไม่ติดลบ'),
       }),
     )
     .min(1, 'กรุณาเพิ่มอย่างน้อย 1 รายการ'),
 })
 type FormValues = z.infer<typeof formSchema>
 
-const EMPTY_ITEM = { ingredientId: '', unitId: '', orderedQuantity: 0, unitCost: 0 }
+// Blank (not 0) so staff type the amount straight away instead of deleting a 0 first.
+const EMPTY_ITEM = { ingredientId: '', unitId: '', orderedQuantity: '' as unknown as number, unitCost: '' as unknown as number }
 
 export function CreatePurchaseOrderPage() {
   const toast = useToast()
@@ -92,7 +93,7 @@ export function CreatePurchaseOrderPage() {
 
       <Card className="max-w-2xl">
         <CardBody>
-          <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+          <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
             <Select
               label="Supplier"
               placeholder="เลือก Supplier"

@@ -182,7 +182,7 @@ export function StockInPage() {
       ) : (
         <Card className="max-w-lg">
           <CardBody>
-            <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+            <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
               <Select
                 label="รับเข้าโซน"
                 options={receivableZones.map((z) => ({ value: z._id, label: z.name }))}

@@ -1,4 +1,4 @@
-import { forwardRef, type InputHTMLAttributes } from 'react'
+import { forwardRef, useId, type InputHTMLAttributes } from 'react'
 import { cn } from '@/utils/cn'
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -8,10 +8,12 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(({ label, error, hint, className, id, inputMode, ...props }, ref) => {
-  const inputId = id ?? props.name
+  // Fall back to a generated id so the label is always tied to its field (filters often pass no name).
+  const generatedId = useId()
+  const inputId = id ?? props.name ?? generatedId
   // Number fields open the numeric keypad on phones unless the caller asks otherwise.
   const resolvedInputMode = inputMode ?? (props.type === 'number' ? 'decimal' : undefined)
-  const describedBy = inputId && (error || hint) ? `${inputId}-help` : undefined
+  const describedBy = error || hint ? `${inputId}-help` : undefined
   return (
     <div className="flex flex-col gap-1.5">
       {label ? (

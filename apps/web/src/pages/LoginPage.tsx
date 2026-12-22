@@ -326,7 +326,7 @@ export function LoginPage() {
           </div>
           <a
             href="#login"
-            className="flex h-11 items-center rounded-xl bg-gradient-to-br from-primary to-accent px-5 text-sm font-semibold text-white shadow-md shadow-primary/30 hover:brightness-110"
+            className="flex h-11 shrink-0 items-center whitespace-nowrap rounded-xl bg-gradient-to-br from-primary to-accent px-4 text-sm font-semibold text-white shadow-md shadow-primary/30 hover:brightness-110 sm:px-5"
           >
             เข้าสู่ระบบ
           </a>

@@ -159,7 +159,7 @@ export function TransfersPage() {
       <DataTable columns={columns} rows={transfers ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีการโอนสินค้า" />
 
       <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} isDirty={isDirty} title="โอนสินค้า">
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Select
             label="โซนต้นทาง"
             placeholder="เลือกโซนต้นทาง"
