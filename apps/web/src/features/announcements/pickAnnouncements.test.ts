@@ -44,3 +44,10 @@ it('knows which pages a user can open', () => {
   expect(canOpenPath(owner, '/no-such-page')).toBe(false)
   expect(findNavItemForPath('/whats-new')).toEqual({ label: 'มีอะไรใหม่' })
 })
+
+it('goes by the permission the page itself asks for, not that of its shortcut', () => {
+  const counter = { isSuperScope: false, permissions: ['stockCount.create', 'sales.create', 'waste.create'] }
+  expect(canOpenPath(counter, '/stock-counts')).toBe(false)
+  expect(canOpenPath(counter, '/sales')).toBe(false)
+  expect(canOpenPath(counter, '/waste/new')).toBe(true)
+})

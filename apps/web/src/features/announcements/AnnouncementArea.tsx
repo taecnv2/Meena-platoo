@@ -97,16 +97,6 @@ function UnreadAnnouncements({ isBarHidden }: { isBarHidden: boolean }) {
         title={!single ? headline(items) : hasChange ? 'วิธีทำงานเปลี่ยน อ่านก่อนเริ่มงาน' : 'มีอะไรใหม่'}
         footer={
           <>
-            {single && singleAction ? (
-              <Button
-                type="button"
-                variant={hasChange ? 'secondary' : 'primary'}
-                className="order-last flex-1 sm:flex-none"
-                onClick={() => follow(single, singleAction.path)}
-              >
-                {singleAction.label}
-              </Button>
-            ) : null}
             <Button
               type="button"
               variant={singleAction && !hasChange ? 'secondary' : 'primary'}
@@ -115,6 +105,16 @@ function UnreadAnnouncements({ isBarHidden }: { isBarHidden: boolean }) {
             >
               {single ? 'รับทราบ' : 'รับทราบทั้งหมด'}
             </Button>
+            {single && singleAction ? (
+              <Button
+                type="button"
+                variant={hasChange ? 'secondary' : 'primary'}
+                className="flex-1 sm:flex-none"
+                onClick={() => follow(single, singleAction.path)}
+              >
+                {singleAction.label}
+              </Button>
+            ) : null}
           </>
         }
       >

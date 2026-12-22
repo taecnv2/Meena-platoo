@@ -14,7 +14,10 @@ interface ModalProps {
    * so a stray tap on the backdrop never throws away what the user typed.
    */
   isDirty?: boolean
-  /** False: no ✕, and Esc or a tap outside does nothing. Only a button in the footer closes it. */
+  /**
+   * False: no ✕, and Esc or a tap outside does nothing. Only a button inside closes it, and none has
+   * the focus at first, so an Enter meant for the page (a barcode scanner sends one) does not press it.
+   */
   isDismissable?: boolean
 }
 
@@ -46,10 +49,11 @@ export function Modal({ isOpen, onClose, title, children, footer, isDirty = fals
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const panel = panelRef.current
     const candidates = panel ? [...panel.querySelectorAll<HTMLElement>(`[data-autofocus], ${FOCUSABLE}`)] : []
-    const target = candidates.find((element) => !element.hasAttribute('data-modal-close')) ?? panel
+    const firstControl = candidates.find((element) => !element.hasAttribute('data-modal-close'))
+    const target = (isDismissable && firstControl) || panel
     target?.focus({ preventScroll: true })
     return () => opener?.focus({ preventScroll: true })
-  }, [isOpen])
+  }, [isOpen, isDismissable])
 
   // Put focus on "กลับไปแก้ไข" when the discard question appears, so Enter keeps the edits.
   useEffect(() => {

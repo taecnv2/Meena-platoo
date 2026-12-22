@@ -264,12 +264,13 @@ export function getVisibleNavItems(user: NavUser | null | undefined): Array<NavI
 
 /** Whether a menu page or everyday job exists and is open to this user. */
 export function canOpenPath(user: NavUser | null | undefined, path: string): boolean {
-  return (
-    path === NAV_HOME.path ||
-    path === NAV_WHATS_NEW.path ||
-    getVisibleNavItems(user).some((item) => item.path === path) ||
-    QUICK_ACTIONS.some((action) => action.path === path && hasNavPermission(user, action.permission))
-  )
+  if (path === NAV_HOME.path || path === NAV_WHATS_NEW.path) {
+    return true
+  }
+  // The menu comes first: a shortcut to the same page may ask for another permission than the page does.
+  const pages = [NAV_STANDALONE, ...NAV_GROUPS.flatMap((group) => group.items), ...QUICK_ACTIONS]
+  const page = pages.find((entry) => entry.path === path)
+  return page !== undefined && hasNavPermission(user, page.permission)
 }
 
 /** The nav entry (and its group) whose path best matches the current location -- longest prefix wins. */

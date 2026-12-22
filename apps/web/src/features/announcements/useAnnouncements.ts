@@ -19,8 +19,12 @@ export function useAnnouncements() {
     queryKey,
     // A page may refresh every query: what was read or put off here must not come back.
     queryFn: async (): Promise<Session> => {
-      const fresh = await announcementsApi.state()
+      const fresh = await announcementsApi.state().catch(() => null)
       const known = queryClient.getQueryData<Session>(queryKey)
+      if (!fresh) {
+        // Offline, or an older API: stay quiet until the next load, even if a later refetch works.
+        return known ?? { readIds: [], accountCreatedAt: new Date().toISOString(), isSnoozed: true }
+      }
       return {
         ...fresh,
         readIds: [...new Set([...fresh.readIds, ...(known?.readIds ?? [])])],
@@ -30,9 +34,9 @@ export function useAnnouncements() {
     enabled: Boolean(user),
     staleTime: Infinity,
     gcTime: Infinity,
-    // An announcement is not worth an error, nor a dialog that turns up late.
+    // Offline must fail at once: a query waiting for the connection would open the dialog mid-work.
+    networkMode: 'always',
     retry: false,
-    retryOnMount: false,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   })

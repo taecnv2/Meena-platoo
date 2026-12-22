@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -197,4 +197,41 @@ it('a new version is shown when there is nothing to announce, and leaves a chang
   client = new QueryClient()
   draw([count])
   expect((await screen.findByRole('dialog')).textContent).toContain(count.title)
+})
+
+it('a failed first load stays quiet, also when a page refreshes every query later', async () => {
+  mocks.state.mockRejectedValueOnce(new Error('502'))
+  draw([count])
+  await waitFor(() => expect(mocks.state).toHaveBeenCalledTimes(1))
+  await settle()
+  await act(() => client.invalidateQueries())
+  await settle()
+  expectNothingShown()
+})
+
+it('opened offline: nothing pops up when the connection comes back', async () => {
+  onlineManager.setOnline(false)
+  try {
+    mocks.state.mockImplementation(async () => {
+      if (!onlineManager.isOnline()) {
+        throw new Error('offline')
+      }
+      return { readIds: [], accountCreatedAt: '2026-12-01T00:00:00.000Z' }
+    })
+    draw([count])
+    await settle()
+    act(() => onlineManager.setOnline(true))
+    await settle()
+    expectNothingShown()
+  } finally {
+    onlineManager.setOnline(true)
+  }
+})
+
+it('a stray Enter cannot acknowledge a change: no button has the focus when it opens', async () => {
+  draw([{ ...count, action: { label: 'ไปหน้าเบิก', path: '/requisitions/new' } }])
+  const dialog = await screen.findByRole('dialog')
+  expect(document.activeElement).toBe(dialog)
+  const labels = [...dialog.querySelectorAll('button')].map((button) => button.textContent)
+  expect(labels).toEqual(['รับทราบ', 'ไปหน้าเบิก'])
 })
