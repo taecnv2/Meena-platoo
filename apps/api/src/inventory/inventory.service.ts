@@ -383,6 +383,22 @@ export class InventoryService {
     input: MovementInput,
     session: ClientSession,
   ): Promise<StockMovement> {
+    const movement = await this.receiveProduced(input, session);
+    this.pendingReceipts.get(session)?.push({
+      movementId: String((movement as { _id?: unknown })._id),
+      ingredientId: input.ingredientId,
+      supplierId: input.supplierId ?? null,
+      unit: input.unit,
+      unitCost: input.unitCost,
+    });
+    return movement;
+  }
+
+  /** The same averaging for goods the kitchen made, which no supplier's prices are compared with. */
+  async receiveProduced(
+    input: MovementInput,
+    session: ClientSession,
+  ): Promise<StockMovement> {
     const [currentCost, onHandQuantity] = [
       await this.ingredientsService.getCost(input.ingredientId, session),
       await this.sumQuantity(input.ingredientId, session),
@@ -396,15 +412,7 @@ export class InventoryService {
     if (cost !== currentCost) {
       await this.ingredientsService.setCost(input.ingredientId, cost, session);
     }
-    const movement = await this.increment(input, session);
-    this.pendingReceipts.get(session)?.push({
-      movementId: String((movement as { _id?: unknown })._id),
-      ingredientId: input.ingredientId,
-      supplierId: input.supplierId ?? null,
-      unit: input.unit,
-      unitCost: input.unitCost,
-    });
-    return movement;
+    return this.increment(input, session);
   }
 
   private async sumQuantity(
@@ -464,13 +472,24 @@ export class InventoryService {
       {
         ingredientId: input.ingredientId,
         zoneId: input.zoneId,
-        quantity: { $gte: input.quantity },
+        quantity: { $gte: input.quantity - FLOAT_NOISE },
       },
       { $inc: { quantity: -input.quantity } },
       { returnDocument: 'after', session },
     );
     if (!updated) {
       throw new ConflictException('สต๊อกไม่เพียงพอ');
+    }
+    const exact = Math.max(roundQuantity(updated.quantity), 0);
+    if (
+      exact !== updated.quantity &&
+      Math.abs(exact - updated.quantity) < FLOAT_NOISE
+    ) {
+      await this.zoneStockModel.updateOne(
+        { _id: updated._id },
+        { $set: { quantity: exact } },
+        { session },
+      );
     }
     const lots = await this.stockLotsService.take(
       input,
@@ -626,6 +645,12 @@ export function assertNotExpired(items: Array<{ expiresOn?: string }>): void {
 }
 
 const NAMES_IN_MESSAGE = 5;
+
+/**
+ * 0.3 - 0.2 leaves 0.09999999999999998: near enough to 0.1 to use up. Far below the smallest
+ * quantity we store (0.0001), so it never lets anyone take more than there is.
+ */
+const FLOAT_NOISE = 1e-6;
 
 function summarizeNames(names: string[]): string {
   const rest = names.length - NAMES_IN_MESSAGE;

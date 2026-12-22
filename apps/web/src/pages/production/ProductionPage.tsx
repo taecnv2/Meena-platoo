@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { Eye } from 'lucide-react'
 import { productionApi } from '@/api/endpoints/production'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
+import { ChipGroup } from '@/components/ChipGroup'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { EmptyState } from '@/components/EmptyState'
@@ -16,14 +18,26 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
-import type { ProductionBatch } from '@/types/entities'
+import type { ProductionBatch, ProductionLine } from '@/types/entities'
+import { PrepBatchForm } from './components/PrepBatchForm'
 import { ProductionForm } from './components/ProductionForm'
 import { ProductionDetailModal } from './components/ProductionDetailModal'
 import { PageHeader } from '@/components/PageHeader'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { toDateParams } from '@/utils/dateRange'
 
+/** A sauce can take a dozen things; the detail dialog lists them all. */
+const MAX_NAMED_INPUTS = 2
+
+type Mode = 'portion' | 'prep'
+const MODES: Array<{ value: Mode; label: string }> = [
+  { value: 'portion', label: 'แบ่ง Portion' },
+  { value: 'prep', label: 'ทำตามสูตร (ซอส ของเตรียม)' },
+]
+
 export function ProductionPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const mode: Mode = searchParams.get('mode') === 'prep' ? 'prep' : 'portion'
   const canCreate = usePermission(PERMISSIONS.PRODUCTION_CREATE)
   const accessibleZoneIds = useAccessibleZoneIds()
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
@@ -49,8 +63,8 @@ export function ProductionPage() {
   const { nameOf: ingredientName } = ingredientsQuery
   const unitName = (code: string) => unitsQuery.nameByCode.get(code) ?? code
   const { nameOf: zoneName } = zonesQuery
-  const describeOutputs = (batch: ProductionBatch) =>
-    batch.outputs
+  const describeLines = (lines: ProductionLine[]) =>
+    lines
       .map((line) => `${ingredientName(String(line.ingredientId))} ${formatNumber(line.inputQuantity)} ${unitName(line.inputUnit)}`)
       .join(', ')
 
@@ -63,11 +77,13 @@ export function ProductionPage() {
     { key: 'zone', header: 'โซน', render: (row) => zoneName(row.zoneId) },
     {
       key: 'input',
-      header: 'วัตถุดิบตั้งต้น',
+      header: 'วัตถุดิบที่ใช้',
       render: (row) =>
-        `${ingredientName(String(row.input.ingredientId))} (${formatNumber(row.input.inputQuantity)} ${unitName(row.input.inputUnit)})`,
+        row.inputs.length > MAX_NAMED_INPUTS
+          ? `${describeLines(row.inputs.slice(0, MAX_NAMED_INPUTS))} และอีก ${formatNumber(row.inputs.length - MAX_NAMED_INPUTS)} อย่าง`
+          : describeLines(row.inputs),
     },
-    { key: 'outputs', header: 'ได้', render: (row) => describeOutputs(row) },
+    { key: 'outputs', header: 'ได้', render: (row) => describeLines(row.outputs) },
     { key: 'yield', header: 'Yield %', render: (row) => (row.yieldPercent !== null ? `${formatNumber(row.yieldPercent)}%` : '-') },
     { key: 'cost', header: 'ต้นทุนรวม', render: (row) => formatCurrency(row.totalCost) },
     {
@@ -85,10 +101,8 @@ export function ProductionPage() {
     { header: 'เลขที่', value: (row) => row.code },
     { header: 'วันที่', value: (row) => formatDateTime(row.createdAt) },
     { header: 'โซน', value: (row) => zoneName(row.zoneId) },
-    { header: 'วัตถุดิบตั้งต้น', value: (row) => ingredientName(String(row.input.ingredientId)), width: 24 },
-    { header: 'จำนวน', value: (row) => row.input.inputQuantity },
-    { header: 'หน่วย', value: (row) => unitName(row.input.inputUnit) },
-    { header: 'สินค้าที่ได้', value: (row) => describeOutputs(row), width: 48 },
+    { header: 'วัตถุดิบที่ใช้', value: (row) => describeLines(row.inputs), width: 48 },
+    { header: 'สินค้าที่ได้', value: (row) => describeLines(row.outputs), width: 48 },
     { header: 'Yield %', value: (row) => row.yieldPercent },
     { header: 'เศษ/เสีย', value: (row) => row.wasteQuantity },
     { header: 'ต้นทุนรวม (บาท)', value: (row) => row.totalCost },
@@ -99,10 +113,20 @@ export function ProductionPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="แปรรูป / แบ่ง Portion" description="
-          ตัดวัตถุดิบดิบ เช่น แซลม่อน 4.9 กก. → ได้แซลม่อนดอง 10 ถุง + ซาชิมิ 9 ถุง ระบบตัดสต๊อกวัตถุดิบและเพิ่มสต๊อก portion
-          ให้อัตโนมัติ พร้อมคำนวณต้นทุนต่อถุง
-        " />
+      <PageHeader title="แปรรูป / แบ่ง Portion" description={
+          mode === 'prep'
+            ? 'เลือกสูตรน้ำจิ้ม น้ำพริก หรือน้ำซุป แล้วบอกว่าทำกี่สูตร ระบบตัดวัตถุดิบทุกอย่างและเพิ่มของที่ได้ให้ในครั้งเดียว'
+            : 'ตัดวัตถุดิบดิบ เช่น แซลม่อน 4.9 กก. → ได้แซลม่อนดอง 10 ถุง + ซาชิมิ 9 ถุง ระบบตัดสต๊อกวัตถุดิบและเพิ่มสต๊อก portion ให้อัตโนมัติ พร้อมคำนวณต้นทุนต่อถุง'
+        }
+      />
+      {canCreate ? (
+        <ChipGroup
+          label="วิธีบันทึก"
+          options={MODES}
+          value={mode}
+          onChange={(value) => setSearchParams(value === 'prep' ? { mode: value } : {}, { replace: true })}
+        />
+      ) : null}
 
       {canCreate ? (
         formDataReady ? (
@@ -112,6 +136,13 @@ export function ProductionPage() {
                 <EmptyState title="ไม่มีโซนที่คุณบันทึกการแปรรูปได้" description="ติดต่อผู้ดูแลระบบเพื่อเพิ่มสิทธิ์เข้าถึงโซน" />
               </CardBody>
             </Card>
+          ) : mode === 'prep' ? (
+            <PrepBatchForm
+              zones={formZones}
+              ingredients={ingredientsQuery.rows ?? []}
+              units={unitsQuery.rows ?? []}
+              initialIngredientId={searchParams.get('ingredientId')}
+            />
           ) : (
             <ProductionForm zones={formZones} ingredients={ingredientsQuery.rows ?? []} units={unitsQuery.rows ?? []} />
           )

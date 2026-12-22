@@ -42,6 +42,7 @@ import {
   BellRing,
   ScanBarcode,
   CookingPot,
+  Soup,
   FileUp,
   Calculator,
   TrendingUp,
@@ -157,6 +158,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'วัตถุดิบ', path: '/master-data/ingredients', permission: PERMISSIONS.INGREDIENTS_READ, icon: Wheat },
       { label: 'สูตรอาหาร', path: '/master-data/recipes', permission: PERMISSIONS.RECIPES_READ, icon: CookingPot },
+      { label: 'สูตรซอสและของเตรียม', path: '/master-data/prep-recipes', permission: PERMISSIONS.RECIPES_READ, icon: Soup },
       { label: 'ตั้งราคาและขั้นต่ำ', path: '/master-data/pricing', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BadgeDollarSign },
       { label: 'ตั้งค่าสั่งซื้อและวันหมดอายุ', path: '/master-data/order-setup', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BellRing },
       { label: 'นำเข้าจาก Excel', path: '/master-data/import', permission: PERMISSIONS.INGREDIENTS_IMPORT, icon: FileSpreadsheet },

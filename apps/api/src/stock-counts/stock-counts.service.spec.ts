@@ -6,6 +6,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CountRoundsService } from './count-rounds.service';
 import { StockCount } from './schemas/stock-count.schema';
 import { StockCountsService } from './stock-counts.service';
 
@@ -69,6 +70,7 @@ describe('StockCountsService', () => {
         },
         { provide: AuditLogsService, useValue: { log: jest.fn() } },
         { provide: NotificationsService, useValue: notificationsService },
+        { provide: CountRoundsService, useValue: {} },
       ],
     }).compile();
     service = module.get(StockCountsService);

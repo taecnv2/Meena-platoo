@@ -563,6 +563,7 @@ export const NOTIFICATION_TYPES = [
   'STOCK_COUNT_APPROVED',
   'STOCK_COUNT_REJECTED',
   'STOCK_COUNT_RECOUNT',
+  'STOCK_COUNT_DUE',
   'STOCK_LOW',
   'STOCK_EXPIRING',
   'REORDER_DUE',
@@ -767,6 +768,8 @@ export interface ProductionLine {
   inputQuantity: number
   inputUnit: string
   portionWeight: number | null
+  /** Made from a prep recipe: what the recipe says, in the base unit. */
+  expectedQuantity?: number | null
   /** Cost per base unit. */
   unitCost: number
   totalCost: number
@@ -776,7 +779,9 @@ export interface ProductionBatch {
   _id: string
   code: string
   zoneId: string
-  input: ProductionLine
+  /** Everything taken out: one raw ingredient when portioning, several when following a prep recipe. */
+  inputs: ProductionLine[]
+  prepRecipeId?: string | null
   outputs: ProductionLine[]
   wasteQuantity: number | null
   yieldPercent: number | null

@@ -15,6 +15,7 @@ const AFFECTED = {
     'sales',
     // A receipt re-averages the cost kept on the ingredient.
     'ingredients',
+    'prep-recipes',
   ],
   requisitionChanged: ['requisitions', 'dashboard', 'insights'],
   purchaseChanged: ['purchasing', 'procurement', 'dashboard', 'insights'],
@@ -23,7 +24,9 @@ const AFFECTED = {
   countChanged: ['stock-counts', 'dashboard', 'insights'],
   salesChanged: ['sales', 'reports', 'dashboard', 'insights'],
   recipesChanged: ['recipes', 'reports', 'sales'],
-  ingredientsChanged: ['ingredients', 'inventory', 'procurement', 'dashboard', 'insights', 'reports', 'recipes'],
+  // A first recipe also prices the ingredient it makes.
+  prepRecipesChanged: ['prep-recipes', 'ingredients', 'recipes', 'inventory', 'reports'],
+  ingredientsChanged: ['ingredients', 'inventory', 'procurement', 'dashboard', 'insights', 'reports', 'recipes', 'prep-recipes'],
   barcodesChanged: ['barcodes'],
   categoriesChanged: ['categories'],
   unitsChanged: ['units'],

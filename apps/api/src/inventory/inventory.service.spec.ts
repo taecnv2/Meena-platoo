@@ -289,7 +289,11 @@ describe('InventoryService', () => {
       );
 
       expect(zoneStockModel.findOneAndUpdate).toHaveBeenCalledWith(
-        { ingredientId, zoneId, quantity: { $gte: 3 } },
+        {
+          ingredientId,
+          zoneId,
+          quantity: { $gte: expect.closeTo(3, 5) as number },
+        },
         { $inc: { quantity: -3 } },
         expect.objectContaining({ returnDocument: 'after' }),
       );
@@ -407,7 +411,11 @@ describe('InventoryService', () => {
       await service.stockOut({ ingredientId, zoneId, quantity: 2 }, userId);
 
       expect(zoneStockModel.findOneAndUpdate).toHaveBeenCalledWith(
-        { ingredientId, zoneId, quantity: { $gte: 2 } },
+        {
+          ingredientId,
+          zoneId,
+          quantity: { $gte: expect.closeTo(2, 5) as number },
+        },
         { $inc: { quantity: -2 } },
         expect.objectContaining({ returnDocument: 'after' }),
       );
@@ -469,7 +477,11 @@ describe('InventoryService', () => {
       );
 
       expect(zoneStockModel.findOneAndUpdate).toHaveBeenCalledWith(
-        { ingredientId, zoneId, quantity: { $gte: 4 } },
+        {
+          ingredientId,
+          zoneId,
+          quantity: { $gte: expect.closeTo(4, 5) as number },
+        },
         { $inc: { quantity: -4 } },
         expect.objectContaining({ returnDocument: 'after' }),
       );

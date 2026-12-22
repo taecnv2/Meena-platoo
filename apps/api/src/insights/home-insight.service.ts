@@ -6,7 +6,6 @@ import { WAREHOUSE_ZONE_CODE } from '../common/constants/zones';
 import type { RequestUser } from '../common/types/authenticated-request';
 import {
   businessDate,
-  daysBetween,
   startOfBusinessDate,
 } from '../common/utils/business-date.util';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -23,10 +22,7 @@ import {
   type RequisitionDocument,
   type RequisitionStatus,
 } from '../requisitions/schemas/requisition.schema';
-import {
-  StockCount,
-  type StockCountDocument,
-} from '../stock-counts/schemas/stock-count.schema';
+import { CountRoundsService } from '../stock-counts/count-rounds.service';
 import {
   StockMovement,
   type StockMovementDocument,
@@ -39,8 +35,6 @@ import { zoneNeed } from './zone-need.util';
 
 type WithId<T> = T & { _id: Types.ObjectId };
 
-/** A zone not counted for this long is due. */
-export const COUNT_INTERVAL_DAYS = 7;
 const LIST_LIMIT = 10;
 
 export interface HomeInsight {
@@ -66,6 +60,13 @@ export interface HomeInsight {
     lastCountedOn: string | null;
     /** The approver asked for this zone to be counted again. */
     isRecount: boolean;
+    /** The count to repeat. */
+    countId: string | null;
+    /** The round that is due; null for a recount. */
+    roundId: string | null;
+    roundName: string | null;
+    /** 0 = due today; null when never counted, or for a recount. */
+    overdueDays: number | null;
   }>;
   /** Running out in a zone (the warehouse excepted: it is restocked by purchasing). */
   lowStock: Array<{
@@ -85,8 +86,6 @@ export class HomeInsightService {
   constructor(
     @InjectModel(Requisition.name)
     private readonly requisitionModel: Model<RequisitionDocument>,
-    @InjectModel(StockCount.name)
-    private readonly stockCountModel: Model<StockCountDocument>,
     @InjectModel(StockMovement.name)
     private readonly movementModel: Model<StockMovementDocument>,
     private readonly zonesService: ZonesService,
@@ -94,6 +93,7 @@ export class HomeInsightService {
     private readonly unitsService: UnitsService,
     private readonly inventoryService: InventoryService,
     private readonly stockExpiryService: StockExpiryService,
+    private readonly countRoundsService: CountRoundsService,
   ) {}
 
   async get(user: RequestUser): Promise<HomeInsight> {
@@ -179,48 +179,37 @@ export class HomeInsightService {
       }));
   }
 
+  /** Counts sent back first, then the rounds that are due. */
   private async getCounts(
     zoneIds: string[],
     today: string,
   ): Promise<HomeInsight['counts']> {
-    const latest = await this.stockCountModel.aggregate<{
-      _id: Types.ObjectId;
-      at: Date;
-      status: string;
-    }>([
-      {
-        $match: {
-          zoneId: { $in: zoneIds.map((id) => new Types.ObjectId(id)) },
-          status: {
-            $in: ['PENDING_APPROVAL', 'APPROVED', 'RECOUNT_REQUESTED'],
-          },
-        },
-      },
-      { $sort: { createdAt: -1 } },
-      {
-        $group: {
-          _id: '$zoneId',
-          at: { $first: '$createdAt' },
-          status: { $first: '$status' },
-        },
-      },
+    const [recounts, schedule] = await Promise.all([
+      this.countRoundsService.getPendingRecounts(zoneIds),
+      this.countRoundsService.getSchedule(zoneIds, today),
     ]);
-    const byZone = new Map(latest.map((row) => [row._id.toString(), row]));
-    return zoneIds
-      .map((zoneId) => {
-        const last = byZone.get(zoneId);
-        return {
-          zoneId,
-          lastCountedOn: last ? businessDate(last.at) : null,
-          isRecount: last?.status === 'RECOUNT_REQUESTED',
-        };
-      })
-      .filter(
-        (row) =>
-          row.isRecount ||
-          !row.lastCountedOn ||
-          daysBetween(row.lastCountedOn, today) >= COUNT_INTERVAL_DAYS,
-      );
+    return [
+      ...recounts.map((row) => ({
+        zoneId: row.zoneId,
+        lastCountedOn: row.countedOn,
+        isRecount: true,
+        countId: row.countId,
+        roundId: null,
+        roundName: null,
+        overdueDays: null,
+      })),
+      ...schedule
+        .filter((row) => row.isDue)
+        .map((row) => ({
+          zoneId: row.zoneId,
+          lastCountedOn: row.lastCountedOn,
+          isRecount: false,
+          countId: null,
+          roundId: row.roundId,
+          roundName: row.roundName,
+          overdueDays: row.overdueDays,
+        })),
+    ];
   }
 
   private async getLowStock(

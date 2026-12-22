@@ -214,6 +214,7 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
   StockSettings: 'เกณฑ์การแจ้งเตือน',
   Recipe: 'สูตรอาหาร',
+  PrepRecipe: 'สูตรของเตรียม',
   SalesDay: 'ยอดขาย',
   LineSettings: 'สรุปเข้า LINE',
   LineRecipient: 'ผู้รับสรุปใน LINE',
@@ -231,6 +232,7 @@ export const AUDIT_ENTITY_LABEL: Record<string, string> = {
   Category: 'หมวดหมู่',
   Unit: 'หน่วยนับ',
   Production: 'แปรรูป',
+  ProductionBatch: 'แปรรูป',
 }
 
 /** Thai group names for permission modules on the role editor. */

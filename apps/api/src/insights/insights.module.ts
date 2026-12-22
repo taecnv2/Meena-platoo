@@ -17,6 +17,7 @@ import {
   StockCount,
   StockCountSchema,
 } from '../stock-counts/schemas/stock-count.schema';
+import { StockCountsModule } from '../stock-counts/stock-counts.module';
 import {
   StockMovement,
   StockMovementSchema,
@@ -43,6 +44,7 @@ import { SupplierInsightService } from './supplier-insight.service';
     InventoryModule,
     ProcurementModule,
     RecipesModule,
+    StockCountsModule,
     SuppliersModule,
     UnitsModule,
     ZonesModule,

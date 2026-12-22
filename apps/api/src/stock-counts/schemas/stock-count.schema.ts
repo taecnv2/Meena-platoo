@@ -89,6 +89,18 @@ export class StockCount {
     default: null,
   })
   recountOf!: Types.ObjectId | null;
+
+  /** The round it was counted for (see count-rounds.util.ts); null when started without one. */
+  @Prop({ type: MongooseSchema.Types.ObjectId, default: null })
+  roundId!: Types.ObjectId | null;
+
+  /** A whole-zone count, which finishes every round of the zone. Missing on older counts: true. */
+  @Prop({ type: Boolean, default: true })
+  coversZone!: boolean;
+
+  /** Enough of the list was counted for the round to be done. Missing on older counts: true. */
+  @Prop({ type: Boolean, default: true })
+  isComplete!: boolean;
 }
 
 export const StockCountSchema = SchemaFactory.createForClass(StockCount);

@@ -14,6 +14,13 @@ interface Task {
   badge: { color: BadgeColor; text: string }
 }
 
+function countLink({ zoneId, isRecount, countId, roundId }: HomeInsight['counts'][number]): string {
+  if (isRecount) {
+    return countId ? `/stock-counts/new?zoneId=${zoneId}&recountOf=${countId}` : '/stock-counts'
+  }
+  return `/stock-counts/new?zoneId=${zoneId}${roundId ? `&roundId=${roundId}` : ''}`
+}
+
 /** "วันนี้ต้องทำ": what is waiting for this person, most pressing first. */
 export function TodayTasks({ insight }: { insight: HomeInsight }): ReactNode {
   const { nameOf, quantityOf } = useIngredientNames()
@@ -48,11 +55,15 @@ export function TodayTasks({ insight }: { insight: HomeInsight }): ReactNode {
   })
   const counts = insight.counts.map(
     (row): Task => ({
-      key: `count-${row.zoneId}`,
-      to: row.isRecount ? '/stock-counts' : `/stock-counts/new?zoneId=${row.zoneId}`,
-      title: `${row.isRecount ? 'นับใหม่' : 'นับสต๊อก'} ${zoneName(row.zoneId)}`,
+      key: `count-${row.zoneId}-${row.countId ?? row.roundId ?? ''}`,
+      to: countLink(row),
+      title: `${row.isRecount ? 'นับใหม่' : (row.roundName ?? 'นับสต๊อก')} ${zoneName(row.zoneId)}`,
       detail: row.lastCountedOn ? `นับล่าสุด ${formatShortDate(row.lastCountedOn)}` : 'ยังไม่เคยนับ',
-      badge: row.isRecount ? { color: 'warning', text: 'ขอให้นับใหม่' } : { color: 'gray', text: 'ครบ 7 วัน' },
+      badge: row.isRecount
+        ? { color: 'warning', text: 'ขอให้นับใหม่' }
+        : row.overdueDays
+          ? { color: 'warning', text: `เลย ${formatNumber(row.overdueDays)} วัน` }
+          : { color: 'gray', text: 'ถึงรอบนับ' },
     }),
   )
   const tasks = [...delivered, ...expiring, ...counts]

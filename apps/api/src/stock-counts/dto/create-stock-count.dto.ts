@@ -37,4 +37,9 @@ export class CreateStockCountDto {
   @IsOptional()
   @IsMongoId()
   recountOf?: string;
+
+  /** The count round this was done for. */
+  @IsOptional()
+  @IsMongoId()
+  roundId?: string;
 }

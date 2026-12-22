@@ -62,6 +62,9 @@ export function AppRouter() {
       <Route element={<ProtectedRoute permission={PERMISSIONS.STOCK_COUNT_CREATE} />}>
         <Route path="/stock-counts/new" element={<Pages.CountSheetPage />} />
       </Route>
+      <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_UPDATE} />}>
+        <Route path="/stock-counts/rounds" element={<Pages.CountRoundsPage />} />
+      </Route>
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.SALES_READ} />}>
         <Route path="/sales" element={<Pages.SalesPage />} />
@@ -130,6 +133,7 @@ export function AppRouter() {
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.RECIPES_READ} />}>
         <Route path="/master-data/recipes" element={<Pages.RecipesPage />} />
+        <Route path="/master-data/prep-recipes" element={<Pages.PrepRecipesPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_IMPORT} />}>
         <Route path="/master-data/import" element={<Pages.ImportIngredientsPage />} />
