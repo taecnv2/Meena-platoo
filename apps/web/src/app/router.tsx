@@ -84,6 +84,8 @@ export function AppRouter() {
       <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_READ} />}>
         <Route path="/purchasing" element={<Pages.PurchaseOrdersListPage />} />
         <Route path="/purchasing/prices" element={<Pages.PriceComparisonPage />} />
+        <Route path="/purchasing/bills" element={<Pages.BillsPage />} />
+        <Route path="/purchasing/bills/:id" element={<Pages.BillDetailPage />} />
         <Route path="/purchasing/:id" element={<Pages.PurchaseOrderDetailPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_RECEIVE} />}>
@@ -91,6 +93,7 @@ export function AppRouter() {
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_CREATE} />}>
         <Route path="/purchasing/reorder" element={<Pages.ReorderPage />} />
+        <Route path="/purchasing/bills/new" element={<Pages.CreateBillPage />} />
         <Route path="/purchasing/new" element={<Pages.CreatePurchaseOrderPage />} />
       </Route>
 

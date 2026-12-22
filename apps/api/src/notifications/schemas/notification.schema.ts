@@ -24,6 +24,7 @@ export const NOTIFICATION_TYPES = [
   'STOCK_LOW',
   'STOCK_EXPIRING',
   'REORDER_DUE',
+  'BILL_DUE',
   'PRICE_UP',
   'SALES_SHORTAGE',
 ] as const;

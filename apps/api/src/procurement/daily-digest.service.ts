@@ -7,6 +7,7 @@ import {
 import { Types } from 'mongoose';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import { businessDate, businessHour } from '../common/utils/business-date.util';
+import { round2 } from '../common/utils/number.util';
 import { joinNames } from '../common/utils/name-list.util';
 import { DailyJobsService } from '../daily-jobs/daily-jobs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -18,6 +19,9 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 import { CountRoundsService } from '../stock-counts/count-rounds.service';
 import { shouldRemind } from '../stock-counts/count-rounds.util';
+import { SupplierBillsService } from '../supplier-bills/supplier-bills.service';
+import type { Supplier } from '../suppliers/schemas/supplier.schema';
+import { SuppliersService } from '../suppliers/suppliers.service';
 import { ProcurementService } from './procurement.service';
 
 const SEND_FROM_HOUR = 7;
@@ -26,7 +30,8 @@ const FIRST_CHECK_MS = 30 * 1000;
 const NAMES_IN_MESSAGE = 4;
 
 /**
- * Morning notifications about expiring goods, what to order and what to count, once per day from 07:00. There is no
+ * Morning notifications about expiring goods, what to order, what to count and
+ * which bills to pay, once per day from 07:00. There is no
  * external scheduler: whichever process is awake claims the day, so if the host was asleep at 07:00
  * they go out as soon as it wakes.
  */
@@ -42,6 +47,8 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
     private readonly ingredientsService: IngredientsService,
     private readonly notificationsService: NotificationsService,
     private readonly countRoundsService: CountRoundsService,
+    private readonly supplierBillsService: SupplierBillsService,
+    private readonly suppliersService: SuppliersService,
   ) {}
 
   onModuleInit(): void {
@@ -73,6 +80,7 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
       await this.notifyExpiry(names);
       await this.notifyReorder(names);
       await this.notifyCounts(businessDate(now));
+      await this.notifyBills(businessDate(now));
     } catch (error) {
       this.logger.error(
         'Failed to send the morning notifications',
@@ -140,6 +148,37 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
         entity: 'StockCount',
       });
     }
+  }
+
+  /** To whoever records payments; no zone, because the whole restaurant owes the money. */
+  private async notifyBills(today: string): Promise<void> {
+    const bills = await this.supplierBillsService.getReminders(today);
+    if (bills.length === 0) {
+      return;
+    }
+    const suppliers = (await this.suppliersService.findAll()) as Array<
+      Supplier & { _id: Types.ObjectId }
+    >;
+    const names = new Map(
+      suppliers.map((row) => [row._id.toString(), row.name]),
+    );
+    const overdue = bills.filter((bill) => bill.dueOn < today).length;
+    const amount = round2(
+      bills.reduce((sum, bill) => sum + bill.outstanding, 0),
+    );
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.PURCHASING_APPROVE],
+      type: 'BILL_DUE',
+      title:
+        overdue > 0
+          ? `มีบิลเลยกำหนดจ่าย ${overdue} ใบ`
+          : `มีบิลครบกำหนดจ่าย ${bills.length} ใบ`,
+      message: `รวม ${amount.toLocaleString('en-US')} บาท: ${joinNames(
+        [...new Set(bills.map((bill) => names.get(bill.supplierId) ?? ''))],
+        NAMES_IN_MESSAGE,
+      )}`,
+      entity: 'SupplierBill',
+    });
   }
 
   private async notifyReorder(names: Map<string, string>): Promise<void> {

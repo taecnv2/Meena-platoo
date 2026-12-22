@@ -30,6 +30,9 @@ export const RequisitionsListPage = lazyPage(() => import('@/pages/requisitions/
 export const CreateRequisitionPage = lazyPage(() => import('@/pages/requisitions/CreateRequisitionPage'), 'CreateRequisitionPage')
 export const RequisitionDetailPage = lazyPage(() => import('@/pages/requisitions/RequisitionDetailPage'), 'RequisitionDetailPage')
 export const PurchaseOrdersListPage = lazyPage(() => import('@/pages/purchasing/PurchaseOrdersListPage'), 'PurchaseOrdersListPage')
+export const BillsPage = lazyPage(() => import('@/pages/bills/BillsPage'), 'BillsPage')
+export const CreateBillPage = lazyPage(() => import('@/pages/bills/CreateBillPage'), 'CreateBillPage')
+export const BillDetailPage = lazyPage(() => import('@/pages/bills/BillDetailPage'), 'BillDetailPage')
 export const CreatePurchaseOrderPage = lazyPage(() => import('@/pages/purchasing/CreatePurchaseOrderPage'), 'CreatePurchaseOrderPage')
 export const PurchaseOrderDetailPage = lazyPage(() => import('@/pages/purchasing/PurchaseOrderDetailPage'), 'PurchaseOrderDetailPage')
 export const WastePage = lazyPage(() => import('@/pages/waste/WastePage'), 'WastePage')
@@ -79,6 +82,7 @@ const PAGE_BY_PATH: Record<string, LazyPage> = {
   '/purchasing/prices': PriceComparisonPage,
   '/purchasing/reorder': ReorderPage,
   '/purchasing/new': CreatePurchaseOrderPage,
+  '/purchasing/bills': BillsPage,
   '/waste': WastePage,
   '/waste/new': ReportWastePage,
   '/production': ProductionPage,

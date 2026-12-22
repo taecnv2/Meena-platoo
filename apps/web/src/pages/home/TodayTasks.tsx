@@ -4,7 +4,7 @@ import type { HomeInsight } from '@/api/endpoints/insights'
 import { Badge, type BadgeColor } from '@/components/Badge'
 import { useIngredientNames, useZones } from '@/hooks/useMasterData'
 import { formatShortDate } from '@/utils/calendarDate'
-import { formatNumber } from '@/utils/format'
+import { formatCurrency, formatNumber } from '@/utils/format'
 
 interface Task {
   key: string
@@ -66,7 +66,27 @@ export function TodayTasks({ insight }: { insight: HomeInsight }): ReactNode {
           : { color: 'gray', text: 'ถึงรอบนับ' },
     }),
   )
-  const tasks = [...delivered, ...expiring, ...counts]
+  const { overdue, dueSoon } = insight.bills ?? {}
+  const bills: Task[] = []
+  if (overdue?.count) {
+    bills.push({
+      key: 'bills-overdue',
+      to: '/purchasing/bills?tab=overdue',
+      title: `จ่ายบิล Supplier ${formatNumber(overdue.count)} ใบ`,
+      detail: `ค้างจ่าย ${formatCurrency(overdue.amount)}`,
+      badge: { color: 'danger', text: 'เลยกำหนด' },
+    })
+  }
+  if (dueSoon?.count) {
+    bills.push({
+      key: 'bills-due-soon',
+      to: '/purchasing/bills',
+      title: `เตรียมจ่ายบิล ${formatNumber(dueSoon.count)} ใบ`,
+      detail: `ค้างจ่าย ${formatCurrency(dueSoon.amount)}`,
+      badge: { color: 'warning', text: 'ครบใน 7 วัน' },
+    })
+  }
+  const tasks = [...delivered, ...expiring, ...counts, ...bills]
   if (tasks.length === 0) {
     return null
   }

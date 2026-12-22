@@ -4,6 +4,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { PurchaseOrder } from '../purchasing/schemas/purchase-order.schema';
 import { StockMovement } from '../stock-movements/schemas/stock-movement.schema';
+import { SupplierBill } from '../supplier-bills/schemas/supplier-bill.schema';
 import { Supplier } from './schemas/supplier.schema';
 import { SuppliersService } from './suppliers.service';
 
@@ -16,6 +17,7 @@ describe('SuppliersService.remove', () => {
   let supplierModel: { findById: jest.Mock; deleteOne: jest.Mock };
   let purchaseOrderModel: { countDocuments: jest.Mock };
   let stockMovementModel: { countDocuments: jest.Mock };
+  let supplierBillModel: { countDocuments: jest.Mock };
 
   const supplierId = new Types.ObjectId();
   const supplier = { _id: supplierId, code: 'SP001', name: 'วิชัย' };
@@ -27,6 +29,7 @@ describe('SuppliersService.remove', () => {
     };
     purchaseOrderModel = { countDocuments: jest.fn().mockResolvedValue(0) };
     stockMovementModel = { countDocuments: jest.fn().mockResolvedValue(0) };
+    supplierBillModel = { countDocuments: jest.fn().mockResolvedValue(0) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -39,6 +42,10 @@ describe('SuppliersService.remove', () => {
         {
           provide: getModelToken(StockMovement.name),
           useValue: stockMovementModel,
+        },
+        {
+          provide: getModelToken(SupplierBill.name),
+          useValue: supplierBillModel,
         },
       ],
     }).compile();
@@ -73,6 +80,15 @@ describe('SuppliersService.remove', () => {
       new ConflictException(
         'ลบ Supplier นี้ไม่ได้ เพราะมีใบสั่งซื้อ 2 ใบอ้างอิงอยู่ ให้เปลี่ยนสถานะเป็นปิดใช้งานแทน',
       ),
+    );
+    expect(supplierModel.deleteOne).not.toHaveBeenCalled();
+  });
+
+  it('refuses when a bill references the supplier', async () => {
+    supplierBillModel.countDocuments.mockResolvedValueOnce(1);
+
+    await expect(service.remove(supplierId.toString())).rejects.toThrow(
+      'บิล 1 ใบ',
     );
     expect(supplierModel.deleteOne).not.toHaveBeenCalled();
   });

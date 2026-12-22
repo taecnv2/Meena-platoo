@@ -15,6 +15,7 @@ const NEEDS_ACTION: NotificationType[] = [
   'STOCK_COUNT_PENDING',
   'STOCK_COUNT_RECOUNT',
   'STOCK_COUNT_DUE',
+  'BILL_DUE',
 ]
 
 const ABOUT_STOCK: NotificationType[] = ['STOCK_LOW', 'STOCK_EXPIRING', 'REORDER_DUE', 'PRICE_UP', 'SALES_SHORTAGE']
@@ -28,6 +29,8 @@ function targetPath({ type, entity, entityId }: AppNotification): string | null 
       return '/inventory/expiry'
     case 'REORDER_DUE':
       return '/purchasing/reorder'
+    case 'BILL_DUE':
+      return '/purchasing/bills'
     case 'SALES_SHORTAGE':
       return '/stock-counts/new'
     case 'PRICE_UP':

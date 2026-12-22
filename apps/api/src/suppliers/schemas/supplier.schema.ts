@@ -29,6 +29,10 @@ export class Supplier {
   @Prop({ default: '' })
   address!: string;
 
+  /** Days after the bill date that payment is due; null = paid on delivery. */
+  @Prop({ type: Number, default: null, min: 0 })
+  creditDays!: number | null;
+
   @Prop({ enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE', index: true })
   status!: 'ACTIVE' | 'INACTIVE';
 }

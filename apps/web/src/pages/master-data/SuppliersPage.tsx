@@ -30,6 +30,7 @@ const formSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email('อีเมลไม่ถูกต้อง').optional().or(z.literal('')),
   address: z.string().optional(),
+  creditDays: z.string().regex(/^\d*$/, 'ใส่เป็นจำนวนวัน').refine((value) => Number(value) <= 365, 'ไม่เกิน 365 วัน'),
   status: z.enum(['ACTIVE', 'INACTIVE']),
 })
 type FormValues = z.infer<typeof formSchema>
@@ -48,11 +49,15 @@ export function SuppliersPage() {
     register,
     formState: { errors },
   } = form
-  /** An empty email box means no email. */
-  const toPayload = (values: FormValues) => ({ ...values, email: values.email || undefined })
+  /** An empty email box means no email; empty credit days mean paid on delivery. */
+  const toPayload = (values: FormValues) => ({
+    ...values,
+    email: values.email || undefined,
+    creditDays: values.creditDays === '' ? null : Number(values.creditDays),
+  })
   const editor = useCrudEditor({
     form,
-    emptyValues: { code: '', name: '', contactName: '', phone: '', email: '', address: '', status: 'ACTIVE' },
+    emptyValues: { code: '', name: '', contactName: '', phone: '', email: '', address: '', creditDays: '', status: 'ACTIVE' },
     toValues: (supplier: Supplier) => ({
       code: supplier.code,
       name: supplier.name,
@@ -60,6 +65,7 @@ export function SuppliersPage() {
       phone: supplier.phone,
       email: supplier.email,
       address: supplier.address,
+      creditDays: supplier.creditDays?.toString() ?? '',
       status: supplier.status,
     }),
     create: (values) => suppliersApi.create(toPayload(values)),
@@ -86,6 +92,7 @@ export function SuppliersPage() {
     { key: 'name', header: 'ชื่อ Supplier', render: (row) => <SupplierLink id={row._id}>{row.name}</SupplierLink> },
     { key: 'contactName', header: 'ผู้ติดต่อ', render: (row) => row.contactName || '-' },
     { key: 'phone', header: 'เบอร์โทร', render: (row) => row.phone || '-' },
+    { key: 'creditDays', header: 'เครดิต', render: (row) => (typeof row.creditDays === 'number' ? `${row.creditDays} วัน` : '-') },
     { key: 'status', header: 'สถานะ', render: (row) => <StatusBadge status={row.status} /> },
     ...(canUpdate || canDelete
       ? [
@@ -141,6 +148,14 @@ export function SuppliersPage() {
         <Input label="เบอร์โทร" {...register('phone')} />
         <Input label="อีเมล" error={errors.email?.message} {...register('email')} />
         <Input label="ที่อยู่" {...register('address')} />
+        <Input
+          label="เครดิต (วัน)"
+          inputMode="numeric"
+          placeholder="เว้นว่าง = จ่ายตอนรับของ"
+          hint="ใช้คิดวันครบกำหนดจ่ายให้ตอนทำบิล"
+          error={errors.creditDays?.message}
+          {...register('creditDays')}
+        />
         {!editor.isNew ? (
           <Select
             label="สถานะ"
@@ -156,7 +171,7 @@ export function SuppliersPage() {
       <ConfirmDialog
         isOpen={deleting !== null}
         title="ลบ Supplier"
-        message={`ลบ ${deleting?.code ?? ''} ${deleting?.name ?? ''} ออกจากระบบถาวร? ลบได้เฉพาะ Supplier ที่ยังไม่เคยมีใบสั่งซื้อหรือการรับสินค้า ถ้าเคยใช้แล้วให้เปลี่ยนสถานะเป็นปิดใช้งานแทน`}
+        message={`ลบ ${deleting?.code ?? ''} ${deleting?.name ?? ''} ออกจากระบบถาวร? ลบได้เฉพาะ Supplier ที่ยังไม่เคยมีใบสั่งซื้อ การรับสินค้า หรือบิล ถ้าเคยใช้แล้วให้เปลี่ยนสถานะเป็นปิดใช้งานแทน`}
         confirmLabel="ลบ"
         danger
         isLoading={isDeleting}

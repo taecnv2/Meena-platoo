@@ -9,6 +9,10 @@ import {
   StockMovement,
   StockMovementSchema,
 } from '../stock-movements/schemas/stock-movement.schema';
+import {
+  SupplierBill,
+  SupplierBillSchema,
+} from '../supplier-bills/schemas/supplier-bill.schema';
 import { Supplier, SupplierSchema } from './schemas/supplier.schema';
 import { SuppliersController } from './suppliers.controller';
 import { SuppliersService } from './suppliers.service';
@@ -19,6 +23,7 @@ import { SuppliersService } from './suppliers.service';
       { name: Supplier.name, schema: SupplierSchema },
       { name: PurchaseOrder.name, schema: PurchaseOrderSchema },
       { name: StockMovement.name, schema: StockMovementSchema },
+      { name: SupplierBill.name, schema: SupplierBillSchema },
     ]),
     AuditLogsModule,
   ],

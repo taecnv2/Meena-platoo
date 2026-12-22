@@ -22,6 +22,7 @@ import {
   StockMovement,
   StockMovementSchema,
 } from '../stock-movements/schemas/stock-movement.schema';
+import { SupplierBillsModule } from '../supplier-bills/supplier-bills.module';
 import { SuppliersModule } from '../suppliers/suppliers.module';
 import { UnitsModule } from '../units/units.module';
 import { ZonesModule } from '../zones/zones.module';
@@ -46,6 +47,7 @@ import { SupplierInsightService } from './supplier-insight.service';
     RecipesModule,
     StockCountsModule,
     SuppliersModule,
+    SupplierBillsModule,
     UnitsModule,
     ZonesModule,
   ],

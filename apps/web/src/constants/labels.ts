@@ -3,6 +3,7 @@ import type {
   ComparisonMetric,
   ComparisonPeriodType,
   MovementType,
+  PaymentMethod,
   PurchaseOrderStatus,
   StockOutReason,
   RequisitionStatus,
@@ -58,6 +59,13 @@ export const PURCHASE_ORDER_STATUS_COLOR: Record<PurchaseOrderStatus, 'success' 
 /** An order closed without its missing items is finished, but must not claim everything arrived. */
 export const purchaseOrderBadgeLabel = (order: { status: PurchaseOrderStatus; shortageClosedAt?: string | null }): string =>
   order.shortageClosedAt ? 'ปิดยอด (รับไม่ครบ)' : PURCHASE_ORDER_STATUS_LABEL[order.status]
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  TRANSFER: 'โอนเงิน',
+  CASH: 'เงินสด',
+  CHEQUE: 'เช็ค',
+  OTHER: 'อื่นๆ',
+}
 
 export const STOCK_COUNT_STATUS_LABEL: Record<StockCountStatus, string> = {
   PENDING_APPROVAL: 'รออนุมัติ',
@@ -191,6 +199,13 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   PRODUCTION_CREATED: 'บันทึกการแปรรูป/แบ่ง Portion',
   DATA_EXPORTED: 'ส่งออกข้อมูล',
   SUPPLIER_DELETED: 'ลบ Supplier',
+  SUPPLIER_BILL_CREATED: 'บันทึกบิล Supplier',
+  SUPPLIER_BILL_UPDATED: 'แก้ไขบิล Supplier',
+  SUPPLIER_BILL_CANCELLED: 'ยกเลิกบิล Supplier',
+  SUPPLIER_BILL_PAID: 'บันทึกการจ่ายบิล',
+  SUPPLIER_BILL_PAYMENT_CANCELLED: 'ยกเลิกรายการจ่ายบิล',
+  SUPPLIER_BILL_CREDITED: 'บันทึกใบลดหนี้',
+  SUPPLIER_BILL_CREDIT_CANCELLED: 'ยกเลิกใบลดหนี้',
   INGREDIENT_BASE_UNIT_CHANGED: 'เปลี่ยนหน่วยหลักของวัตถุดิบ',
   REQUISITION_REVERSED: 'ยกเลิกใบเบิกและคืนของ',
   PURCHASE_SHORTAGE_CLOSED: 'ปิดยอดส่วนที่ขาดของใบสั่งซื้อ',
@@ -229,6 +244,7 @@ export const AUDIT_ENTITY_LABEL: Record<string, string> = {
   Waste: 'ของเสีย',
   StockCount: 'ตรวจนับสต๊อก',
   Supplier: 'Supplier',
+  SupplierBill: 'บิล Supplier',
   Category: 'หมวดหมู่',
   Unit: 'หน่วยนับ',
   Production: 'แปรรูป',

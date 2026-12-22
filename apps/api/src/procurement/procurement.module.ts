@@ -16,6 +16,7 @@ import {
 } from '../stock-movements/schemas/stock-movement.schema';
 import { StockCountsModule } from '../stock-counts/stock-counts.module';
 import { StockSettingsModule } from '../stock-settings/stock-settings.module';
+import { SupplierBillsModule } from '../supplier-bills/supplier-bills.module';
 import { SuppliersModule } from '../suppliers/suppliers.module';
 import { UnitsModule } from '../units/units.module';
 import { DailyDigestService } from './daily-digest.service';
@@ -33,6 +34,7 @@ import { ProcurementService } from './procurement.service';
     InventoryModule,
     PurchasingModule,
     SuppliersModule,
+    SupplierBillsModule,
     UnitsModule,
     StockSettingsModule,
     StockCountsModule,
