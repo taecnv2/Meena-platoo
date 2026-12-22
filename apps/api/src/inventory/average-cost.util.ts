@@ -1,3 +1,5 @@
+import { round4 } from '../common/utils/number.util';
+
 /**
  * Moving-average cost after goods arrive: the value already on hand plus the value received,
  * spread over the new total. Falls back to the received price when there is nothing on hand (or
@@ -18,8 +20,4 @@ export function movingAverageCost(input: {
   }
   const value = onHandQuantity * currentCost + receivedQuantity * receivedCost;
   return round4(value / (onHandQuantity + receivedQuantity));
-}
-
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
 }

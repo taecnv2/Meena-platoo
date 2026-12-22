@@ -1,13 +1,14 @@
+import { createWithCode } from '../common/utils/document-code.util';
+import { round4 } from '../common/utils/number.util';
+import { round2 } from '../common/utils/number.util';
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { businessYear } from '../common/utils/business-date.util';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, QueryFilter, Types } from 'mongoose';
+import { Model, QueryFilter } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import type { RequestUser } from '../common/types/authenticated-request';
@@ -32,10 +33,6 @@ export interface FindProductionFilter {
   dateFrom?: string;
   dateTo?: string;
 }
-
-const MAX_CODE_RETRIES = 5;
-
-type ProductionBatchWithId = ProductionBatch & { _id: Types.ObjectId };
 
 @Injectable()
 export class ProductionService {
@@ -153,64 +150,68 @@ export class ProductionService {
       ),
     );
 
-    const batch = await this.createWithRetries(async (code) =>
-      this.inventoryService.withTransaction(async (session) => {
-        const [doc] = await this.batchModel.create(
-          [
+    const batch = await createWithCode({
+      prefix: 'PRD',
+      count: (code) => this.batchModel.countDocuments({ code }),
+      create: (code) =>
+        this.inventoryService.withTransaction(async (session) => {
+          const [doc] = await this.batchModel.create(
+            [
+              {
+                code,
+                zoneId: dto.zoneId,
+                input: inputLine,
+                outputs: outputLines,
+                wasteQuantity: dto.wasteQuantity ?? null,
+                yieldPercent: computeYield(input, outputs, dto),
+                totalCost,
+                performedBy: userId,
+                remark: dto.remark?.trim() || null,
+              },
+            ],
+            { session },
+          );
+          const referenceId = doc._id.toString();
+          await this.inventoryService.decrement(
             {
-              code,
+              ingredientId: dto.inputIngredientId,
               zoneId: dto.zoneId,
-              input: inputLine,
-              outputs: outputLines,
-              wasteQuantity: dto.wasteQuantity ?? null,
-              yieldPercent: computeYield(input, outputs, dto),
-              totalCost,
-              performedBy: userId,
-              remark: dto.remark?.trim() || null,
-            },
-          ],
-          { session },
-        );
-        const referenceId = doc._id.toString();
-        await this.inventoryService.decrement(
-          {
-            ingredientId: dto.inputIngredientId,
-            zoneId: dto.zoneId,
-            quantity: inputLine.quantity,
-            unit: inputLine.unit,
-            movementType: 'PRODUCTION_OUT',
-            referenceType: 'PRODUCTION',
-            referenceId,
-            unitCost: inputLine.unitCost,
-            performedBy: userId,
-            inputQuantity: inputLine.inputQuantity,
-            inputUnit: inputLine.inputUnit,
-            remark: code,
-          },
-          session,
-        );
-        for (const line of outputLines) {
-          await this.inventoryService.increment(
-            {
-              ingredientId: line.ingredientId.toString(),
-              zoneId: dto.zoneId,
-              quantity: line.quantity,
-              unit: line.unit,
-              movementType: 'PRODUCTION_IN',
+              quantity: inputLine.quantity,
+              unit: inputLine.unit,
+              movementType: 'PRODUCTION_OUT',
               referenceType: 'PRODUCTION',
               referenceId,
-              unitCost: line.unitCost,
+              unitCost: inputLine.unitCost,
               performedBy: userId,
-              inputQuantity: line.inputQuantity,
-              inputUnit: line.inputUnit,
+              inputQuantity: inputLine.inputQuantity,
+              inputUnit: inputLine.inputUnit,
               remark: code,
             },
             session,
           );
-        }
-        return doc.toObject();
-      }),
-    );
+          for (const line of outputLines) {
+            await this.inventoryService.increment(
+              {
+                ingredientId: line.ingredientId.toString(),
+                zoneId: dto.zoneId,
+                quantity: line.quantity,
+                unit: line.unit,
+                movementType: 'PRODUCTION_IN',
+                referenceType: 'PRODUCTION',
+                referenceId,
+                unitCost: line.unitCost,
+                performedBy: userId,
+                inputQuantity: line.inputQuantity,
+                inputUnit: line.inputUnit,
+                remark: code,
+              },
+              session,
+            );
+          }
+          return doc.toObject();
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่รายการแปรรูปได้ กรุณาลองใหม่',
+    });
 
     if (dto.updateDefaultCost) {
       for (const line of outputLines) {
@@ -234,31 +235,6 @@ export class ProductionService {
       },
     });
     return batch;
-  }
-
-  private async createWithRetries(
-    create: (code: string) => Promise<ProductionBatchWithId>,
-  ): Promise<ProductionBatchWithId> {
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      try {
-        return await create(await this.generateCode());
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่รายการแปรรูปได้ กรุณาลองใหม่',
-    );
-  }
-
-  private async generateCode(): Promise<string> {
-    const year = businessYear();
-    const count = await this.batchModel.countDocuments({
-      code: new RegExp(`^PRD-${year}-`),
-    });
-    return `PRD-${year}-${String(count + 1).padStart(4, '0')}`;
   }
 }
 
@@ -300,20 +276,4 @@ function computeYield(
     0,
   );
   return inputKg > 0 ? round2((outputKg / inputKg) * 100) : null;
-}
-
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

@@ -1,3 +1,5 @@
+import { round4 } from '../common/utils/number.util';
+
 export interface CostOutput {
   /** Base-unit quantity produced. */
   baseQuantity: number;
@@ -32,8 +34,4 @@ export function allocateProductionCost(
     const share = (totalCost * weights[index]) / totalWeight;
     return output.baseQuantity > 0 ? round4(share / output.baseQuantity) : 0;
   });
-}
-
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
 }

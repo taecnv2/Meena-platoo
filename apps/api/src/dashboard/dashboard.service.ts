@@ -1,3 +1,4 @@
+import { round2 } from '../common/utils/number.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -13,7 +14,6 @@ import {
   clampInsightDays,
   lastNDays,
   rankLowStock,
-  round2 as roundInsight,
   TREND_CANCEL_TYPES,
   TREND_IN_TYPES,
   TREND_OUT_TYPES,
@@ -421,7 +421,7 @@ export class DashboardService {
       trend: buildDailyTrend(dates, trendRows),
       stockByZone: stockByZone.map((zone) => ({
         ...zone,
-        value: roundInsight(zone.value),
+        value: round2(zone.value),
       })),
       lowStockItems: rankLowStock(levels, LOW_STOCK_LIMIT),
       recentMovements,
@@ -610,10 +610,6 @@ export class DashboardService {
       $lte: new Date(lastMonthStart.getTime() + elapsedMs),
     };
   }
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 function percentChange(current: number, previous: number): number {

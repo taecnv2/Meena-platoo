@@ -1,3 +1,4 @@
+import { round4 } from '../common/utils/number.util';
 import { addDays, isCalendarDate } from '../common/utils/business-date.util';
 
 /** Per-day in/out totals for one ingredient (base unit). */
@@ -66,8 +67,4 @@ export function listDays(dateFrom: string, dateTo: string): string[] {
     days.push(day);
   }
   return days;
-}
-
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
 }

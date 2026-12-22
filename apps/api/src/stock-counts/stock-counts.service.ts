@@ -1,10 +1,10 @@
+import { createWithCode } from '../common/utils/document-code.util';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { businessYear } from '../common/utils/business-date.util';
 import { InjectModel } from '@nestjs/mongoose';
 import { QueryFilter, Model, Types } from 'mongoose';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -21,8 +21,6 @@ export interface FindStockCountsFilter {
   zoneIds?: string[];
   limit?: number;
 }
-
-const MAX_CODE_RETRIES = 5;
 
 @Injectable()
 export class StockCountsService {
@@ -115,39 +113,33 @@ export class StockCountsService {
       };
     });
 
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      const code = await this.generateCode();
-      try {
-        const created = await this.stockCountModel.create({
+    const created = await createWithCode({
+      prefix: 'SC',
+      count: (code) => this.stockCountModel.countDocuments({ code }),
+      create: (code) =>
+        this.stockCountModel.create({
           code,
           zoneId: dto.zoneId,
           status: 'PENDING_APPROVAL',
           items,
           countedBy: userId,
           recountOf: dto.recountOf ?? null,
-        });
-        const stockCount = created.toObject();
-        const differing = items.filter((item) => item.difference !== 0).length;
-        await this.notificationsService.notifyByPermission({
-          permissions: [PERMISSION_CODES.STOCK_COUNT_APPROVE],
-          zoneId: dto.zoneId,
-          exceptUserId: userId,
-          type: 'STOCK_COUNT_PENDING',
-          title: 'มีผลตรวจนับรออนุมัติ',
-          message: `${stockCount.code}: นับ ${items.length} รายการ ไม่ตรง ${differing} รายการ`,
-          entity: 'StockCount',
-          entityId: stockCount._id.toString(),
-        });
-        return stockCount;
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่รายการตรวจนับได้ กรุณาลองใหม่',
-    );
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่รายการตรวจนับได้ กรุณาลองใหม่',
+    });
+    const stockCount = created.toObject();
+    const differing = items.filter((item) => item.difference !== 0).length;
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.STOCK_COUNT_APPROVE],
+      zoneId: dto.zoneId,
+      exceptUserId: userId,
+      type: 'STOCK_COUNT_PENDING',
+      title: 'มีผลตรวจนับรออนุมัติ',
+      message: `${stockCount.code}: นับ ${items.length} รายการ ไม่ตรง ${differing} รายการ`,
+      entity: 'StockCount',
+      entityId: stockCount._id.toString(),
+    });
+    return stockCount;
   }
 
   async approve(id: string, userId: string): Promise<StockCount> {
@@ -281,20 +273,4 @@ export class StockCountsService {
     });
     return updated;
   }
-
-  private async generateCode(): Promise<string> {
-    const year = businessYear();
-    const count = await this.stockCountModel.countDocuments({
-      code: new RegExp(`^SC-${year}-`),
-    });
-    return `SC-${year}-${String(count + 1).padStart(4, '0')}`;
-  }
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

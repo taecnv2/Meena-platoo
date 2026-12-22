@@ -1,3 +1,4 @@
+import { round2 } from '../common/utils/number.util';
 import {
   resolveConversionFactor,
   type ConvertibleUnit,
@@ -88,8 +89,4 @@ export function costPercent(cost: number, price: number): number | null {
 export function priceForTarget(cost: number, targetPercent: number): number {
   // The epsilon keeps an exact 100.00 from becoming 105 through float noise.
   return Math.ceil(cost / (targetPercent / 100) / 5 - 1e-9) * 5;
-}
-
-export function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }

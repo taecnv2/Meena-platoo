@@ -1,3 +1,4 @@
+import { isDuplicateKeyError } from '../common/utils/mongo-error.util';
 import {
   BadRequestException,
   ConflictException,
@@ -202,7 +203,7 @@ export class RecipesService {
     try {
       return await save();
     } catch (error) {
-      if ((error as { code?: number }).code === 11000) {
+      if (isDuplicateKeyError(error)) {
         throw new ConflictException(
           'มีเมนูชื่อนี้อยู่แล้ว (อาจถูกปิดใช้งานอยู่)',
         );

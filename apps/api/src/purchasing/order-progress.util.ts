@@ -1,3 +1,5 @@
+import { round2 } from '../common/utils/number.util';
+
 interface OrderLine {
   orderedQuantity: number;
   receivedQuantity: number;
@@ -40,8 +42,4 @@ export function orderProgress(items: OrderLine[]): OrderProgress {
           ? 0
           : Math.min(99, Math.max(1, Math.round(ratio * 100))),
   };
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }

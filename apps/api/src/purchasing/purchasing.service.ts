@@ -1,3 +1,4 @@
+import { createWithCode } from '../common/utils/document-code.util';
 import {
   BadRequestException,
   ConflictException,
@@ -13,7 +14,6 @@ import {
   businessDate,
   firstOfMonth,
   startOfBusinessDate,
-  businessYear,
 } from '../common/utils/business-date.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -72,8 +72,6 @@ export interface FindPurchaseOrdersFilter {
   dateTo?: string;
   limit?: number;
 }
-
-const MAX_CODE_RETRIES = 5;
 
 @Injectable()
 export class PurchasingService {
@@ -181,10 +179,11 @@ export class PurchasingService {
       };
     });
 
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      const code = await this.generateCode();
-      try {
-        const created = await this.purchaseOrderModel.create({
+    const created = await createWithCode({
+      prefix: 'PO',
+      count: (code) => this.purchaseOrderModel.countDocuments({ code }),
+      create: (code) =>
+        this.purchaseOrderModel.create({
           code,
           supplierId: dto.supplierId,
           status: 'DRAFT',
@@ -193,17 +192,10 @@ export class PurchasingService {
           createdBy: userId,
           expectedOn: dto.expectedOn ?? null,
           remark: dto.remark ?? null,
-        });
-        return created.toObject();
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่ใบสั่งซื้อได้ กรุณาลองใหม่',
-    );
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่ใบสั่งซื้อได้ กรุณาลองใหม่',
+    });
+    return created.toObject();
   }
 
   async submit(id: string, userId: string): Promise<PurchaseOrder> {
@@ -471,14 +463,6 @@ export class PurchasingService {
     }
     return purchaseOrder;
   }
-
-  private async generateCode(): Promise<string> {
-    const year = businessYear();
-    const count = await this.purchaseOrderModel.countDocuments({
-      code: new RegExp(`^PO-${year}-`),
-    });
-    return `PO-${year}-${String(count + 1).padStart(4, '0')}`;
-  }
 }
 
 /** Adds a delivery to the order's received figures and moves its status on. */
@@ -536,12 +520,4 @@ function total(
     0,
   );
   return { count: orders.length, value: Math.round(value * 100) / 100 };
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

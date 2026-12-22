@@ -1,10 +1,10 @@
+import { createWithCode } from '../common/utils/document-code.util';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { businessYear } from '../common/utils/business-date.util';
 import { InjectModel } from '@nestjs/mongoose';
 import { QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
@@ -30,8 +30,6 @@ export interface FindWasteFilter {
   dateFrom?: string;
   dateTo?: string;
 }
-
-const MAX_CODE_RETRIES = 5;
 
 @Injectable()
 export class WasteService {
@@ -108,10 +106,11 @@ export class WasteService {
       await this.wastePhotosService.save(wasteId, dto.photo);
     }
 
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      const code = await this.generateCode();
-      try {
-        const created = await this.wasteModel.create({
+    const created = await createWithCode({
+      prefix: 'WS',
+      count: (code) => this.wasteModel.countDocuments({ code }),
+      create: (code) =>
+        this.wasteModel.create({
           _id: wasteId,
           code,
           zoneId: dto.zoneId,
@@ -125,42 +124,35 @@ export class WasteService {
           reportedBy: userId,
           remark: dto.remark ?? null,
           hasPhoto: Boolean(dto.photo),
-        });
-        const waste = created.toObject();
-        await this.auditLogsService.log({
-          userId,
-          action: 'WASTE_CREATED',
-          entity: 'Waste',
-          entityId: waste._id.toString(),
-          after: {
-            code: waste.code,
-            zoneId: waste.zoneId,
-            ingredientId: waste.ingredientId,
-            quantity: waste.quantity,
-            unit: waste.unit,
-            reason: waste.reason,
-          },
-        });
-        await this.notificationsService.notifyByPermission({
-          permissions: [PERMISSION_CODES.WASTE_APPROVE],
-          zoneId: dto.zoneId,
-          exceptUserId: userId,
-          type: 'WASTE_PENDING',
-          title: 'มีของเสียรออนุมัติ',
-          message: `${waste.code}: ${resolved.ingredient.name}`,
-          entity: 'Waste',
-          entityId: waste._id.toString(),
-        });
-        return waste;
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่รายการของเสียได้ กรุณาลองใหม่',
-    );
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่รายการของเสียได้ กรุณาลองใหม่',
+    });
+    const waste = created.toObject();
+    await this.auditLogsService.log({
+      userId,
+      action: 'WASTE_CREATED',
+      entity: 'Waste',
+      entityId: waste._id.toString(),
+      after: {
+        code: waste.code,
+        zoneId: waste.zoneId,
+        ingredientId: waste.ingredientId,
+        quantity: waste.quantity,
+        unit: waste.unit,
+        reason: waste.reason,
+      },
+    });
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.WASTE_APPROVE],
+      zoneId: dto.zoneId,
+      exceptUserId: userId,
+      type: 'WASTE_PENDING',
+      title: 'มีของเสียรออนุมัติ',
+      message: `${waste.code}: ${resolved.ingredient.name}`,
+      entity: 'Waste',
+      entityId: waste._id.toString(),
+    });
+    return waste;
   }
 
   async approve(id: string, userId: string): Promise<Waste> {
@@ -291,20 +283,4 @@ export class WasteService {
       throw new ConflictException('ล็อตนี้แจ้งเป็นของเสียแล้ว รออนุมัติอยู่');
     }
   }
-
-  private async generateCode(): Promise<string> {
-    const year = businessYear();
-    const count = await this.wasteModel.countDocuments({
-      code: new RegExp(`^WS-${year}-`),
-    });
-    return `WS-${year}-${String(count + 1).padStart(4, '0')}`;
-  }
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

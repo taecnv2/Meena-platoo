@@ -13,7 +13,7 @@ import {
   ZoneStock,
   ZoneStockDocument,
 } from '../inventory/schemas/zone-stock.schema';
-import { round2 } from '../recipes/recipe-cost.util';
+import { round2 } from '../common/utils/number.util';
 import { RecipesService } from '../recipes/recipes.service';
 import { SalesDay, SalesDayDocument } from '../sales/schemas/sales-day.schema';
 import {

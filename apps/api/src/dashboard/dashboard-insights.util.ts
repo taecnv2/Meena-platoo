@@ -1,3 +1,4 @@
+import { round2 } from '../common/utils/number.util';
 import { addDays, businessDate } from '../common/utils/business-date.util';
 
 /**
@@ -123,10 +124,6 @@ export function rankLowStock(
     }))
     .sort((a, b) => a.ratio - b.ratio || a.name.localeCompare(b.name, 'th'))
     .slice(0, limit);
-}
-
-export function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 function isOneOf(list: readonly string[], value: string): boolean {

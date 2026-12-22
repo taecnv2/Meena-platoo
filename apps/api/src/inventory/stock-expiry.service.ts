@@ -1,3 +1,4 @@
+import { round2 } from '../common/utils/number.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -164,8 +165,4 @@ export class StockExpiryService {
         .filter((row) => row.quantity > 0),
     };
   }
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }

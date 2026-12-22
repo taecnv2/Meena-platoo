@@ -1,3 +1,4 @@
+import { isDuplicateKeyError } from '../common/utils/mongo-error.util';
 import {
   ConflictException,
   Injectable,
@@ -51,7 +52,7 @@ export class BarcodesService {
       });
       return created.toObject();
     } catch (error) {
-      if ((error as { code?: number }).code !== 11000) {
+      if (!isDuplicateKeyError(error)) {
         throw error;
       }
       const existing = await this.barcodeModel

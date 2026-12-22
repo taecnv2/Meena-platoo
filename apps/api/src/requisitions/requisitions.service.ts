@@ -1,10 +1,10 @@
+import { createWithCode } from '../common/utils/document-code.util';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { businessYear } from '../common/utils/business-date.util';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
@@ -48,8 +48,6 @@ export interface RequisitionAvailability {
   /** Already approved for other requisitions from that zone but not handed over yet. */
   reserved: number;
 }
-
-const MAX_CODE_RETRIES = 5;
 
 @Injectable()
 export class RequisitionsService {
@@ -135,38 +133,32 @@ export class RequisitionsService {
       unitCost: resolved.ingredient.defaultCost,
     }));
 
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
-      const code = await this.generateCode();
-      try {
-        const created = await this.requisitionModel.create({
+    const created = await createWithCode({
+      prefix: 'REQ',
+      count: (code) => this.requisitionModel.countDocuments({ code }),
+      create: (code) =>
+        this.requisitionModel.create({
           code,
           fromZoneId: dto.fromZoneId,
           toZoneId: dto.toZoneId,
           status: 'PENDING',
           items,
           requestedBy: userId,
-        });
-        const requisition = created.toObject();
-        await this.notificationsService.notifyByPermission({
-          permissions: [PERMISSION_CODES.REQUISITION_APPROVE],
-          zoneId: dto.toZoneId,
-          exceptUserId: userId,
-          type: 'REQUISITION_PENDING',
-          title: 'มีใบเบิกรออนุมัติ',
-          message: `ใบเบิก ${requisition.code} มี ${items.length} รายการ`,
-          entity: 'Requisition',
-          entityId: requisition._id.toString(),
-        });
-        return requisition;
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) {
-          throw error;
-        }
-      }
-    }
-    throw new ConflictException(
-      'ไม่สามารถสร้างเลขที่ใบเบิกสินค้าได้ กรุณาลองใหม่',
-    );
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่ใบเบิกสินค้าได้ กรุณาลองใหม่',
+    });
+    const requisition = created.toObject();
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.REQUISITION_APPROVE],
+      zoneId: dto.toZoneId,
+      exceptUserId: userId,
+      type: 'REQUISITION_PENDING',
+      title: 'มีใบเบิกรออนุมัติ',
+      message: `ใบเบิก ${requisition.code} มี ${items.length} รายการ`,
+      entity: 'Requisition',
+      entityId: requisition._id.toString(),
+    });
+    return requisition;
   }
 
   /**
@@ -532,20 +524,4 @@ export class RequisitionsService {
     }
     return requisition;
   }
-
-  private async generateCode(): Promise<string> {
-    const year = businessYear();
-    const count = await this.requisitionModel.countDocuments({
-      code: new RegExp(`^REQ-${year}-`),
-    });
-    return `REQ-${year}-${String(count + 1).padStart(4, '0')}`;
-  }
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: number }).code === 11000
-  );
 }

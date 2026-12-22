@@ -1,3 +1,4 @@
+import { round2 } from '../common/utils/number.util';
 import {
   BadRequestException,
   ConflictException,
@@ -630,8 +631,4 @@ function summarizeNames(names: string[]): string {
   const rest = names.length - NAMES_IN_MESSAGE;
   const shown = names.slice(0, NAMES_IN_MESSAGE).join(', ');
   return rest > 0 ? `${shown} และอีก ${rest} รายการ` : shown;
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }

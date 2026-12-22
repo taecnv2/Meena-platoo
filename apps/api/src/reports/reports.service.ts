@@ -1,3 +1,4 @@
+import { round2 } from '../common/utils/number.util';
 import { Injectable } from '@nestjs/common';
 import { BUSINESS_TIME_ZONE } from '../common/utils/business-date.util';
 import {
@@ -1259,8 +1260,4 @@ function toCountMap(
   rows: Array<{ _id: Types.ObjectId; count: number }>,
 ): Map<string, number> {
   return new Map(rows.map((row) => [row._id.toString(), row.count]));
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
