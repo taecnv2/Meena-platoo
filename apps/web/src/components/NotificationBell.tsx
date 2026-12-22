@@ -136,7 +136,7 @@ export function NotificationBell() {
       </button>
 
       {isOpen ? (
-        <div className="absolute right-0 top-full z-50 mt-2 max-h-[70vh] w-96 max-w-[calc(100vw-3.5rem)] overflow-y-auto rounded-2xl border border-border bg-white shadow-xl">
+        <div className="absolute right-0 top-full z-50 mt-2 max-h-[70dvh] w-96 max-w-[calc(100vw-3.5rem)] overflow-y-auto rounded-2xl border border-border bg-white shadow-xl">
           <div className="flex items-center justify-between border-b border-border px-4 py-2">
             <span className="font-semibold text-text-primary">การแจ้งเตือน</span>
             {count > 0 ? (

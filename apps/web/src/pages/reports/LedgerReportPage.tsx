@@ -222,7 +222,7 @@ export function LedgerReportPage() {
         rows.length === 0 ? (
           <EmptyState
             title={search ? 'ไม่พบวัตถุดิบที่ค้นหา' : 'ไม่มีสต๊อกหรือความเคลื่อนไหวในช่วงนี้'}
-            description={search ? 'ลองค้นหาด้วยคำอื่น' : 'ลองเปลี่ยนช่วงวันที่โซน หรือหมวดหมู่'}
+            description={search ? 'ลองค้นหาด้วยคำอื่น' : 'ลองเปลี่ยนช่วงวันที่ โซน หรือหมวดหมู่'}
           />
         ) : (
           <div className="flex flex-col gap-2">

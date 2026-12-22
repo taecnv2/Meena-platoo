@@ -13,7 +13,7 @@ const COLOR_CLASSES: Record<BadgeColor, string> = {
 
 export function Badge({ color = 'gray', children }: { color?: BadgeColor; children: ReactNode }) {
   return (
-    <span className={cn('inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium', COLOR_CLASSES[color])}>
+    <span className={cn('inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium', COLOR_CLASSES[color])}>
       {children}
     </span>
   )

@@ -3,6 +3,7 @@ import { ChevronDown, Download, FileSpreadsheet, FileText } from 'lucide-react'
 import { Button } from './Button'
 import { useToast } from './Toast'
 import { getErrorMessage } from '@/api/errors'
+import { cn } from '@/utils/cn'
 
 type ExportFormat = 'csv' | 'pdf'
 
@@ -15,12 +16,16 @@ const FORMATS: Array<{ format: ExportFormat; label: string; hint: string; icon: 
   { format: 'pdf', label: 'PDF', hint: 'สำหรับพิมพ์หรือส่งต่อ', icon: FileText },
 ]
 
+/** w-60, in px. */
+const MENU_WIDTH = 240
+
 /** One "ส่งออก" button with a CSV / PDF menu, so page headers keep room on a phone. */
 export function ExportButton({ onExport }: ExportButtonProps) {
   const toast = useToast()
   const menuId = useId()
   const wrapperRef = useRef<HTMLDivElement>(null)
   const [isOpen, setIsOpen] = useState(false)
+  const [opensLeftward, setOpensLeftward] = useState(false)
   const [loading, setLoading] = useState<ExportFormat | null>(null)
 
   useEffect(() => {
@@ -68,7 +73,11 @@ export function ExportButton({ onExport }: ExportButtonProps) {
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={menuId}
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={() => {
+          const left = wrapperRef.current?.getBoundingClientRect().left ?? 0
+          setOpensLeftward(left + MENU_WIDTH > window.innerWidth - 12)
+          setIsOpen((open) => !open)
+        }}
       >
         {loading === null ? <Download className="size-4" /> : null}
         {loading ? `กำลังส่งออก ${loading.toUpperCase()}` : 'ส่งออก'}
@@ -78,7 +87,10 @@ export function ExportButton({ onExport }: ExportButtonProps) {
         <div
           id={menuId}
           role="menu"
-          className="glass-strong animate-rise absolute left-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl p-1.5 sm:left-auto sm:right-0"
+          className={cn(
+            'glass-strong animate-rise absolute top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl p-1.5 sm:left-auto sm:right-0',
+            opensLeftward ? 'right-0' : 'left-0',
+          )}
         >
           {FORMATS.map((item) => (
             <button

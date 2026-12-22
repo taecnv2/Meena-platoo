@@ -142,15 +142,15 @@ export function HomePage() {
                 <li key={requisition._id}>
                   <Link
                     to={`/requisitions/${requisition._id}`}
-                    className="glass flex min-h-16 items-center gap-3 rounded-2xl px-4 transition-colors hover:bg-white"
+                    className="glass flex min-h-16 items-center gap-3 rounded-2xl px-4 py-2.5 transition-colors hover:bg-white"
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="num truncate font-semibold text-text-primary">
-                        {requisition.code} · {requisition.items.length} รายการ
+                      <span className="num font-semibold text-text-primary">{requisition.code}</span>
+                      <span className="text-xs text-text-secondary">
+                        {zoneName.get(requisition.fromZoneId) ?? 'คลัง'} → {zoneName.get(requisition.toZoneId) ?? 'โซน'}
                       </span>
-                      <span className="truncate text-xs text-text-secondary">
-                        {zoneName.get(requisition.fromZoneId) ?? 'คลัง'} → {zoneName.get(requisition.toZoneId) ?? 'โซน'} ·{' '}
-                        {formatDateTime(requisition.createdAt)}
+                      <span className="text-xs text-text-secondary">
+                        {requisition.items.length} รายการ · {formatDateTime(requisition.createdAt)}
                       </span>
                     </span>
                     <Badge color={REQUISITION_STATUS_COLOR[requisition.status]}>{REQUISITION_STATUS_LABEL[requisition.status]}</Badge>
