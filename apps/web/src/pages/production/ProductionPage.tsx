@@ -22,6 +22,7 @@ import type { ExcelColumn } from '@/utils/excel'
 import type { ProductionBatch } from '@/types/entities'
 import { ProductionForm } from './components/ProductionForm'
 import { ProductionDetailModal } from './components/ProductionDetailModal'
+import { PageHeader } from '@/components/PageHeader'
 
 export function ProductionPage() {
   const canCreate = usePermission(PERMISSIONS.PRODUCTION_CREATE)
@@ -109,13 +110,10 @@ export function ProductionPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">แปรรูป / แบ่ง Portion</h1>
-        <p className="text-sm text-text-secondary">
+      <PageHeader title="แปรรูป / แบ่ง Portion" description="
           ตัดวัตถุดิบดิบ เช่น แซลม่อน 4.9 กก. → ได้แซลม่อนดอง 10 ถุง + ซาชิมิ 9 ถุง ระบบตัดสต๊อกวัตถุดิบและเพิ่มสต๊อก portion
           ให้อัตโนมัติ พร้อมคำนวณต้นทุนต่อถุง
-        </p>
-      </div>
+        " />
 
       {canCreate ? (
         formDataReady ? (

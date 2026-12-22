@@ -253,8 +253,8 @@ export function PurchaseOrderDetailPage() {
         <CardHeader>
           <span className="font-medium text-text-primary">รายการวัตถุดิบ</span>
         </CardHeader>
-        <CardBody className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+        <CardBody className="sm:overflow-x-auto">
+          <table className="table-stack w-full text-left text-sm sm:min-w-[720px]">
             <thead className="text-text-secondary">
               <tr>
                 <th className="py-2 font-medium">วัตถุดิบ</th>
@@ -268,17 +268,17 @@ export function PurchaseOrderDetailPage() {
             <tbody className="divide-y divide-border">
               {purchaseOrder.items.map((item) => (
                 <tr key={item.ingredientId}>
-                  <td className="py-2">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
-                  <td className="py-2">
+                  <td className="py-2" data-label="วัตถุดิบ">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
+                  <td className="py-2" data-label="หน่วยที่สั่ง">
                     <div className="flex flex-col">
                       <span>{lineUnitName(item)}</span>
                       {lineConversion(item) ? <span className="text-xs text-text-secondary">{lineConversion(item)}</span> : null}
                     </div>
                   </td>
-                  <td className="py-2">{formatQuantity(item.orderedQuantity, lineUnitName(item))}</td>
-                  <td className="py-2">{formatQuantity(item.receivedQuantity, lineUnitName(item))}</td>
-                  <td className="py-2">{formatCurrency(item.unitCost)}</td>
-                  <td className="py-2">{formatCurrency(item.unitCost * item.orderedQuantity)}</td>
+                  <td className="py-2" data-label="สั่งซื้อ">{formatQuantity(item.orderedQuantity, lineUnitName(item))}</td>
+                  <td className="py-2" data-label="รับแล้ว">{formatQuantity(item.receivedQuantity, lineUnitName(item))}</td>
+                  <td className="py-2" data-label="ราคาต่อหน่วยที่สั่ง">{formatCurrency(item.unitCost)}</td>
+                  <td className="py-2" data-label="มูลค่ารวม">{formatCurrency(item.unitCost * item.orderedQuantity)}</td>
                 </tr>
               ))}
             </tbody>

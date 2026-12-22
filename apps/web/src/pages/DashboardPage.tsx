@@ -312,7 +312,7 @@ function TrendCard({
               aria-pressed={range === days}
               onClick={() => onDaysChange(range)}
               className={cn(
-                'num h-8 rounded-lg px-3 text-sm font-semibold transition-colors',
+                'num h-10 rounded-lg px-3 text-sm font-semibold transition-colors',
                 range === days ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:text-slate-900',
               )}
             >

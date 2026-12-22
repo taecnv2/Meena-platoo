@@ -254,8 +254,8 @@ export function RequisitionDetailPage() {
         <CardHeader>
           <span className="font-medium text-text-primary">รายการวัตถุดิบ</span>
         </CardHeader>
-        <CardBody className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-sm">
+        <CardBody className="sm:overflow-x-auto">
+          <table className="table-stack w-full text-left text-sm sm:min-w-[560px]">
             <thead className="text-text-secondary">
               <tr>
                 <th className="py-2 font-medium">วัตถุดิบ</th>
@@ -267,10 +267,10 @@ export function RequisitionDetailPage() {
             <tbody className="divide-y divide-border">
               {requisition.items.map((item) => (
                 <tr key={item.ingredientId}>
-                  <td className="py-2">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
-                  <td className="py-2">{renderQuantity(item.requestedQuantity, item)}</td>
-                  <td className="py-2">{renderQuantity(item.approvedQuantity, item)}</td>
-                  <td className="py-2">{renderQuantity(item.fulfilledQuantity, item)}</td>
+                  <td className="py-2" data-label="วัตถุดิบ">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
+                  <td className="py-2" data-label="ขอเบิก">{renderQuantity(item.requestedQuantity, item)}</td>
+                  <td className="py-2" data-label="อนุมัติ">{renderQuantity(item.approvedQuantity, item)}</td>
+                  <td className="py-2" data-label="จ่ายแล้ว">{renderQuantity(item.fulfilledQuantity, item)}</td>
                 </tr>
               ))}
             </tbody>

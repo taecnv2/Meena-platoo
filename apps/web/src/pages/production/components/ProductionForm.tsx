@@ -329,7 +329,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
                       <button
                         type="button"
                         onClick={() => remove(index)}
-                        className="rounded-lg p-2 text-danger hover:bg-danger-light"
+                        className="flex size-11 items-center justify-center rounded-xl text-danger hover:bg-danger-light"
                         aria-label={`ลบรายการที่ ${index + 1}`}
                       >
                         <Trash2 className="size-4" />

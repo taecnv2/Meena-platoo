@@ -18,6 +18,7 @@ import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Supplier } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -116,12 +117,12 @@ export function SuppliersPage() {
             render: (row: Supplier) => (
               <div className="flex items-center gap-4">
                 {canUpdate ? (
-                  <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-                    <Pencil className="inline size-4" /> แก้ไข
+                  <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+                    <Pencil className="size-4" /> แก้ไข
                   </button>
                 ) : null}
                 {canDelete ? (
-                  <button type="button" className="text-danger hover:underline" onClick={() => setDeleting(row)}>
+                  <button type="button" className="row-action text-danger" onClick={() => setDeleting(row)}>
                     <Trash2 className="inline size-4" /> ลบ
                   </button>
                 ) : null}
@@ -134,20 +135,20 @@ export function SuppliersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">Supplier</h1>
-          <p className="text-sm text-text-secondary">จัดการข้อมูลผู้จำหน่ายวัตถุดิบ</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => suppliersApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่ม Supplier
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="Supplier"
+        description="จัดการข้อมูลผู้จำหน่ายวัตถุดิบ"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => suppliersApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่ม Supplier
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มี Supplier" />
 

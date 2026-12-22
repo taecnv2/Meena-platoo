@@ -21,6 +21,7 @@ import type { LedgerRow } from '@/types/entities'
 import { LedgerDailyTable } from './components/LedgerDailyTable'
 import { countDays, formatDayShort, MAX_LEDGER_DAYS } from './components/ledgerDays'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
+import { PageHeader } from '@/components/PageHeader'
 
 type ViewMode = 'summary' | 'daily'
 
@@ -134,10 +135,7 @@ export function LedgerReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">สต๊อกรายวัน</h1>
-        <p className="text-sm text-text-secondary">ยอดยกมา / รับเข้า / เบิกออก / คงเหลือ ของแต่ละวัตถุดิบ เหมือนชีตสต๊อกเดิม (หน่วยหลักของวัตถุดิบ)</p>
-      </div>
+      <PageHeader title="สต๊อกรายวัน" description="ยอดยกมา / รับเข้า / เบิกออก / คงเหลือ ของแต่ละวัตถุดิบ เหมือนชีตสต๊อกเดิม (หน่วยหลักของวัตถุดิบ)" />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
@@ -195,7 +193,7 @@ export function LedgerReportPage() {
                 aria-pressed={view === option.value}
                 onClick={() => setView(option.value)}
                 className={cn(
-                  'h-9 rounded-md px-3 text-sm font-medium transition-colors',
+                  'h-10 rounded-lg px-3 text-sm font-medium transition-colors',
                   view === option.value ? 'bg-primary text-white' : 'text-text-secondary hover:bg-slate-100',
                 )}
               >

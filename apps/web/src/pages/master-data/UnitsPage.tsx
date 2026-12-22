@@ -19,6 +19,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { UNIT_TYPE_LABEL } from '@/constants/labels'
 import { UNIT_TYPES, type Unit, type UnitType } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -83,8 +84,8 @@ export function UnitsPage() {
             key: 'actions',
             header: '',
             render: (row: Unit) => (
-              <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-                <Pencil className="inline size-4" /> แก้ไข
+              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+                <Pencil className="size-4" /> แก้ไข
               </button>
             ),
           } satisfies DataTableColumn<Unit>,
@@ -94,20 +95,20 @@ export function UnitsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">หน่วยนับ</h1>
-          <p className="text-sm text-text-secondary">จัดการหน่วยนับวัตถุดิบ</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => unitsApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่มหน่วยนับ
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="หน่วยนับ"
+        description="จัดการหน่วยนับวัตถุดิบ"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => unitsApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มหน่วยนับ
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <div className="rounded-xl border border-info/30 bg-info-light/50 px-4 py-3 text-sm text-text-primary">
         <p className="font-medium">ตัวคูณเทียบหน่วยมาตรฐาน ใช้กับหน่วยน้ำหนักและปริมาตรเท่านั้น</p>

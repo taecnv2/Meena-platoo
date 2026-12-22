@@ -19,6 +19,7 @@ import { Card, CardBody } from '@/components/Card'
 import { useToast } from '@/components/Toast'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { WAREHOUSE_ZONE_CODE } from '@/constants/zones'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z
   .object({
@@ -40,7 +41,18 @@ const formSchema = z
   })
 type FormValues = z.infer<typeof formSchema>
 
-const EMPTY_ITEM = { ingredientId: '', unitId: '', requestedQuantity: 0 }
+// Blank (not 0) so staff type the amount straight in; zod still requires a number above 0.
+const EMPTY_ITEM = { ingredientId: '', unitId: '', requestedQuantity: '' as unknown as number }
+
+const LAST_ZONE_KEY = 'meena.requisition.toZoneId'
+
+function readLastZone(): string | null {
+  try {
+    return localStorage.getItem(LAST_ZONE_KEY)
+  } catch {
+    return null
+  }
+}
 
 export function CreateRequisitionPage() {
   const toast = useToast()
@@ -65,6 +77,7 @@ export function CreateRequisitionPage() {
     control,
     handleSubmit,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -79,6 +92,25 @@ export function CreateRequisitionPage() {
     }
   }, [warehouseZone, setValue])
 
+  // Fill "Zone ของคุณ" for the user: their only zone, else the zone they requested for last time.
+  const requestingZones = useMemo(
+    () => accessibleZones.filter((zone) => zone.status === 'ACTIVE' && zone._id !== warehouseZone?._id),
+    [accessibleZones, warehouseZone],
+  )
+  useEffect(() => {
+    if (requestingZones.length === 0 || getValues('toZoneId')) {
+      return
+    }
+    const lastZoneId = readLastZone()
+    const preferred =
+      requestingZones.length === 1
+        ? requestingZones[0]
+        : requestingZones.find((zone) => zone._id === lastZoneId)
+    if (preferred) {
+      setValue('toZoneId', preferred._id)
+    }
+  }, [requestingZones, getValues, setValue])
+
   const onSubmit = async (values: FormValues) => {
     try {
       const requisition = await requisitionsApi.create({
@@ -90,6 +122,11 @@ export function CreateRequisitionPage() {
           unitId: item.unitId || undefined,
         })),
       })
+      try {
+        localStorage.setItem(LAST_ZONE_KEY, values.toZoneId)
+      } catch {
+        // Private mode or storage full: only the next pre-fill is lost.
+      }
       toast.show('success', `สร้างใบเบิก ${requisition.code} สำเร็จ`)
       navigate(`/requisitions/${requisition._id}`)
     } catch (error) {
@@ -99,10 +136,7 @@ export function CreateRequisitionPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">สร้างใบเบิก</h1>
-        <p className="text-sm text-text-secondary">สร้างใบเบิกวัตถุดิบจากคลังสินค้าหรือห้องเย็นสำหรับ Zone ของคุณ</p>
-      </div>
+      <PageHeader title="สร้างใบเบิก" description="สร้างใบเบิกวัตถุดิบจากคลังสินค้าหรือห้องเย็นสำหรับ Zone ของคุณ" />
 
       <Card className="max-w-2xl">
         <CardBody>
@@ -150,7 +184,7 @@ export function CreateRequisitionPage() {
                       <button
                         type="button"
                         onClick={() => remove(index)}
-                        className="mb-1 rounded-lg p-2.5 text-danger hover:bg-danger-light"
+                        className="mb-0.5 flex size-11 items-center justify-center rounded-xl text-danger hover:bg-danger-light"
                         aria-label={`ลบรายการที่ ${index + 1}`}
                       >
                         <Trash2 className="size-4" />

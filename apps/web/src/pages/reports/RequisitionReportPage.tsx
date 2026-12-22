@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ClipboardList, ListChecks, Wallet, TrendingUp } from 'lucide-react'
@@ -52,11 +53,8 @@ export function RequisitionReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายงานใบเบิกสินค้า</h1>
-          <p className="text-sm text-text-secondary">สรุปการเบิกสินค้าตามวัตถุดิบ Zone และผู้เบิก</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายงานใบเบิกสินค้า" description="สรุปการเบิกสินค้าตามวัตถุดิบ Zone และผู้เบิก" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>

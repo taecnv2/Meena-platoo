@@ -13,6 +13,7 @@ import { STOCK_STATUS_COLOR, STOCK_STATUS_LABEL } from '@/constants/labels'
 import { formatCurrency, formatQuantity } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { InventoryReportRow } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function InventoryReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
@@ -45,11 +46,8 @@ export function InventoryReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายงานสต๊อก</h1>
-          <p className="text-sm text-text-secondary">สต๊อกคงเหลือ สถานะ และการเคลื่อนไหวของแต่ละวัตถุดิบ</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายงานสต๊อก" description="สต๊อกคงเหลือ สถานะ และการเคลื่อนไหวของแต่ละวัตถุดิบ" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>

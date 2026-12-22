@@ -19,6 +19,7 @@ import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { UserAccount } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const createSchema = z.object({
   username: z.string().min(3, 'อย่างน้อย 3 ตัวอักษร'),
@@ -118,19 +119,19 @@ export function UsersPage() {
       key: 'actions',
       header: '',
       render: (row) => (
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap justify-end gap-1">
           {canUpdate ? (
-            <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-              <Pencil className="inline size-4" /> แก้ไข
+            <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+              <Pencil className="size-4" /> แก้ไข
             </button>
           ) : null}
           {canUpdate ? (
-            <button type="button" className="text-text-secondary hover:underline" onClick={() => setResettingUser(row)}>
-              <KeyRound className="inline size-4" /> รีเซ็ตรหัสผ่าน
+            <button type="button" className="row-action text-text-secondary" onClick={() => setResettingUser(row)}>
+              <KeyRound className="size-4" /> รีเซ็ตรหัสผ่าน
             </button>
           ) : null}
           {canDisable ? (
-            <button type="button" className="text-text-secondary hover:underline" onClick={() => void toggleStatus(row)}>
+            <button type="button" className="row-action text-text-secondary" onClick={() => void toggleStatus(row)}>
               {row.status === 'ACTIVE' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
             </button>
           ) : null}
@@ -141,20 +142,20 @@ export function UsersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">ผู้ใช้งาน</h1>
-          <p className="text-sm text-text-secondary">จัดการผู้ใช้งาน บทบาท และ Zone ที่เข้าถึงได้</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => usersApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่มผู้ใช้งาน
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="ผู้ใช้งาน"
+        description="จัดการผู้ใช้งาน บทบาท และ Zone ที่เข้าถึงได้"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => usersApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มผู้ใช้งาน
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <DataTable columns={columns} rows={users ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีผู้ใช้งาน" />
 

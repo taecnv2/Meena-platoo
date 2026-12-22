@@ -16,6 +16,7 @@ import { REQUISITION_STATUS_COLOR, REQUISITION_STATUS_LABEL } from '@/constants/
 import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { REQUISITION_STATUSES, type Requisition, type RequisitionStatus } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function RequisitionsListPage() {
   const canCreate = usePermission(PERMISSIONS.REQUISITION_CREATE)
@@ -59,32 +60,32 @@ export function RequisitionsListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายการใบเบิก</h1>
-          <p className="text-sm text-text-secondary">ใบเบิกวัตถุดิบทั้งหมดที่คุณมีสิทธิ์เข้าถึง</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? (
-            <ExportButton
-              onExport={(format) =>
-                requisitionsApi.exportFile(format, {
-                  status: statusFilter || undefined,
-                  dateFrom: dateRange.dateFrom ?? undefined,
-                  dateTo: dateRange.dateTo ?? undefined,
-                })
-              }
-            />
-          ) : null}
-          {canCreate ? (
-            <Link to="/requisitions/new">
-              <Button>
-                <Plus className="size-4" /> สร้างใบเบิก
-              </Button>
-            </Link>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="รายการใบเบิก"
+        description="ใบเบิกวัตถุดิบทั้งหมดที่คุณมีสิทธิ์เข้าถึง"
+        actions={
+          <>
+            {canExport ? (
+              <ExportButton
+                onExport={(format) =>
+                  requisitionsApi.exportFile(format, {
+                    status: statusFilter || undefined,
+                    dateFrom: dateRange.dateFrom ?? undefined,
+                    dateTo: dateRange.dateTo ?? undefined,
+                  })
+                }
+              />
+            ) : null}
+            {canCreate ? (
+              <Link to="/requisitions/new">
+                <Button>
+                  <Plus className="size-4" /> สร้างใบเบิก
+                </Button>
+              </Link>
+            ) : null}
+          </>
+        }
+      />
 
       <div className="max-w-xs">
         <Select

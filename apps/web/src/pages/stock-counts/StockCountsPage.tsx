@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useForm, useWatch, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
@@ -151,7 +152,7 @@ export function StockCountsPage() {
       header: '',
       render: (row) =>
         canApprove && row.status === 'PENDING_APPROVAL' ? (
-          <button type="button" className="text-primary hover:underline" onClick={() => setApproving(row)}>
+          <button type="button" className="row-action text-primary" onClick={() => setApproving(row)}>
             <CheckCircle2 className="inline size-4" /> อนุมัติ
           </button>
         ) : null,
@@ -160,20 +161,20 @@ export function StockCountsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">ตรวจนับสต๊อก</h1>
-          <p className="text-sm text-text-secondary">บันทึกและอนุมัติการตรวจนับสต๊อก</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => stockCountsApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> ตรวจนับใหม่
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="ตรวจนับสต๊อก"
+        description="บันทึกและอนุมัติการตรวจนับสต๊อก"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => stockCountsApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> ตรวจนับใหม่
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <DataTable columns={columns} rows={stockCounts ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีรายการตรวจนับ" />
 
@@ -253,7 +254,7 @@ function CountItemRow({ index, control, register, errors, ingredients, ingredien
             {...register(`items.${index}.ingredientId`)}
           />
         </div>
-        <button type="button" onClick={onRemove} className="mb-2.5 p-2 text-danger" aria-label="ลบรายการ">
+        <button type="button" onClick={onRemove} className="mb-0.5 flex size-11 items-center justify-center rounded-xl text-danger hover:bg-danger-light" aria-label="ลบรายการ">
           <Trash2 className="size-4" />
         </button>
       </div>

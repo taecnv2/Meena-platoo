@@ -17,6 +17,7 @@ import { WASTE_REASON_LABEL } from '@/constants/labels'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { WasteReportIngredientRow, WasteReportReasonRow, WasteReportZoneRow } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function WasteReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
@@ -54,11 +55,8 @@ export function WasteReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายงานของเสีย</h1>
-          <p className="text-sm text-text-secondary">สรุปของเสียที่อนุมัติแล้วตามสาเหตุ Zone และวัตถุดิบ</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายงานของเสีย" description="สรุปของเสียที่อนุมัติแล้วตามสาเหตุ Zone และวัตถุดิบ" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>

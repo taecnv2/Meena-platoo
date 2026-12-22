@@ -19,6 +19,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { ZONE_TYPE_LABEL } from '@/constants/labels'
 import { WAREHOUSE_ZONE_CODE } from '@/constants/zones'
 import { ZONE_TYPES, type Zone, type ZoneType } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   name: z.string().min(1, 'กรุณากรอกชื่อ'),
@@ -109,14 +110,14 @@ export function ZonesPage() {
       key: 'actions',
       header: '',
       render: (row) => (
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap justify-end gap-1">
           {canUpdate ? (
-            <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-              <Pencil className="inline size-4" /> แก้ไข
+            <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+              <Pencil className="size-4" /> แก้ไข
             </button>
           ) : null}
           {canDisable ? (
-            <button type="button" className="text-text-secondary hover:underline" onClick={() => void toggleStatus(row)}>
+            <button type="button" className="row-action text-text-secondary" onClick={() => void toggleStatus(row)}>
               {row.status === 'ACTIVE' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
             </button>
           ) : null}
@@ -127,20 +128,20 @@ export function ZonesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">Zone</h1>
-          <p className="text-sm text-text-secondary">จัดการโซนของร้าน (สามารถเพิ่มโซนใหม่ได้ตามต้องการ)</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => zonesApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่ม Zone
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="Zone"
+        description="จัดการโซนของร้าน (สามารถเพิ่มโซนใหม่ได้ตามต้องการ)"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => zonesApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่ม Zone
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มี Zone" />
 

@@ -24,6 +24,7 @@ import { formatCurrency, formatNumber } from '@/utils/format'
 import type { ExcelColumn } from '@/utils/excel'
 import type { Ingredient, Unit } from '@/types/entities'
 import { BaseUnitChangeModal } from './components/BaseUnitChangeModal'
+import { PageHeader } from '@/components/PageHeader'
 
 /** Optional number field: blank is fine, anything else must be a number that is not negative. */
 const nonNegative = z.coerce
@@ -265,8 +266,8 @@ export function IngredientsPage() {
             key: 'actions',
             header: '',
             render: (row: Ingredient) => (
-              <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-                <Pencil className="inline size-4" /> แก้ไข
+              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+                <Pencil className="size-4" /> แก้ไข
               </button>
             ),
           } satisfies DataTableColumn<Ingredient>,
@@ -276,33 +277,33 @@ export function IngredientsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">วัตถุดิบ</h1>
-          <p className="text-sm text-text-secondary">จัดการข้อมูลวัตถุดิบทั้งหมด</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canImport ? (
-            <Link
-              to="/master-data/import"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-medium text-text-primary hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <Upload className="size-4" aria-hidden /> นำเข้าจาก Excel
-            </Link>
-          ) : null}
-          {canExport ? (
-            <>
-              <ExportButton onExport={(format) => ingredientsApi.exportFile(format)} />
-              <ExcelExportButton fileName="วัตถุดิบ" columns={exportColumns} rows={filteredRows} label="Excel (แก้แล้วนำเข้ากลับได้)" />
-            </>
-          ) : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่มวัตถุดิบ
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="วัตถุดิบ"
+        description="จัดการข้อมูลวัตถุดิบทั้งหมด"
+        actions={
+          <>
+            {canImport ? (
+              <Link
+                to="/master-data/import"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-medium text-text-primary hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Upload className="size-4" aria-hidden /> นำเข้าจาก Excel
+              </Link>
+            ) : null}
+            {canExport ? (
+              <>
+                <ExportButton onExport={(format) => ingredientsApi.exportFile(format)} />
+                <ExcelExportButton fileName="วัตถุดิบ" columns={exportColumns} rows={filteredRows} label="Excel (แก้แล้วนำเข้ากลับได้)" />
+              </>
+            ) : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มวัตถุดิบ
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full sm:w-64">
@@ -426,7 +427,7 @@ export function IngredientsPage() {
                   <button
                     type="button"
                     onClick={() => removeConversion(index)}
-                    className="mt-7 rounded-lg p-2 text-danger hover:bg-danger-light"
+                    className="mt-6 flex size-11 shrink-0 items-center justify-center rounded-xl text-danger hover:bg-danger-light"
                     aria-label={`ลบหน่วยแพ็คแถวที่ ${index + 1}`}
                   >
                     <Trash2 className="size-4" />

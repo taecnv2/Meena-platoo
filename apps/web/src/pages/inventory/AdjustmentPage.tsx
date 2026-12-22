@@ -17,6 +17,7 @@ import { Card, CardBody } from '@/components/Card'
 import { useToast } from '@/components/Toast'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { useResetUnitOnIngredientChange } from './components/inventoryFormat'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
@@ -75,10 +76,7 @@ export function AdjustmentPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">ปรับปรุงสต๊อก</h1>
-        <p className="text-sm text-text-secondary">ปรับเพิ่ม/ลดจำนวนสต๊อกพร้อมระบุเหตุผล (กรอกจำนวนติดลบเพื่อปรับลด)</p>
-      </div>
+      <PageHeader title="ปรับปรุงสต๊อก" description="ปรับเพิ่ม/ลดจำนวนสต๊อกพร้อมระบุเหตุผล (กรอกจำนวนติดลบเพื่อปรับลด)" />
       <Card className="max-w-lg">
         <CardBody>
           <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
@@ -100,6 +98,7 @@ export function AdjustmentPage() {
               <Input
                 label="จำนวนที่ปรับ (+/-)"
                 type="number"
+                inputMode="text"
                 step="0.01"
                 hint="ค่าบวก = ปรับเพิ่ม, ค่าลบ = ปรับลด"
                 error={errors.quantityDelta?.message}

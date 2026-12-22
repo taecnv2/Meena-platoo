@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -113,10 +114,7 @@ export function StockOutPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">จ่ายสินค้า</h1>
-        <p className="text-sm text-text-secondary">บันทึกการจ่ายวัตถุดิบออกจากสต๊อก เลือกหน่วยที่จ่ายจริงได้ ระบบจะแปลงเป็นหน่วยหลักให้</p>
-      </div>
+      <PageHeader title="จ่ายสินค้า" description="บันทึกการจ่ายวัตถุดิบออกจากสต๊อก เลือกหน่วยที่จ่ายจริงได้ ระบบจะแปลงเป็นหน่วยหลักให้" />
       <Card className="max-w-lg">
         <CardBody>
           <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
