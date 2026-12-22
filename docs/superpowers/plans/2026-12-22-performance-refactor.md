@@ -94,21 +94,21 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `npm run test --workspace apps/web`, `npm run test:integration` และ `npm run bench` (workspace api), `startReplSet(): Promise<{ uri: string; stop(): Promise<void> }>`
 
-- [ ] เพิ่ม Vitest แล้วเขียน test ของ `utils/units.ts`, `utils/dateRange.ts`, `planPick.ts`, `features/scan/barcode.ts` ตามพฤติกรรมปัจจุบัน (ยกเว้น `dateRange.ts` ทุกไฟล์มีตรรกะคู่ขนานกับ API)
-- [ ] ใช้ `MongoMemoryReplSet` (transaction ต้องเป็น replica set) แทน e2e "Hello World" ด้วย test: login แล้ว `GET /api/zones` ได้ `{ success: true, data: [...] }`, ไม่มี token ได้ 401
-- [ ] `bench-reads.ts` สร้าง 205 วัตถุดิบ, 6 โซน, 200,000 movements ในฐานข้อมูลชั่วคราวเท่านั้น แล้วพิมพ์ p50/p95 และ `totalDocsExamined` ของ overview, dashboard owner, insights, ledger, รายการ movements บันทึกผลลงท้ายเอกสารนี้
-- [ ] CI บน pull request ด้วย Node 22: ESLint แบบไม่ `--fix`, oxlint, type check, unit test (รัน API ทั้งที่ `TZ=UTC` และ `TZ=Asia/Bangkok`), integration test, build ทั้งสองแอป, เช็กขนาด bundle
-- [ ] ตรวจว่า prod บีบอัด JSON แล้วหรือยังจาก header `content-encoding` ของ `/api/...` ผ่าน Vercel ถ้ายัง ให้เปิดงานแยก
+- [x] เพิ่ม Vitest แล้วเขียน test ของ `utils/units.ts`, `utils/dateRange.ts`, `planPick.ts`, `features/scan/barcode.ts` ตามพฤติกรรมปัจจุบัน (ยกเว้น `dateRange.ts` ทุกไฟล์มีตรรกะคู่ขนานกับ API)
+- [x] ใช้ `MongoMemoryReplSet` (transaction ต้องเป็น replica set) แทน e2e "Hello World" ด้วย test: login แล้ว `GET /api/zones` ได้ `{ success: true, data: [...] }`, ไม่มี token ได้ 401
+- [x] `bench-reads.ts` สร้าง 205 วัตถุดิบ, 6 โซน, 200,000 movements ในฐานข้อมูลชั่วคราวเท่านั้น แล้วพิมพ์ p50/p95 และ `totalDocsExamined` ของ overview, dashboard owner, insights, ledger, รายการ movements บันทึกผลลงท้ายเอกสารนี้
+- [x] CI บน pull request ด้วย Node 22: ESLint แบบไม่ `--fix`, oxlint, type check, unit test (รัน API ทั้งที่ `TZ=UTC` และ `TZ=Asia/Bangkok`), integration test, build ทั้งสองแอป, เช็กขนาด bundle
+- [x] ตรวจว่า prod บีบอัด JSON แล้วหรือยังจาก header `content-encoding` ของ `/api/...` ผ่าน Vercel ถ้ายัง ให้เปิดงานแยก
 
 ### Task 2: อนุมัติ/จ่าย/รับ เป็น atomic
 
 **Files:** Modify `waste/waste.service.ts` (`approve`, `reject`), `requisitions/requisitions.service.ts` (`approve`, `reject`, `cancel`, `fulfill`), `purchasing/purchasing.service.ts` (`receive`) · Test `apps/api/test/integration/concurrent-approvals.spec.ts`
 
-- [ ] เขียน test ให้ fail ก่อน: สต๊อก 10, ของเสีย 3, `Promise.allSettled([approve, approve])` คาดว่าสำเร็จ 1, `ConflictException` 1, คงเหลือ 7, movement `WASTE` 1 แถว ทำแบบเดียวกันกับ `fulfill` และ `receive`
-- [ ] เพิ่ม test: บังคับให้การบันทึกสถานะล้ม แล้วสต๊อกและ movement ต้องไม่เปลี่ยน
-- [ ] ของเสีย: `updateOne({ _id, status: 'PENDING_APPROVAL' }, ..., { session })` เป็นคำสั่งแรกใน transaction ถ้า `modifiedCount !== 1` โยน `ConflictException('รายการนี้ถูกจัดการไปแล้ว กรุณาโหลดหน้าใหม่')`
-- [ ] PO และใบเบิก: อ่านเอกสารใหม่ด้วย `session` ใน callback, ตรวจจำนวนคงเหลือ, คำนวณยอด, `save({ session })` ในรอบเดียว (retry จึงอ่านค่าใหม่ ไม่บวกซ้ำ) ใบเบิกใช้ `inSameTransaction` ของ `executeTransfer` ที่มีอยู่
-- [ ] audit และ notification ทำหลัง commit เท่านั้น รัน unit + integration test ให้ผ่าน
+- [x] เขียน test ให้ fail ก่อน: สต๊อก 10, ของเสีย 3, `Promise.allSettled([approve, approve])` คาดว่าสำเร็จ 1, `ConflictException` 1, คงเหลือ 7, movement `WASTE` 1 แถว ทำแบบเดียวกันกับ `fulfill` และ `receive`
+- [x] เพิ่ม test: บังคับให้การบันทึกสถานะล้ม แล้วสต๊อกและ movement ต้องไม่เปลี่ยน
+- [x] ของเสีย: `updateOne({ _id, status: 'PENDING_APPROVAL' }, ..., { session })` เป็นคำสั่งแรกใน transaction ถ้า `modifiedCount !== 1` โยน `ConflictException('รายการนี้ถูกจัดการไปแล้ว กรุณาโหลดหน้าใหม่')`
+- [x] PO และใบเบิก: อ่านเอกสารใหม่ด้วย `session` ใน callback, ตรวจจำนวนคงเหลือ, คำนวณยอด, `save({ session })` ในรอบเดียว (retry จึงอ่านค่าใหม่ ไม่บวกซ้ำ) ใบเบิกใช้ `inSameTransaction` ของ `executeTransfer` ที่มีอยู่
+- [x] audit และ notification ทำหลัง commit เท่านั้น รัน unit + integration test ให้ผ่าน
 
 ### Task 3: เวลาไทยที่เดียวทั้งระบบ
 
@@ -116,9 +116,9 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `BUSINESS_TIME_ZONE = 'Asia/Bangkok'`, `endOfBusinessDate(date: string): Date`, `startOfBusinessWeek(date: string): string` (เริ่มวันจันทร์) โดย `buildDateRangeQuery` คง signature เดิม
 
-- [ ] test ที่ `TZ=UTC`: `buildDateRangeQuery('2026-12-22', '2026-12-22')` = `2026-12-21T17:00:00.000Z` ถึง `2026-12-22T16:59:59.999Z`, movement ที่ `2026-12-21T18:00Z` อยู่วันที่ 22, เลขที่เอกสารที่ `2026-12-31T18:00Z` เป็นปี 2027
-- [ ] แทน `getFullYear/getMonth/getDate/setHours` และ `resolvedOptions().timeZone` ในไฟล์ข้างต้นด้วย helper และใส่ `timeZone` ใน formatter ของ export
-- [ ] test ว่ายอดรวม `/reports/cost` เท่ากับ `/reports/cost-breakdown` ในช่วงเดียวกัน
+- [x] test ที่ `TZ=UTC`: `buildDateRangeQuery('2026-12-22', '2026-12-22')` = `2026-12-21T17:00:00.000Z` ถึง `2026-12-22T16:59:59.999Z`, movement ที่ `2026-12-21T18:00Z` อยู่วันที่ 22, เลขที่เอกสารที่ `2026-12-31T18:00Z` เป็นปี 2027
+- [x] แทน `getFullYear/getMonth/getDate/setHours` และ `resolvedOptions().timeZone` ในไฟล์ข้างต้นด้วย helper และใส่ `timeZone` ใน formatter ของ export
+- [x] test ว่ายอดรวม `/reports/cost` เท่ากับ `/reports/cost-breakdown` ในช่วงเดียวกัน
 - [ ] เทียบรายงานก่อน/หลังบน dev แล้วแจ้งร้านว่าตัวเลขย้อนหลังอาจเลื่อนข้ามวัน (ข้อมูลดิบไม่เปลี่ยน)
 
 ### Task 4: Zone scope ของรายงาน
@@ -138,11 +138,11 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `lazyPage(load: () => Promise<Record<string, ComponentType>>, name: string)`
 
-- [ ] ทุกหน้าเป็น lazy ยกเว้น `LoginPage`, `HomePage`, `NotFoundPage` วาง `Suspense` รอบ outlet เพื่อให้เมนูไม่หายระหว่างโหลด
-- [ ] ฟัง `vite:preloadError` แล้ว reload หนึ่งครั้ง (จำใน `sessionStorage` กันวนซ้ำ) เพราะ `vercel.json` ส่ง `index.html` กลับมาแทน chunk เก่าที่หายไป
-- [ ] โหลดล่วงหน้าเมื่อ hover/focus เมนู และโหลดหน้าใน `QUICK_ACTIONS` ที่ผู้ใช้มีสิทธิ์ตอนเครื่องว่าง
-- [ ] `check-bundle.mjs` รวม gzip ของ script และ modulepreload ใน `dist/index.html` เกิน 180 kB ให้ exit 1
-- [ ] เปิดทุก route ใน browser pane ทั้ง desktop และมือถือ console ต้องไม่มี error
+- [x] ทุกหน้าเป็น lazy ยกเว้น `LoginPage`, `HomePage`, `NotFoundPage` วาง `Suspense` รอบ outlet เพื่อให้เมนูไม่หายระหว่างโหลด
+- [x] ฟัง `vite:preloadError` แล้ว reload หนึ่งครั้ง (จำใน `sessionStorage` กันวนซ้ำ) เพราะ `vercel.json` ส่ง `index.html` กลับมาแทน chunk เก่าที่หายไป
+- [x] โหลดล่วงหน้าเมื่อ hover/focus เมนู และโหลดหน้าใน `QUICK_ACTIONS` ที่ผู้ใช้มีสิทธิ์ตอนเครื่องว่าง
+- [x] `check-bundle.mjs` รวม gzip ของ script และ modulepreload ใน `dist/index.html` เกิน 180 kB ให้ exit 1
+- [x] เปิดทุก route ใน browser pane ทั้ง desktop และมือถือ console ต้องไม่มี error
 
 ### Task 6: Cache และ invalidation ที่เดียว
 
@@ -160,8 +160,8 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `GET /dashboard/pending` คืน `{ requisitions, purchaseOrders, waste, stockCounts }` สิทธิ์ `dashboard.read` เท่าเดิม
 
-- [ ] test ว่าตัวเลขเท่ากับ `operations.pending` ของ `/dashboard/owner` และเรียกแค่ 4 `countDocuments`
-- [ ] เมนูใช้ endpoint ใหม่ทุก 60 วิ, invalidate ผ่าน `invalidateAfter`, `/dashboard/owner` เรียกเฉพาะหน้า Dashboard
+- [x] test ว่าตัวเลขเท่ากับ `operations.pending` ของ `/dashboard/owner` และเรียกแค่ 4 `countDocuments`
+- [x] เมนูใช้ endpoint ใหม่ทุก 60 วิ, invalidate ผ่าน `invalidateAfter`, `/dashboard/owner` เรียกเฉพาะหน้า Dashboard
 
 ### Task 8: เลิก query ทีละรายการ
 
@@ -169,19 +169,19 @@ Task 5 ไม่ขึ้นกับงานอื่นและเห็น�
 
 **Produces:** `findManyWithUnit(ids: string[]): Promise<Map<string, IngredientWithUnit>>`, `resolveQuantities(items: Array<{ ingredientId: string; quantity: number; unitId?: string | null }>): Promise<ResolvedQuantity[]>` (ลำดับตรงกับ input)
 
-- [ ] test ว่า `resolveQuantities` ให้ผลเท่ากับ `resolveQuantity` ทีละตัว ทั้งหน่วยหลัก, แพ็ก, กรัม/กิโล, วัตถุดิบซ้ำ และ error ภาษาไทยเดิมเมื่อไม่พบ
-- [ ] test ว่า 205 รายการใช้ query ไม่เกิน 5 ครั้งใน `StockCountsService.create`
-- [ ] แปลง 5 service และเปลี่ยน `notifyStockRunningLow` ให้รวมยอดทุกวัตถุดิบด้วย aggregation เดียว
-- [ ] คงการเขียนใน transaction เป็นลำดับ (`for ... await`) เพราะ session เดียวรันขนานไม่ได้
+- [x] test ว่า `resolveQuantities` ให้ผลเท่ากับ `resolveQuantity` ทีละตัว ทั้งหน่วยหลัก, แพ็ก, กรัม/กิโล, วัตถุดิบซ้ำ และ error ภาษาไทยเดิมเมื่อไม่พบ
+- [x] test ว่า 205 รายการใช้ query ไม่เกิน 5 ครั้งใน `StockCountsService.create`
+- [x] แปลง 5 service และเปลี่ยน `notifyStockRunningLow` ให้รวมยอดทุกวัตถุดิบด้วย aggregation เดียว
+- [x] คงการเขียนใน transaction เป็นลำดับ (`for ... await`) เพราะ session เดียวรันขนานไม่ได้
 
 ### Task 9: Index และ overview
 
 **Files:** Modify `stock-movements/schemas/stock-movement.schema.ts`, schema ของ transfers, waste, requisitions, purchasing, stock-counts, `inventory/stock-overview.service.ts`, `insights/ingredient-insight.service.ts` · Create `apps/api/scripts/sync-indexes.mjs`
 
-- [ ] เพิ่ม `{ createdAt: -1 }` ให้ collection ที่รายการรวมเรียงด้วยวันที่อย่างเดียว ยืนยันด้วย `explain` ใน bench ว่าไม่เป็น `COLLSCAN` ตัวไหนไม่ช่วยให้ตัดออก
-- [ ] ถอด index เดี่ยวที่ซ้ำ 4 ตัวออกจาก schema `stockMovements` script มี `--dry-run` เป็นค่าเริ่มต้นและแสดงชื่อ index ก่อนลบ (Mongoose สร้าง index ใหม่เองแต่ไม่ลบของเก่า)
-- [ ] `getOverview(options: { zoneIds?: string[]; ingredientIds?: string[] })` กรองตั้งแต่ `$match` แล้วให้หน้ารายละเอียดวัตถุดิบส่ง id เดียว
-- [ ] วัดที่ 200,000 movements ถ้า p95 ยังเกิน 300 ms จึงเก็บ `ZoneStock.lastMovedAt` และราคาซื้อล่าสุดบน `Ingredient` โดยเขียนใน transaction เดิม พร้อม script backfill ถ้าผ่านเป้าแล้ว **ไม่ต้องทำ**
+- [x] เพิ่ม `{ createdAt: -1 }` ให้ collection ที่รายการรวมเรียงด้วยวันที่อย่างเดียว ยืนยันด้วย `explain` ใน bench ว่าไม่เป็น `COLLSCAN` ตัวไหนไม่ช่วยให้ตัดออก
+- [x] ถอด index เดี่ยวที่ซ้ำ 4 ตัวออกจาก schema `stockMovements` script มี `--dry-run` เป็นค่าเริ่มต้นและแสดงชื่อ index ก่อนลบ (Mongoose สร้าง index ใหม่เองแต่ไม่ลบของเก่า)
+- [x] `getOverview(options: { zoneIds?: string[]; ingredientIds?: string[] })` กรองตั้งแต่ `$match` แล้วให้หน้ารายละเอียดวัตถุดิบส่ง id เดียว
+- [x] วัดที่ 200,000 movements ถ้า p95 ยังเกิน 300 ms จึงเก็บ `ZoneStock.lastMovedAt` และราคาซื้อล่าสุดบน `Ingredient` โดยเขียนใน transaction เดิม พร้อม script backfill ถ้าผ่านเป้าแล้ว **ไม่ต้องทำ**
 
 ### Task 10: ตารางและมือถือ
 

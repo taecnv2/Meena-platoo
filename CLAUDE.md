@@ -27,7 +27,8 @@ Inside `apps/api`:
 npm run start:dev      # watch mode
 npm run test           # jest unit tests (*.spec.ts, colocated in src/)
 npm run test -- inventory.service   # run a single test file by name pattern
-npm run test:e2e       # jest e2e (test/*.e2e-spec.ts, separate config)
+npm run test:integration   # whole app on an in-memory MongoDB replica set (test/integration/*.int-spec.ts)
+npm run bench          # times the heaviest reads on 200,000 synthetic movements, in memory
 npm run test:cov
 npm run lint           # eslint --fix
 npm run seed           # ts-node src/database/seed.ts
@@ -39,13 +40,35 @@ Inside `apps/web`:
 npm run dev
 npm run build           # tsc -b && vite build
 npm run lint             # oxlint
+npm run test             # vitest (*.test.ts next to the code)
+npm run check:bundle     # after a build: fails when first-load JS passes 180 kB gzip
 ```
 
-There is no root-level test runner — run tests from within `apps/api`.
+There is no root-level test runner — run tests from within `apps/api` or `apps/web`. `.github/workflows/ci.yml` runs all of them on pull requests, the API's in both UTC and Bangkok time.
 
 Use Node ≥ 22 (`engines`); `oxlint` and `vite build` fail on Node 20. If `vite build`/`oxlint` report a missing native binding (lockfile created on another OS), run `npm install --no-save @rolldown/binding-<platform> @oxlint/binding-<platform>` with the versions the installed `rolldown`/`oxlint` expect.
 
 End-user documentation (Thai) lives in `docs/USER_GUIDE.md` — update it when a user-facing flow changes, along with the matching help-chat article in `apps/api/src/help/articles/`.
+
+## Engineering rules
+
+Both apps:
+
+- Refactors change no behavior, response or look. A bug fix is its own commit, with a test that failed first.
+- Look in `common/` (api) or `components/`, `hooks/`, `utils/` (web) before writing a helper. Extract on the third copy, not the first, and prefer small typed helpers to generic frameworks.
+- A performance change comes with a before/after number from `npm run bench` or `npm run check:bundle`.
+
+API:
+
+- A document's status and the stock it moves change in the same transaction. Read the document again inside the callback with the session (MongoDB may run it twice), save it with `saveOrConflict`, and audit/notify after commit. Waste, requisitions and purchase orders have `optimisticConcurrency`: a query update that decides something on them must `$inc: { __v: 1 }`.
+- Never use the server's local time (`getFullYear`, `getMonth`...; ESLint refuses it). Use `common/utils/business-date.util.ts` and `buildDateRangeQuery`, and give every `$dateToString` `timezone: BUSINESS_TIME_ZONE`.
+- No query per item: load lists with `findManyWithUnit` / `resolveQuantities`. Writes in one session stay sequential.
+- A read must not scan all of `stockMovements`: bound it by date or ingredient and check the documents read with `npm run bench`. A single-field index that starts a longer one is redundant.
+- What is polled returns only what the poller shows (`GET /dashboard/pending` for the menu badges).
+
+Web:
+
+- Pages are listed in `src/app/pages.ts` with `lazyPage` and routed as `<Pages.X />`; never import a page statically. Import a heavy library only from the page that needs it.
 
 ## Architecture
 
