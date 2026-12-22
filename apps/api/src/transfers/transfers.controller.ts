@@ -16,12 +16,13 @@ import type { RequestUser } from '../common/types/authenticated-request';
 import { ExportService, type ExportFormat } from '../export/export.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { Ingredient } from '../ingredients/schemas/ingredient.schema';
+import { UsersService } from '../users/users.service';
 import { ZonesService } from '../zones/zones.service';
 import { Zone } from '../zones/schemas/zone.schema';
 import { CreateTransferDto } from './dto/create-transfer.dto';
 import { buildTransferExportColumns } from './transfer-export.columns';
 import { Transfer } from './schemas/transfer.schema';
-import { TransfersService } from './transfers.service';
+import { TransfersService, type TransferWithCost } from './transfers.service';
 
 /** `findAll()` return types drop `_id` from their declared signature even though `.lean()`
  * results always carry it -- see the same pattern in reports.service.ts. */
@@ -33,6 +34,7 @@ export class TransfersController {
     private readonly transfersService: TransfersService,
     private readonly ingredientsService: IngredientsService,
     private readonly zonesService: ZonesService,
+    private readonly usersService: UsersService,
     private readonly exportService: ExportService,
   ) {}
 
@@ -42,7 +44,7 @@ export class TransfersController {
     @CurrentUser() user: RequestUser,
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
-  ): Promise<Transfer[]> {
+  ): Promise<TransferWithCost[]> {
     return this.transfersService.findAll({
       zoneIds: user.isSuperScope ? undefined : user.zoneIds,
       dateFrom,
@@ -58,7 +60,7 @@ export class TransfersController {
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
   ): Promise<StreamableFile> {
-    const [rows, zones, ingredients] = await Promise.all([
+    const [rows, zones, ingredients, userNames] = await Promise.all([
       this.transfersService.findAll({
         zoneIds: user.isSuperScope ? undefined : user.zoneIds,
         dateFrom,
@@ -67,6 +69,7 @@ export class TransfersController {
       }),
       this.zonesService.findAll(),
       this.ingredientsService.findAll(),
+      this.usersService.findNames(),
     ]);
     const zoneMap = new Map(
       (zones as Array<WithId<Zone>>).map((z) => [z._id.toString(), z.name]),
@@ -79,8 +82,12 @@ export class TransfersController {
     );
     const buffer = await this.exportService.toFile(
       format,
-      rows as Array<Transfer & { createdAt: Date }>,
-      buildTransferExportColumns(zoneMap, ingredientMap),
+      rows as Array<TransferWithCost & { createdAt: Date }>,
+      buildTransferExportColumns(
+        zoneMap,
+        ingredientMap,
+        new Map(userNames.map((u) => [u._id, u.name])),
+      ),
       {
         title: 'การโอนสินค้า',
         generatedAt: new Date(),

@@ -34,7 +34,11 @@ const USAGE_TYPES: MovementType[] = [
 export interface StockOverviewRow {
   ingredientId: string;
   /** Zones the caller may see that hold this ingredient. */
-  zones: Array<{ zoneId: string; quantity: number }>;
+  zones: Array<{
+    zoneId: string;
+    quantity: number;
+    lastMovedAt: Date | null;
+  }>;
   /** Sum of `zones` (the whole restaurant for an all-zone user). */
   quantity: number;
   value: number;
@@ -49,6 +53,8 @@ export interface StockOverviewRow {
   isIdle: boolean;
   /** False when it was never received into any zone. */
   isStocked: boolean;
+  /** Latest movement in the caller's zones; null when nothing ever moved there. */
+  lastMovedAt: Date | null;
   /** Price per base unit the last time it was bought. */
   lastPurchaseCost: number | null;
 }
@@ -76,69 +82,87 @@ export class StockOverviewService {
   async getOverview(zoneIds?: string[]): Promise<StockOverview> {
     const now = new Date();
     const from = new Date(now.getTime() - USAGE_WINDOW_DAYS * DAY_MS);
-    const [ingredients, balances, activity, purchases, firstMovement, units] =
-      await Promise.all([
-        this.ingredientsService.findAll() as Promise<
-          Array<Ingredient & { _id: Types.ObjectId }>
-        >,
-        this.zoneStockModel.find().lean(),
-        this.movementModel.aggregate<{
-          _id: { ingredientId: Types.ObjectId; unit: string };
-          used: number;
-          wasted: number;
-        }>([
-          { $match: { createdAt: { $gte: from } } },
-          {
-            $group: {
-              _id: { ingredientId: '$ingredientId', unit: '$unit' },
-              used: {
-                $sum: {
-                  $switch: {
-                    branches: [
-                      {
-                        case: { $in: ['$movementType', USAGE_TYPES] },
-                        then: '$quantity',
+    const [
+      ingredients,
+      balances,
+      activity,
+      purchases,
+      firstMovement,
+      units,
+      latest,
+    ] = await Promise.all([
+      this.ingredientsService.findAll() as Promise<
+        Array<Ingredient & { _id: Types.ObjectId }>
+      >,
+      this.zoneStockModel.find().lean(),
+      this.movementModel.aggregate<{
+        _id: { ingredientId: Types.ObjectId; unit: string };
+        used: number;
+        wasted: number;
+      }>([
+        { $match: { createdAt: { $gte: from } } },
+        {
+          $group: {
+            _id: { ingredientId: '$ingredientId', unit: '$unit' },
+            used: {
+              $sum: {
+                $switch: {
+                  branches: [
+                    {
+                      case: { $in: ['$movementType', USAGE_TYPES] },
+                      then: '$quantity',
+                    },
+                    {
+                      // A cancelled sales day was never really used.
+                      case: {
+                        $eq: ['$movementType', 'AUTO_DEDUCTION_CANCEL'],
                       },
-                      {
-                        // A cancelled sales day was never really used.
-                        case: {
-                          $eq: ['$movementType', 'AUTO_DEDUCTION_CANCEL'],
-                        },
-                        then: { $multiply: ['$quantity', -1] },
-                      },
-                    ],
-                    default: 0,
-                  },
-                },
-              },
-              wasted: {
-                $sum: {
-                  $cond: [{ $eq: ['$movementType', 'WASTE'] }, '$quantity', 0],
+                      then: { $multiply: ['$quantity', -1] },
+                    },
+                  ],
+                  default: 0,
                 },
               },
             },
-          },
-        ]),
-        this.movementModel.aggregate<{
-          _id: { ingredientId: Types.ObjectId; unit: string };
-          cost: number;
-        }>([
-          { $match: { movementType: 'STOCK_IN', unitCost: { $gt: 0 } } },
-          { $sort: { createdAt: -1 } },
-          {
-            $group: {
-              _id: { ingredientId: '$ingredientId', unit: '$unit' },
-              cost: { $first: '$unitCost' },
+            wasted: {
+              $sum: {
+                $cond: [{ $eq: ['$movementType', 'WASTE'] }, '$quantity', 0],
+              },
             },
           },
-        ]),
-        this.movementModel
-          .findOne()
-          .sort({ _id: 1 })
-          .select('createdAt')
-          .lean<{ createdAt: Date } | null>(),
-        this.unitModel.find().select('code').lean(),
-      ]);
+        },
+      ]),
+      this.movementModel.aggregate<{
+        _id: { ingredientId: Types.ObjectId; unit: string };
+        cost: number;
+      }>([
+        { $match: { movementType: 'STOCK_IN', unitCost: { $gt: 0 } } },
+        { $sort: { createdAt: -1 } },
+        {
+          $group: {
+            _id: { ingredientId: '$ingredientId', unit: '$unit' },
+            cost: { $first: '$unitCost' },
+          },
+        },
+      ]),
+      this.movementModel
+        .findOne()
+        .sort({ _id: 1 })
+        .select('createdAt')
+        .lean<{ createdAt: Date } | null>(),
+      this.unitModel.find().select('code').lean(),
+      this.movementModel.aggregate<{
+        _id: { ingredientId: Types.ObjectId; zoneId: Types.ObjectId };
+        at: Date;
+      }>([
+        {
+          $group: {
+            _id: { ingredientId: '$ingredientId', zoneId: '$zoneId' },
+            at: { $max: '$createdAt' },
+          },
+        },
+      ]),
+    ]);
 
     const startedAt = firstMovement?.createdAt ?? null;
     const usageDays = usageSpanDays(now, startedAt);
@@ -155,6 +179,12 @@ export class StockOverviewService {
     );
     const movedIds = new Set(
       activity.map((row) => row._id.ingredientId.toString()),
+    );
+    const lastMovedAt = new Map(
+      latest.map((row) => [
+        placeKey(row._id.ingredientId.toString(), row._id.zoneId.toString()),
+        row.at,
+      ]),
     );
     const unitCodeById = new Map(
       units.map((unit) => [unit._id.toString(), unit.code]),
@@ -189,7 +219,12 @@ export class StockOverviewService {
       const averageDailyUsage = (usedById.get(key) ?? 0) / usageDays;
       return {
         ingredientId: id,
-        zones: zones.filter((row) => row.quantity > 0),
+        zones: zones
+          .filter((row) => row.quantity > 0)
+          .map((row) => ({
+            ...row,
+            lastMovedAt: lastMovedAt.get(placeKey(id, row.zoneId)) ?? null,
+          })),
         quantity,
         value: Math.round(quantity * ingredient.defaultCost * 100) / 100,
         status: resolveStockStatus(total, ingredient.minimumStock),
@@ -201,6 +236,10 @@ export class StockOverviewService {
         suggestedMinimum: suggestedMinimum(averageDailyUsage),
         isIdle: hasFullWindow && total > 0 && !movedIds.has(id),
         isStocked: everyZone.length > 0,
+        lastMovedAt: zones.reduce<Date | null>((newest, row) => {
+          const at = lastMovedAt.get(placeKey(id, row.zoneId)) ?? null;
+          return at && (!newest || at > newest) ? at : newest;
+        }, null),
         lastPurchaseCost: costById.get(key) ?? null,
       };
     });
@@ -222,6 +261,10 @@ export class StockOverviewService {
 
 function usageKey(id: { ingredientId: Types.ObjectId; unit: string }): string {
   return `${id.ingredientId.toString()}|${id.unit}`;
+}
+
+function placeKey(ingredientId: string, zoneId: string): string {
+  return `${ingredientId}|${zoneId}`;
 }
 
 function sum(rows: Array<{ quantity: number }>): number {

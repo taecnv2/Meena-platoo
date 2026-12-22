@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, QueryFilter, Model } from 'mongoose';
+import { ClientSession, QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import {
   MovementLot,
@@ -78,6 +78,29 @@ export class StockMovementsService {
       { session },
     );
     return doc.toObject();
+  }
+
+  /** Baht value of each transfer, from the cost recorded when the goods moved. */
+  async sumTransferCosts(
+    transferIds: Types.ObjectId[],
+  ): Promise<Map<string, number>> {
+    const rows = await this.movementModel.aggregate<{
+      _id: Types.ObjectId;
+      cost: number;
+    }>([
+      {
+        $match: {
+          referenceId: { $in: transferIds },
+          referenceType: 'TRANSFER',
+          // The incoming half repeats the same goods.
+          movementType: 'TRANSFER_OUT',
+        },
+      },
+      { $group: { _id: '$referenceId', cost: { $sum: '$totalCost' } } },
+    ]);
+    return new Map(
+      rows.map((row) => [row._id.toString(), Math.round(row.cost * 100) / 100]),
+    );
   }
 
   findAll(filter: FindMovementsFilter): Promise<StockMovement[]> {

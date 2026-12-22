@@ -3,6 +3,7 @@ import {
   formatExportDateTime,
   formatExportNumber,
 } from '../export/format.util';
+import type { MovementDocument } from './movement-references.service';
 import type {
   MovementType,
   StockMovement,
@@ -40,7 +41,10 @@ function reasonLabel(reason: string | null): string | null {
 }
 
 /** `timestamps: true` adds `createdAt` at runtime without it being a declared class field. */
-type MovementWithTimestamp = StockMovement & { createdAt: Date };
+type MovementWithTimestamp = StockMovement & {
+  createdAt: Date;
+  document: MovementDocument | null;
+};
 
 /** Transliterated from apps/web/src/pages/inventory/MovementsPage.tsx's `columns` array. */
 export function buildStockMovementExportColumns(
@@ -85,6 +89,17 @@ export function buildStockMovementExportColumns(
           ? `${formatExportNumber(row.inputQuantity)} ${row.inputUnit}`
           : '-',
       align: 'right',
+    },
+    {
+      key: 'value',
+      header: 'มูลค่า (บาท)',
+      value: (row) => (row.totalCost > 0 ? row.totalCost.toFixed(2) : '-'),
+      align: 'right',
+    },
+    {
+      key: 'document',
+      header: 'เอกสารอ้างอิง',
+      value: (row) => row.document?.code ?? row.invoiceNo ?? '-',
     },
     {
       key: 'reason',

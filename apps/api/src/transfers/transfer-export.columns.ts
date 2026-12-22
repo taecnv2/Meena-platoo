@@ -3,7 +3,8 @@ import {
   formatExportDateTime,
   formatExportNumber,
 } from '../export/format.util';
-import type { Transfer, TransferStatus } from './schemas/transfer.schema';
+import type { TransferStatus } from './schemas/transfer.schema';
+import type { TransferWithCost } from './transfers.service';
 
 const STATUS_LABEL: Record<TransferStatus, string> = {
   PENDING: 'รอดำเนินการ',
@@ -12,12 +13,13 @@ const STATUS_LABEL: Record<TransferStatus, string> = {
 };
 
 /** `timestamps: true` adds `createdAt` at runtime without it being a declared class field. */
-type TransferWithTimestamp = Transfer & { createdAt: Date };
+type TransferWithTimestamp = TransferWithCost & { createdAt: Date };
 
 /** Transliterated from apps/web/src/pages/inventory/TransfersPage.tsx's `columns` array. */
 export function buildTransferExportColumns(
   zoneMap: Map<string, string>,
   ingredientMap: Map<string, string>,
+  userMap: Map<string, string>,
 ): Array<ExportColumn<TransferWithTimestamp>> {
   return [
     {
@@ -45,6 +47,17 @@ export function buildTransferExportColumns(
               `${ingredientMap.get(item.ingredientId.toString()) ?? '-'} (${formatExportNumber(item.quantity)} ${item.unit})`,
           )
           .join(', '),
+    },
+    {
+      key: 'value',
+      header: 'มูลค่า (บาท)',
+      value: (row) => (row.totalCost > 0 ? row.totalCost.toFixed(2) : '-'),
+      align: 'right',
+    },
+    {
+      key: 'performedBy',
+      header: 'ผู้โอน',
+      value: (row) => userMap.get(row.performedBy.toString()) ?? '-',
     },
     {
       key: 'status',

@@ -69,6 +69,7 @@ Permission codes follow `resource.action` (e.g. `requisition.approve`) and must 
 - Every stock mutation goes through `InventoryService.increment` / `.decrement`, which atomically updates `ZoneStock` and appends an immutable `StockMovement` record in the same MongoDB transaction (`withTransaction`, via `connection.startSession()`). Movements are never edited after creation.
 - `decrement` uses a conditional `$gte` filter so concurrent operations can't drive stock negative (`plan.md` §40); a failed decrement throws `ConflictException` without writing a movement.
 - **Requisition creation does not move stock** — only approval → fulfillment → the resulting Transfer does (`plan.md` §24, §22 Rule 2/3). Don't conflate the two flows.
+- `GET /stock-movements` adds `document` (the PO, requisition, count, waste, production or sales day behind each row) through `MovementReferencesService`; a new `ReferenceType` with its own document needs a lookup there and an entry in the web's `MovementSource.tsx`. A transfer's baht value comes from its `TRANSFER_OUT` movements, not today's price.
 - When adding a new stock-affecting feature (purchasing receive, waste, stock count adjustment, etc.), route it through `InventoryService.increment`/`decrement` inside `withTransaction` rather than writing to `ZoneStock` directly.
 - `IN_MOVEMENT_TYPES` / `OUT_MOVEMENT_TYPES` in `stock-movements/schemas/stock-movement.schema.ts` are the single source for "adds vs removes stock" — reports and the ledger use them, so a new movement type must be added to one of them.
 
