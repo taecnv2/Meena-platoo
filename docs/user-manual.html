@@ -333,7 +333,7 @@ const FLOWS = [
       `Type a [[รหัสผ่านใหม่|New password]] of at least 8 characters that differs from the old one, and repeat it in [[ยืนยันรหัสผ่านใหม่|Confirm new password]].`,
       `Press [[เปลี่ยนรหัสผ่าน|Change password]]. Owners and managers land on **ภาพรวม** (Dashboard); staff land on **หน้าแรก** (Home: a big Create requisition button, shortcuts and recent requisitions).`,
     ] },
-  next: { th: `ลืมรหัสผ่าน ให้แจ้งเจ้าของร้านเพื่อกด รีเซ็ตรหัสผ่าน ให้ การเข้าระบบค้างไว้ได้ประมาณ 7 วัน เลิกใช้เครื่องส่วนกลางให้กด [[ออกจากระบบ]] (ไอคอนข้างชื่อผู้ใช้ ล่างสุดของเมนูซ้าย บนมือถือกด **เมนู** ที่แถบล่างก่อน)`, en: `Forgot it? Ask the owner to reset it for you. A login stays active for about 7 days. On a shared device, press [[ออกจากระบบ|Log out]] (the icon next to your name at the bottom of the left menu; on a phone open **เมนู** in the bottom bar first) when you finish.` },
+  next: { th: `ลืมรหัสผ่าน ให้แจ้งเจ้าของร้านเพื่อกด รีเซ็ตรหัสผ่าน ให้ ใส่ผิดเกิน 10 ครั้ง ระบบพักชื่อนั้นไว้ 15 นาที การเข้าระบบค้างไว้ได้ประมาณ 7 วัน เลิกใช้เครื่องส่วนกลางให้กด [[ออกจากระบบ]] (ไอคอนข้างชื่อผู้ใช้ ล่างสุดของเมนูซ้าย บนมือถือกด **เมนู** ที่แถบล่างก่อน)`, en: `Forgot it? Ask the owner to reset it for you. After 10 wrong passwords that username is paused for 15 minutes. A login stays active for about 7 days. On a shared device, press [[ออกจากระบบ|Log out]] (the icon next to your name at the bottom of the left menu; on a phone open **เมนู** in the bottom bar first) when you finish.` },
   links: ['basics', 'users'] },
 
 { id: 'basics', tab: 'user', group: 'start', roles: ROLE_ORDER, perm: '',
@@ -738,7 +738,7 @@ const FLOWS = [
       `Check lines, units, prices and total.`,
       `Press [[อนุมัติ|Approve]] and confirm, or press [[ปฏิเสธ|Reject]], type a [[เหตุผลที่ปฏิเสธ|Rejection reason]] and press [[ยืนยันการปฏิเสธ|Confirm rejection]].`,
     ] },
-  next: { th: `เมื่อของมาส่ง ผู้มีสิทธิ์รับของ (เจ้าของ ผู้จัดการร้าน ผู้จัดการสต๊อก) เปิดใบนี้แล้วกด รับสินค้า`, en: `When the goods arrive, someone allowed to receive (owner, store manager, inventory manager) opens this PO and presses Receive.` },
+  next: { th: `กด [[ส่งให้ Supplier]] เพื่อคัดลอกข้อความ (ไม่มีราคา) หรือดาวน์โหลด PDF (มีราคา) แล้วส่งต่อเอง เมื่อของมาส่ง ผู้มีสิทธิ์รับของ (เจ้าของ ผู้จัดการร้าน ผู้จัดการสต๊อก) เปิดใบนี้แล้วกด รับสินค้า`, en: `Press [[ส่งให้ Supplier|Send to supplier]] to copy a message (no prices) or download a PDF (with prices), then send it yourself. When the goods arrive, someone allowed to receive (owner, store manager, inventory manager) opens this PO and presses Receive.` },
   links: ['po-receive'] },
 
 { id: 'adjust', tab: 'admin', group: 'control', roles: ['O','M','IM'], perm: 'inventory.adjust',
