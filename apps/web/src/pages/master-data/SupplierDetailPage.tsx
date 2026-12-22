@@ -15,6 +15,7 @@ import { useIngredientNames, useSuppliers } from '@/hooks/useMasterData'
 import { usePermission } from '@/hooks/usePermission'
 import { formatShortDate } from '@/utils/calendarDate'
 import { formatCurrency, formatNumber } from '@/utils/format'
+import { SupplierBillsCard } from './components/SupplierBillsCard'
 
 export function SupplierDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
@@ -59,6 +60,7 @@ export function SupplierDetailPage() {
           : `${leadTimeDays.min}-${leadTimeDays.max} วัน แล้วแต่ของ`
         : '-',
     ],
+    ['เครดิต', typeof supplier.creditDays === 'number' ? `${supplier.creditDays} วัน` : 'จ่ายตอนรับของ'],
     ['รหัส', supplier.code],
   ]
 
@@ -103,6 +105,8 @@ export function SupplierDetailPage() {
           }
         />
       </div>
+
+      {canReadOrders ? <SupplierBillsCard supplierId={id} /> : null}
 
       <SectionCard
         title="ของที่ซื้อจากเจ้านี้"

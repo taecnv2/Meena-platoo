@@ -56,6 +56,13 @@ const LABELS: Record<string, string> = {
   consignmentOwner: 'เจ้าของฝากขาย',
   tags: 'แท็ก',
   unitConversions: 'หน่วยแพ็ค',
+  invoiceNo: 'เลขที่บิล',
+  amount: 'จำนวนเงิน',
+  outstanding: 'ค้างจ่าย',
+  billedOn: 'วันที่ในบิล',
+  dueOn: 'ครบกำหนดจ่าย',
+  paidOn: 'วันที่จ่าย',
+  remark: 'หมายเหตุ',
   preferredSupplierId: 'Supplier ประจำ',
   leadTimeDays: 'สั่งแล้วได้ของใน',
   trackExpiry: 'ติดตามวันหมดอายุ',
@@ -82,10 +89,10 @@ const LABELS: Record<string, string> = {
   countRounds: 'รอบตรวจนับ',
 }
 
-const MONEY = new Set(['defaultCost', 'sellingPrice', 'totalAmount'])
+const MONEY = new Set(['defaultCost', 'sellingPrice', 'totalAmount', 'amount', 'outstanding'])
 const PERCENT = new Set(['foodCostTargetPercent', 'priceAlertPercent'])
 const DAYS = new Set(['leadTimeDays', 'shelfLifeDays', 'expiryWarningDays'])
-const DATES = new Set(['expiresOn', 'expectedOn', 'date'])
+const DATES = new Set(['expiresOn', 'expectedOn', 'date', 'billedOn', 'dueOn', 'paidOn'])
 const STOCK_AMOUNTS = new Set(['minimumStock', 'maximumStock', 'quantity'])
 
 const STATUS_LABELS: Record<string, string> = {

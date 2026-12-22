@@ -25,6 +25,20 @@ export type Announcement =
  */
 export const ANNOUNCEMENTS: Announcement[] = [
   {
+    id: '2026-12-23-supplier-bills',
+    date: '2026-12-23',
+    kind: 'new',
+    title: 'จดบิล Supplier และเตือนก่อนครบกำหนดจ่าย',
+    summary: 'เห็นว่าค้างจ่ายใครเท่าไร ครบกำหนดเมื่อไร จ่ายบางส่วนหรือลดหนี้ก็จดได้ ระบบไม่ได้โอนเงินให้',
+    steps: [
+      'ตั้งเครดิตกี่วันที่ ข้อมูลพื้นฐาน > Supplier',
+      'รับของแล้วเปิด จัดซื้อ > บิลและการจ่าย กด ทำบิล',
+      'จ่ายแล้วติ๊กบิล กด บันทึกการจ่าย (ผู้มีสิทธิ์อนุมัติใบสั่งซื้อ)',
+    ],
+    permissions: [PERMISSIONS.PURCHASING_CREATE, PERMISSIONS.PURCHASING_APPROVE],
+    action: { label: 'เปิดหน้าบิล', path: '/purchasing/bills' },
+  },
+  {
     id: '2026-12-23-count-rounds',
     date: '2026-12-23',
     kind: 'changed',

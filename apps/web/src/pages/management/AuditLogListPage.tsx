@@ -26,6 +26,7 @@ const GROUPS: ReadonlyArray<{ value: AuditGroup | 'ALL'; label: string }> = [
   { value: 'ALL', label: 'ทั้งหมด' },
   { value: 'PRICE', label: 'ราคาและขั้นต่ำ' },
   { value: 'STOCK', label: 'สต๊อก' },
+  { value: 'BILLS', label: 'บิลและการจ่าย' },
   { value: 'USERS', label: 'ผู้ใช้และสิทธิ์' },
 ]
 const DAY_MS = 24 * 60 * 60 * 1000

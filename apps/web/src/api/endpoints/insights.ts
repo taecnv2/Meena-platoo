@@ -119,6 +119,8 @@ export interface HomeInsight {
     daysLeft: number | null
     suggestedQuantity: number | null
   }>
+  /** Unpaid bills; null for whoever doesn't record payments, absent from an older API. */
+  bills?: { overdue: { count: number; amount: number }; dueSoon: { count: number; amount: number } } | null
 }
 
 export const insightsApi = {

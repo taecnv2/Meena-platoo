@@ -71,7 +71,61 @@ export interface Supplier {
   phone: string
   email: string
   address: string
+  /** Days after the bill date that payment is due; null or absent = paid on delivery. */
+  creditDays?: number | null
   status: Status
+}
+
+export type BillStatus = 'OPEN' | 'PAID' | 'CANCELLED'
+export type PaymentMethod = 'TRANSFER' | 'CASH' | 'CHEQUE' | 'OTHER'
+
+interface BillEntry {
+  _id: string
+  amount: number
+  recordedBy: string
+  recordedAt: string
+  cancelledAt: string | null
+  cancelledBy: string | null
+  cancelReason: string | null
+}
+
+export interface BillPayment extends BillEntry {
+  /** 'YYYY-MM-DD' */
+  paidOn: string
+  method: PaymentMethod
+  reference: string | null
+}
+
+export interface BillCreditNote extends BillEntry {
+  /** 'YYYY-MM-DD' */
+  issuedOn: string
+  creditNoteNo: string | null
+  reason: string
+}
+
+export interface SupplierBill {
+  _id: string
+  code: string
+  supplierId: string
+  invoiceNo: string | null
+  /** 'YYYY-MM-DD' */
+  billedOn: string
+  /** 'YYYY-MM-DD' */
+  dueOn: string
+  amount: number
+  receiptIds: string[]
+  /** Value of the goods received for this bill. */
+  receivedAmount: number
+  payments: BillPayment[]
+  creditNotes: BillCreditNote[]
+  paidAmount: number
+  creditAmount: number
+  outstanding: number
+  status: BillStatus
+  remark: string | null
+  createdBy: string
+  createdAt: string
+  cancelReason: string | null
 }
 
 /** 1 `unitId` = `factor` x the ingredient's base unit (e.g. 1 ลัง = 12 ขวด). */
@@ -515,6 +569,13 @@ export const AUDIT_ACTIONS = [
   'PRODUCTION_CREATED',
   'DATA_EXPORTED',
   'SUPPLIER_DELETED',
+  'SUPPLIER_BILL_CREATED',
+  'SUPPLIER_BILL_UPDATED',
+  'SUPPLIER_BILL_CANCELLED',
+  'SUPPLIER_BILL_PAID',
+  'SUPPLIER_BILL_PAYMENT_CANCELLED',
+  'SUPPLIER_BILL_CREDITED',
+  'SUPPLIER_BILL_CREDIT_CANCELLED',
   'INGREDIENT_BASE_UNIT_CHANGED',
   'REQUISITION_REVERSED',
   'PURCHASE_SHORTAGE_CLOSED',
@@ -567,6 +628,7 @@ export const NOTIFICATION_TYPES = [
   'STOCK_LOW',
   'STOCK_EXPIRING',
   'REORDER_DUE',
+  'BILL_DUE',
   'PRICE_UP',
   'SALES_SHORTAGE',
 ] as const

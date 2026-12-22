@@ -16,6 +16,8 @@ const AFFECTED = {
     // A receipt re-averages the cost kept on the ingredient.
     'ingredients',
     'prep-recipes',
+    // Goods received wait there for a bill.
+    'supplier-bills',
   ],
   requisitionChanged: ['requisitions', 'dashboard', 'insights'],
   purchaseChanged: ['purchasing', 'procurement', 'dashboard', 'insights'],
@@ -31,7 +33,9 @@ const AFFECTED = {
   categoriesChanged: ['categories'],
   unitsChanged: ['units'],
   zonesChanged: ['zones'],
-  suppliersChanged: ['suppliers'],
+  // Credit days decide whose deliveries wait for a bill.
+  suppliersChanged: ['suppliers', 'supplier-bills'],
+  billsChanged: ['supplier-bills', 'insights'],
   usersChanged: ['users'],
   rolesChanged: ['roles', 'users'],
   lineChanged: ['line'],
