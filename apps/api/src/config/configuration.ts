@@ -12,6 +12,11 @@ export interface AppConfig {
   bcryptSaltRounds: number;
   corsOrigin: string;
   defaultUserPassword: string;
+  help: {
+    /** Enables Claude answers in the help chat; empty = keyword-matched guide answers only. */
+    anthropicApiKey: string;
+    aiModel: string;
+  };
   seed: {
     ownerUsername: string;
     ownerEmail: string;
@@ -35,6 +40,10 @@ export default (): AppConfig => ({
   bcryptSaltRounds: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? '10', 10),
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
   defaultUserPassword: process.env.DEFAULT_USER_PASSWORD ?? 'Meena1234!',
+  help: {
+    anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? '',
+    aiModel: process.env.HELP_AI_MODEL ?? 'claude-opus-5-5',
+  },
   seed: {
     ownerUsername: process.env.SEED_OWNER_USERNAME ?? 'owner',
     ownerEmail: process.env.SEED_OWNER_EMAIL ?? 'owner@meenaplatoo.local',

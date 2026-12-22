@@ -56,6 +56,15 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   DEFAULT_USER_PASSWORD?: string;
+
+  /** Optional: turns on Claude answers in the help chat. */
+  @IsOptional()
+  @IsString()
+  ANTHROPIC_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  HELP_AI_MODEL?: string;
 }
 
 export function validate(

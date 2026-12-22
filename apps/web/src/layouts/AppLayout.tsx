@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
 import { BrandLogo } from '@/components/BrandLogo'
 import { NotificationBell } from '@/components/NotificationBell'
+import { HelpChat } from '@/features/help/HelpChat'
 import { useAuth } from '@/features/auth/AuthContext'
 import { NAV_GROUPS, NAV_STANDALONE } from '@/constants/nav'
 import { cn } from '@/utils/cn'
@@ -153,8 +154,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </button>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 print:overflow-visible print:p-0">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 pb-20 sm:p-6 sm:pb-20 print:overflow-visible print:p-0">{children}</main>
       </div>
+      <HelpChat />
     </div>
   )
 }
