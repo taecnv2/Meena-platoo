@@ -19,10 +19,10 @@ import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { useAuth } from '@/features/auth/AuthContext'
 import { cn } from '@/utils/cn'
 import { formatNumber } from '@/utils/format'
-import { getBaseUnitName, getLargestPackUnit } from '@/pages/inventory/components/inventoryFormat'
 import type { Ingredient, Unit } from '@/types/entities'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName, getLargestPackUnit } from '@/utils/ingredientFormat'
 
 /** Both empty = not counted yet, which is different from counting 0. */
 interface CountEntry {

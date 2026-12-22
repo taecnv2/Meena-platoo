@@ -20,9 +20,9 @@ import { usePermission } from '@/hooks/usePermission'
 import type { ExpiryLot, UndatedStock } from '@/types/entities'
 import { addDays, daysBetween, formatCalendarDate } from '@/utils/calendarDate'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
-import { getBaseUnitName } from './components/inventoryFormat'
 import { useIngredients, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
 
 type Filter = 'all' | 'expired' | 'expiring' | 'risk'
 type Dialog = { kind: 'date'; lot: ExpiryLot } | { kind: 'waste'; lot: ExpiryLot } | { kind: 'undated'; stock: UndatedStock }

@@ -13,7 +13,7 @@ import { ExcelExportButton } from '@/components/ExcelExportButton'
 import { LoadingState } from '@/components/LoadingState'
 import { Select } from '@/components/Select'
 import { formatCurrency, formatNumber } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import type { ConsignmentItemRow } from '@/types/entities'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
@@ -33,12 +33,7 @@ export function ConsignmentReportPage() {
   const { rows: ingredients } = useIngredients()
   const reportQuery = useQuery({
     queryKey: ['reports', 'consignment', dateRange.dateFrom, dateRange.dateTo, owner],
-    queryFn: () =>
-      reportsApi.consignment({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-        owner: owner || undefined,
-      }),
+    queryFn: () => reportsApi.consignment({ ...toDateParams(dateRange), owner: owner || undefined }),
   })
   const reports = useMemo(() => reportQuery.data ?? [], [reportQuery.data])
 
@@ -135,7 +130,11 @@ export function ConsignmentReportPage() {
           />
         </div>
         <div className="sm:ml-auto">
-          <ExcelExportButton fileName={`สินค้าฝากขาย_${dateRange.dateFrom ?? 'ทั้งหมด'}_${dateRange.dateTo ?? ''}`} columns={exportColumns} rows={exportRows} />
+          <ExcelExportButton
+            fileName={`สินค้าฝากขาย_${dateRange.dateFrom ?? 'ทั้งหมด'}_${dateRange.dateTo ?? ''}`}
+            columns={exportColumns}
+            rows={exportRows}
+          />
         </div>
       </div>
 

@@ -12,10 +12,10 @@ import { UnitSelect } from '@/components/UnitSelect'
 import { Card, CardBody } from '@/components/Card'
 import { useToast } from '@/components/Toast'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
-import { useResetUnitOnIngredientChange } from './components/inventoryFormat'
 import { PageHeader } from '@/components/PageHeader'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { useResetUnitOnIngredientChange } from '@/hooks/useResetUnitOnIngredientChange'
 
 const formSchema = z.object({
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),

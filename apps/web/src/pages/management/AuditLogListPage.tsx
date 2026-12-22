@@ -20,6 +20,7 @@ import { AUDIT_ACTIONS, type AuditAction, type AuditLog, type UserAccount } from
 import { formatShortDateTime } from '@/utils/calendarDate'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { describeAudit, type AuditDescription, type AuditNames } from './auditChanges'
+import { toDateParams } from '@/utils/dateRange'
 
 const GROUPS: ReadonlyArray<{ value: AuditGroup | 'ALL'; label: string }> = [
   { value: 'ALL', label: 'ทั้งหมด' },
@@ -46,8 +47,7 @@ export function AuditLogListPage() {
   const filter = {
     group: group === 'ALL' ? undefined : group,
     action: group === 'ALL' ? actionFilter || undefined : undefined,
-    dateFrom: dateRange.dateFrom ?? undefined,
-    dateTo: dateRange.dateTo ?? undefined,
+    ...toDateParams(dateRange),
   }
   const { data: auditLogs, isLoading, error, refetch } = useQuery({
     queryKey: ['audit-logs', filter],

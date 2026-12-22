@@ -17,11 +17,11 @@ import { Select } from '@/components/Select'
 import { useToast } from '@/components/Toast'
 import { PERMISSIONS } from '@/constants/permissions'
 import { usePermission } from '@/hooks/usePermission'
-import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { cn } from '@/utils/cn'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
 
 const DAY_CHOICES = [3, 7, 14]
 

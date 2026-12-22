@@ -21,6 +21,7 @@ import { ProductionForm } from './components/ProductionForm'
 import { ProductionDetailModal } from './components/ProductionDetailModal'
 import { PageHeader } from '@/components/PageHeader'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { toDateParams } from '@/utils/dateRange'
 
 export function ProductionPage() {
   const canCreate = usePermission(PERMISSIONS.PRODUCTION_CREATE)
@@ -34,10 +35,7 @@ export function ProductionPage() {
   const batchesQuery = useQuery({
     queryKey: ['production', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
-      productionApi.list({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-      }),
+      productionApi.list(toDateParams(dateRange)),
   })
 
   const formZones = useMemo(

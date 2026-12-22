@@ -1,20 +1,15 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Pencil, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { suppliersApi } from '@/api/endpoints/suppliers'
-import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
 import { Select } from '@/components/Select'
-import { Badge } from '@/components/Badge'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Modal } from '@/components/Modal'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { ExportButton } from '@/components/ExportButton'
-import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Supplier } from '@/types/entities'
@@ -22,7 +17,11 @@ import { SupplierLink } from '@/components/DetailLink'
 import { useEditParam } from '@/hooks/useEditParam'
 import { PageHeader } from '@/components/PageHeader'
 import { useSuppliers } from '@/hooks/useMasterData'
-import { invalidateAfter } from '@/api/invalidation'
+import { FormModal } from '@/components/FormModal'
+import { StatusBadge } from '@/components/StatusBadge'
+import { EditAction, RowAction } from '@/components/RowAction'
+import { useCrudEditor } from '@/hooks/useCrudEditor'
+import { useSaveAction } from '@/hooks/useSaveAction'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -36,31 +35,25 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>
 
 export function SuppliersPage() {
-  const queryClient = useQueryClient()
-  const toast = useToast()
   const canCreate = usePermission(PERMISSIONS.SUPPLIERS_CREATE)
   const canUpdate = usePermission(PERMISSIONS.SUPPLIERS_UPDATE)
   const canExport = usePermission(PERMISSIONS.SUPPLIERS_EXPORT)
   const canDelete = usePermission(PERMISSIONS.SUPPLIERS_DELETE)
-  const [editing, setEditing] = useState<Supplier | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Supplier | null>(null)
-  const [isDeleting, setIsDeleting] = useState(false)
 
   const { rows: data, isLoading, error: loadError, refetch } = useSuppliers({ fresh: true })
 
+  const form = useForm<FormValues>({ resolver: zodResolver(formSchema) })
   const {
     register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm<FormValues>({ resolver: zodResolver(formSchema) })
-
-  const openCreate = () => {
-    reset({ code: '', name: '', contactName: '', phone: '', email: '', address: '', status: 'ACTIVE' })
-    setEditing('new')
-  }
-  const openEdit = (supplier: Supplier) => {
-    reset({
+    formState: { errors },
+  } = form
+  /** An empty email box means no email. */
+  const toPayload = (values: FormValues) => ({ ...values, email: values.email || undefined })
+  const editor = useCrudEditor({
+    form,
+    emptyValues: { code: '', name: '', contactName: '', phone: '', email: '', address: '', status: 'ACTIVE' },
+    toValues: (supplier: Supplier) => ({
       code: supplier.code,
       name: supplier.name,
       contactName: supplier.contactName,
@@ -68,53 +61,32 @@ export function SuppliersPage() {
       email: supplier.email,
       address: supplier.address,
       status: supplier.status,
-    })
-    setEditing(supplier)
-  }
+    }),
+    create: (values) => suppliersApi.create(toPayload(values)),
+    update: (row, values) => {
+      const { code: _code, ...rest } = toPayload(values)
+      return suppliersApi.update(row._id, rest)
+    },
+    changed: 'suppliersChanged',
+    createdMessage: 'สร้าง Supplier สำเร็จ',
+  })
+  const { openCreate, openEdit } = editor
 
   useEditParam(canUpdate ? data : undefined, openEdit)
 
-  const onSubmit = async (values: FormValues) => {
-    try {
-      const payload = { ...values, email: values.email || undefined }
-      if (editing === 'new') {
-        await suppliersApi.create(payload)
-        toast.show('success', 'สร้าง Supplier สำเร็จ')
-      } else if (editing) {
-        const { code: _code, ...rest } = payload
-        await suppliersApi.update(editing._id, rest)
-        toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
-      }
-      await invalidateAfter(queryClient, 'suppliersChanged')
-      setEditing(null)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    }
-  }
-
-  const handleDelete = async () => {
-    if (!deleting) {
-      return
-    }
-    setIsDeleting(true)
-    try {
-      await suppliersApi.remove(deleting._id)
-      toast.show('success', `ลบ Supplier ${deleting.name} แล้ว`)
-      await invalidateAfter(queryClient, 'suppliersChanged')
-      setDeleting(null)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsDeleting(false)
-    }
-  }
+  const { run: remove, isSaving: isDeleting } = useSaveAction({
+    action: (supplier: Supplier) => suppliersApi.remove(supplier._id),
+    success: (_result, supplier) => `ลบ Supplier ${supplier.name} แล้ว`,
+    changed: ['suppliersChanged'],
+    onSuccess: () => setDeleting(null),
+  })
 
   const columns: Array<DataTableColumn<Supplier>> = [
     { key: 'code', header: 'รหัส', render: (row) => row.code },
     { key: 'name', header: 'ชื่อ Supplier', render: (row) => <SupplierLink id={row._id}>{row.name}</SupplierLink> },
     { key: 'contactName', header: 'ผู้ติดต่อ', render: (row) => row.contactName || '-' },
     { key: 'phone', header: 'เบอร์โทร', render: (row) => row.phone || '-' },
-    { key: 'status', header: 'สถานะ', render: (row) => <Badge color={row.status === 'ACTIVE' ? 'success' : 'gray'}>{row.status === 'ACTIVE' ? 'ใช้งาน' : 'ปิดใช้งาน'}</Badge> },
+    { key: 'status', header: 'สถานะ', render: (row) => <StatusBadge status={row.status} /> },
     ...(canUpdate || canDelete
       ? [
           {
@@ -122,15 +94,11 @@ export function SuppliersPage() {
             header: '',
             render: (row: Supplier) => (
               <div className="flex items-center gap-4">
-                {canUpdate ? (
-                  <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
-                    <Pencil className="size-4" /> แก้ไข
-                  </button>
-                ) : null}
+                {canUpdate ? <EditAction onClick={() => openEdit(row)} /> : null}
                 {canDelete ? (
-                  <button type="button" className="row-action text-danger" onClick={() => setDeleting(row)}>
-                    <Trash2 className="inline size-4" /> ลบ
-                  </button>
+                  <RowAction icon={Trash2} tone="danger" onClick={() => setDeleting(row)}>
+                    ลบ
+                  </RowAction>
                 ) : null}
               </div>
             ),
@@ -156,31 +124,34 @@ export function SuppliersPage() {
         }
       />
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มี Supplier" />
+      <DataTable
+        columns={columns}
+        rows={data ?? []}
+        rowKey={(row) => row._id}
+        isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
+        emptyMessage="ยังไม่มี Supplier"
+      />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่ม Supplier' : 'แก้ไข Supplier'}>
-        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
-          <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
-          <Input label="ชื่อ Supplier" error={errors.name?.message} {...register('name')} />
-          <Input label="ผู้ติดต่อ" {...register('contactName')} />
-          <Input label="เบอร์โทร" {...register('phone')} />
-          <Input label="อีเมล" error={errors.email?.message} {...register('email')} />
-          <Input label="ที่อยู่" {...register('address')} />
-          {editing !== 'new' ? (
-            <Select
-              label="สถานะ"
-              options={[
-                { value: 'ACTIVE', label: 'ใช้งาน' },
-                { value: 'INACTIVE', label: 'ปิดใช้งาน' },
-              ]}
-              {...register('status')}
-            />
-          ) : null}
-          <Button type="submit" isLoading={isSubmitting}>
-            บันทึก
-          </Button>
-        </form>
-      </Modal>
+      <FormModal editor={editor} form={form} noun=" Supplier">
+        <Input label="รหัส" disabled={!editor.isNew} error={errors.code?.message} {...register('code')} />
+        <Input label="ชื่อ Supplier" error={errors.name?.message} {...register('name')} />
+        <Input label="ผู้ติดต่อ" {...register('contactName')} />
+        <Input label="เบอร์โทร" {...register('phone')} />
+        <Input label="อีเมล" error={errors.email?.message} {...register('email')} />
+        <Input label="ที่อยู่" {...register('address')} />
+        {!editor.isNew ? (
+          <Select
+            label="สถานะ"
+            options={[
+              { value: 'ACTIVE', label: 'ใช้งาน' },
+              { value: 'INACTIVE', label: 'ปิดใช้งาน' },
+            ]}
+            {...register('status')}
+          />
+        ) : null}
+      </FormModal>
 
       <ConfirmDialog
         isOpen={deleting !== null}
@@ -189,7 +160,11 @@ export function SuppliersPage() {
         confirmLabel="ลบ"
         danger
         isLoading={isDeleting}
-        onConfirm={() => void handleDelete()}
+        onConfirm={() => {
+          if (deleting) {
+            void remove(deleting)
+          }
+        }}
         onCancel={() => setDeleting(null)}
       />
     </div>

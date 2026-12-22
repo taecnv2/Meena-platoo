@@ -12,7 +12,7 @@ import { ExcelExportButton } from '@/components/ExcelExportButton'
 import { LoadingState } from '@/components/LoadingState'
 import { Select } from '@/components/Select'
 import { formatDate } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import { SupplierStatementDocument } from './components/SupplierStatementDocument'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
@@ -67,8 +67,7 @@ export function SupplierStatementPage() {
     queryFn: () =>
       reportsApi.supplierStatement({
         supplierId,
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
       }),
     enabled: Boolean(supplierId),
   })
@@ -123,9 +122,12 @@ export function SupplierStatementPage() {
       <style>{PRINT_STYLES}</style>
 
       <div className="flex flex-col gap-4 print:hidden">
-        <PageHeader title="ใบวางบิล Supplier" description="
+        <PageHeader
+          title="ใบวางบิล Supplier"
+          description="
             รวมรายการรับสินค้าจาก Supplier ในช่วงวันที่ที่เลือก ใช้ตรวจยอดกับบิลของ Supplier และพิมพ์เป็นใบวางบิล
-          " />
+          "
+        />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <div className="lg:w-80">
@@ -154,7 +156,11 @@ export function SupplierStatementPage() {
       {!supplierId ? (
         <Card>
           <CardBody>
-            <EmptyState icon={Receipt} title="เลือก Supplier เพื่อดูใบวางบิล" description="ระบบจะรวมรายการรับสินค้าจาก Supplier นั้นในช่วงวันที่ที่เลือก" />
+            <EmptyState
+              icon={Receipt}
+              title="เลือก Supplier เพื่อดูใบวางบิล"
+              description="ระบบจะรวมรายการรับสินค้าจาก Supplier นั้นในช่วงวันที่ที่เลือก"
+            />
           </CardBody>
         </Card>
       ) : statementQuery.isLoading ? (

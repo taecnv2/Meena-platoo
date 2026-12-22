@@ -19,8 +19,8 @@ import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import { formatShortDateTime } from '@/utils/calendarDate'
 import { formatPackBreakdown } from '@/utils/units'
 import type { StockOverviewRow } from '@/types/entities'
-import { getBaseUnitName } from './components/inventoryFormat'
 import { useCategories, useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
 
 const FILTERS = ['low', 'out', 'idle'] as const
 type StockFilter = (typeof FILTERS)[number]

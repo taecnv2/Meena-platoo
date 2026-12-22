@@ -15,15 +15,15 @@ import { SectionCard } from '@/components/SectionCard'
 import { StatusTile } from '@/components/StatusTile'
 import { MOVEMENT_TYPE_LABEL } from '@/constants/labels'
 import { PERMISSIONS } from '@/constants/permissions'
-import { useCategories, useIngredientNames, useSuppliers, useZones } from '@/hooks/useMasterData'
+import { useCategories, useIngredientNames, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
 import { usePermission } from '@/hooks/usePermission'
 import { useUserNames } from '@/hooks/useUserNames'
-import { buildUnitNameByCode, formatMovementReason } from '@/pages/inventory/components/inventoryFormat'
 import { PriceChart } from '@/pages/purchasing/components/PriceChart'
 import { IN_MOVEMENT_TYPES } from '@/types/entities'
 import { daysBetween, formatCalendarDate, formatShortDateTime, today } from '@/utils/calendarDate'
 import { formatCurrency, formatDate, formatFactor, formatNumber, formatQuantity } from '@/utils/format'
 import { formatPackBreakdown } from '@/utils/units'
+import { formatMovementReason } from '@/utils/ingredientFormat'
 
 type Tab = 'movements' | 'suppliers' | 'menus'
 
@@ -63,7 +63,7 @@ export function IngredientDetailPage() {
   }
 
   const unit = unitName(id)
-  const unitNames = buildUnitNameByCode(units)
+  const { nameByCode: unitNames } = useUnits()
   const suppliers = data.purchases?.suppliers ?? []
   const usual = suppliers.find((row) => row.supplierId === data.purchases?.usualSupplierId) ?? suppliers[0]
   const category = categories?.find((row) => row._id === ingredient.categoryId)

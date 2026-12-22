@@ -20,13 +20,13 @@ import { Select } from '@/components/Select'
 import { useToast } from '@/components/Toast'
 import { PERMISSIONS } from '@/constants/permissions'
 import { usePermission } from '@/hooks/usePermission'
-import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { formatCalendarDate } from '@/utils/calendarDate'
 import { cn } from '@/utils/cn'
 import { formatCurrency, formatFactor, formatNumber } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
 
 interface SalesReviewProps {
   payload: SalesPayload

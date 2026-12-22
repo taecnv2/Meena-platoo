@@ -3,35 +3,27 @@ import { useQuery } from '@tanstack/react-query'
 import { ShoppingCart, PackageCheck, Wallet } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
 import { StatCard } from '@/components/StatCard'
-import { Select } from '@/components/Select'
 import { Card, CardBody, CardHeader } from '@/components/Card'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { DateRangeFilter } from '@/components/DateRangeFilter'
-import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
-import { usePermission } from '@/hooks/usePermission'
-import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatDate, formatNumber, formatQuantity } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { PurchaseReportIngredientRow, PurchaseReportSupplierRow } from '@/types/entities'
-import { PageHeader } from '@/components/PageHeader'
-import { useSuppliers } from '@/hooks/useMasterData'
+import { ReportHeader } from '@/components/ReportHeader'
 
 export function PurchaseReportPage() {
-  const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const [supplierFilter, setSupplierFilter] = useState('')
 
-  const { rows: suppliers } = useSuppliers()
-  const { data, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['reports', 'purchase', dateRange.dateFrom, dateRange.dateTo, supplierFilter],
-    queryFn: () =>
-      reportsApi.purchase({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-        supplierId: supplierFilter || undefined,
-      }),
+    queryFn: () => reportsApi.purchase({ ...toDateParams(dateRange), supplierId: supplierFilter || undefined }),
   })
 
   const supplierColumns: Array<DataTableColumn<PurchaseReportSupplierRow>> = [
@@ -48,33 +40,13 @@ export function PurchaseReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานจัดซื้อ" description="สรุปการสั่งซื้อและรับสินค้าตาม Supplier และวัตถุดิบ" />
-        {canExport ? (
-          <ExportButton
-            onExport={(format) =>
-              reportsApi.exportPurchase(format, {
-                dateFrom: dateRange.dateFrom ?? undefined,
-                dateTo: dateRange.dateTo ?? undefined,
-                supplierId: supplierFilter || undefined,
-              })
-            }
-          />
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
-        <div className="sm:max-w-xs">
-          <Select
-            label="Supplier"
-            placeholder="ทุก Supplier"
-            options={(suppliers ?? []).map((s) => ({ value: s._id, label: s.name }))}
-            value={supplierFilter}
-            onChange={(event) => setSupplierFilter(event.target.value)}
-          />
-        </div>
-      </div>
+      <ReportHeader
+        title="รายงานจัดซื้อ"
+        description="สรุปการสั่งซื้อและรับสินค้าตาม Supplier และวัตถุดิบ"
+        onExport={(format) => reportsApi.exportPurchase(format, { ...toDateParams(dateRange), supplierId: supplierFilter || undefined })}
+        range={{ value: dateRange, onChange: setDateRange }}
+        supplier={{ value: supplierFilter, onChange: setSupplierFilter }}
+      />
 
       {loadError && !data ? (
         <ErrorState error={loadError} onRetry={() => void refetch()} />
@@ -103,7 +75,12 @@ export function PurchaseReportPage() {
                 <span className="font-medium text-text-primary">วัตถุดิบที่สั่งซื้อมากที่สุด</span>
               </CardHeader>
               <CardBody>
-                <DataTable columns={ingredientColumns} rows={data.byIngredient} rowKey={(row) => row.ingredientId} emptyMessage="ไม่มีข้อมูล" />
+                <DataTable
+                  columns={ingredientColumns}
+                  rows={data.byIngredient}
+                  rowKey={(row) => row.ingredientId}
+                  emptyMessage="ไม่มีข้อมูล"
+                />
               </CardBody>
             </Card>
           </div>

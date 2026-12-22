@@ -28,10 +28,12 @@ import type { Transfer } from '@/types/entities'
 import { useUserNames } from '@/hooks/useUserNames'
 import { useUsableStock } from '@/hooks/useUsableStock'
 import { getUnitOptions } from '@/utils/units'
-import { getBaseUnitName, useResetUnitOnIngredientChange } from './components/inventoryFormat'
 import { PageHeader } from '@/components/PageHeader'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { useResetUnitOnIngredientChange } from '@/hooks/useResetUnitOnIngredientChange'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { toDateParams } from '@/utils/dateRange'
 
 const formSchema = z.object({
   fromZoneId: z.string().min(1, 'กรุณาเลือกโซนต้นทาง'),
@@ -55,10 +57,7 @@ export function TransfersPage() {
   const { data: transfers, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['transfers', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
-      transfersApi.list({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-      }),
+      transfersApi.list(toDateParams(dateRange)),
   })
   const { rows: zones, names: zoneMap } = useZones()
   const { rows: ingredients, byId: ingredientMap } = useIngredients()
@@ -149,10 +148,7 @@ export function TransfersPage() {
             {canExport ? (
               <ExportButton
                 onExport={(format) =>
-                  transfersApi.exportFile(format, {
-                    dateFrom: dateRange.dateFrom ?? undefined,
-                    dateTo: dateRange.dateTo ?? undefined,
-                  })
+                  transfersApi.exportFile(format, toDateParams(dateRange))
                 }
               />
             ) : null}

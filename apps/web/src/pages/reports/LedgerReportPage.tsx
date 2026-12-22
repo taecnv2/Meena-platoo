@@ -21,6 +21,7 @@ import { countDays, formatDayShort, MAX_LEDGER_DAYS } from './components/ledgerD
 import { useUnitNameByCode } from './components/useUnitNameByCode'
 import { PageHeader } from '@/components/PageHeader'
 import { useCategories, useZones } from '@/hooks/useMasterData'
+import { ReportZoneSelect } from '@/components/ReportHeader'
 
 type ViewMode = 'summary' | 'daily'
 
@@ -127,26 +128,20 @@ export function LedgerReportPage() {
     ]
   })
   const exportColumns =
-    view === 'daily'
-      ? [...baseExportColumns, ...dailyExportColumns, ...totalExportColumns]
-      : [...baseExportColumns, ...totalExportColumns]
+    view === 'daily' ? [...baseExportColumns, ...dailyExportColumns, ...totalExportColumns] : [...baseExportColumns, ...totalExportColumns]
   const exportFileName = `สต๊อกรายวัน_${zoneLabel || 'โซน'}_${dateRange.dateFrom ?? ''}_${dateRange.dateTo ?? ''}${view === 'daily' ? '_แยกรายวัน' : ''}`
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="สต๊อกรายวัน" description="ยอดยกมา / รับเข้า / เบิกออก / คงเหลือ ของแต่ละวัตถุดิบ เหมือนชีตสต๊อกเดิม (หน่วยหลักของวัตถุดิบ)" />
+      <PageHeader
+        title="สต๊อกรายวัน"
+        description="ยอดยกมา / รับเข้า / เบิกออก / คงเหลือ ของแต่ละวัตถุดิบ เหมือนชีตสต๊อกเดิม (หน่วยหลักของวัตถุดิบ)"
+      />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:w-[28rem]">
-          <Select
-            id="ledger-zone"
-            label="โซน"
-            placeholder="ทุกโซน"
-            options={(zones ?? []).map((zone) => ({ value: zone._id, label: zone.name }))}
-            value={zoneId}
-            onChange={(event) => setZoneId(event.target.value)}
-          />
+          <ReportZoneSelect value={zoneId} onChange={setZoneId} />
           <Select
             id="ledger-category"
             label="หมวดหมู่"
@@ -159,7 +154,10 @@ export function LedgerReportPage() {
       </div>
 
       {rangeError ? (
-        <div role="alert" className="flex items-center gap-2 rounded-lg border border-danger bg-danger-light px-4 py-3 text-sm text-red-800">
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-lg border border-danger bg-danger-light px-4 py-3 text-sm text-red-800"
+        >
           <AlertCircle className="size-4 shrink-0" aria-hidden />
           {rangeError}
         </div>
@@ -240,11 +238,12 @@ export function LedgerReportPage() {
       {!rangeError ? (
         <div className="flex flex-col gap-1 text-xs text-text-secondary">
           {zoneId ? (
-            <p>รับเข้า = รับสินค้า + โอนเข้า + ปรับเพิ่ม + ได้จากการแปรรูป · เบิกออก = จ่ายออก + โอนออก + ปรับลด + ของเสีย + ใช้แปรรูป + ตัดอัตโนมัติ</p>
-          ) : (
             <p>
-              เมื่อเลือก "ทุกโซน" จะไม่นับการโอนระหว่างโซน (เพราะโอนออกจากโซนหนึ่งและรับเข้าอีกโซน หักล้างกันพอดี)
+              รับเข้า = รับสินค้า + โอนเข้า + ปรับเพิ่ม + ได้จากการแปรรูป · เบิกออก = จ่ายออก + โอนออก + ปรับลด + ของเสีย + ใช้แปรรูป +
+              ตัดอัตโนมัติ
             </p>
+          ) : (
+            <p>เมื่อเลือก "ทุกโซน" จะไม่นับการโอนระหว่างโซน (เพราะโอนออกจากโซนหนึ่งและรับเข้าอีกโซน หักล้างกันพอดี)</p>
           )}
           <p>แสดงเฉพาะวัตถุดิบที่มีสต๊อก หรือมีการเคลื่อนไหวในช่วงวันที่ที่เลือก</p>
         </div>

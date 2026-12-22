@@ -18,13 +18,10 @@ import { formatShortDateTime } from '@/utils/calendarDate'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { IN_MOVEMENT_TYPES, MOVEMENT_TYPES, type StockMovement } from '@/types/entities'
-import {
-  formatInputQuantity,
-  formatMovementReason,
-  formatWeight,
-} from './components/inventoryFormat'
 import { MovementSource } from './components/MovementSource'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { formatInputQuantity, formatMovementReason, formatWeight } from '@/utils/ingredientFormat'
+import { toDateParams } from '@/utils/dateRange'
 
 /** Rows to load: start light, then more on request, up to the API's ceiling. */
 const LIMITS = [200, 1000, 5000]
@@ -49,8 +46,7 @@ export function MovementsPage() {
         ingredientId: ingredientFilter || undefined,
         zoneId: zoneFilter || undefined,
         movementType: typeFilter || undefined,
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
         limit,
       }),
   })
@@ -117,8 +113,7 @@ export function MovementsPage() {
                 ingredientId: ingredientFilter || undefined,
                 zoneId: zoneFilter || undefined,
                 movementType: typeFilter || undefined,
-                dateFrom: dateRange.dateFrom ?? undefined,
-                dateTo: dateRange.dateTo ?? undefined,
+                ...toDateParams(dateRange),
               })
             }
           />

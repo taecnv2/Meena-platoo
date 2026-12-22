@@ -3,36 +3,28 @@ import { useQuery } from '@tanstack/react-query'
 import { Trash2, ListChecks, Wallet, Clock } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
 import { StatCard } from '@/components/StatCard'
-import { Select } from '@/components/Select'
 import { Card, CardBody, CardHeader } from '@/components/Card'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { DateRangeFilter } from '@/components/DateRangeFilter'
-import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
-import { usePermission } from '@/hooks/usePermission'
-import { PERMISSIONS } from '@/constants/permissions'
 import { WASTE_REASON_LABEL } from '@/constants/labels'
 import { formatCurrency, formatDate, formatNumber, formatQuantity } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { WasteReportIngredientRow, WasteReportReasonRow, WasteReportZoneRow } from '@/types/entities'
-import { PageHeader } from '@/components/PageHeader'
-import { useZones } from '@/hooks/useMasterData'
+import { ReportHeader } from '@/components/ReportHeader'
 
 export function WasteReportPage() {
-  const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const [zoneFilter, setZoneFilter] = useState('')
 
-  const { rows: zones } = useZones()
-  const { data, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['reports', 'waste', dateRange.dateFrom, dateRange.dateTo, zoneFilter],
-    queryFn: () =>
-      reportsApi.waste({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-        zoneId: zoneFilter || undefined,
-      }),
+    queryFn: () => reportsApi.waste({ ...toDateParams(dateRange), zoneId: zoneFilter || undefined }),
   })
 
   const reasonColumns: Array<DataTableColumn<WasteReportReasonRow>> = [
@@ -55,33 +47,13 @@ export function WasteReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานของเสีย" description="สรุปของเสียที่อนุมัติแล้วตามสาเหตุ โซน และวัตถุดิบ" />
-        {canExport ? (
-          <ExportButton
-            onExport={(format) =>
-              reportsApi.exportWaste(format, {
-                dateFrom: dateRange.dateFrom ?? undefined,
-                dateTo: dateRange.dateTo ?? undefined,
-                zoneId: zoneFilter || undefined,
-              })
-            }
-          />
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
-        <div className="sm:max-w-xs">
-          <Select
-            label="โซน"
-            placeholder="ทุกโซน"
-            options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
-            value={zoneFilter}
-            onChange={(event) => setZoneFilter(event.target.value)}
-          />
-        </div>
-      </div>
+      <ReportHeader
+        title="รายงานของเสีย"
+        description="สรุปของเสียที่อนุมัติแล้วตามสาเหตุ โซน และวัตถุดิบ"
+        onExport={(format) => reportsApi.exportWaste(format, { ...toDateParams(dateRange), zoneId: zoneFilter || undefined })}
+        range={{ value: dateRange, onChange: setDateRange }}
+        zone={{ value: zoneFilter, onChange: setZoneFilter }}
+      />
 
       {loadError && !data ? (
         <ErrorState error={loadError} onRetry={() => void refetch()} />
@@ -121,7 +93,12 @@ export function WasteReportPage() {
               <span className="font-medium text-text-primary">วัตถุดิบที่เสียมากที่สุด</span>
             </CardHeader>
             <CardBody>
-              <DataTable columns={ingredientColumns} rows={data.byIngredient} rowKey={(row) => row.ingredientId} emptyMessage="ไม่มีข้อมูล" />
+              <DataTable
+                columns={ingredientColumns}
+                rows={data.byIngredient}
+                rowKey={(row) => row.ingredientId}
+                emptyMessage="ไม่มีข้อมูล"
+              />
             </CardBody>
           </Card>
 

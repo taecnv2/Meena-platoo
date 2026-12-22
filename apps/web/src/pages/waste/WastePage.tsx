@@ -30,6 +30,7 @@ import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { WasteDetail, WastePicture } from './components/WasteDetail'
 import { invalidateAfter } from '@/api/invalidation'
+import { toDateParams } from '@/utils/dateRange'
 
 export function WastePage() {
   const toast = useToast()
@@ -59,8 +60,7 @@ export function WastePage() {
     queryFn: () =>
       wasteApi.list({
         status: statusFilter || undefined,
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
       }),
   })
 

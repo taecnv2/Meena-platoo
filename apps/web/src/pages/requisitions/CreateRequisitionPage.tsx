@@ -21,10 +21,10 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { WAREHOUSE_ZONE_CODE } from '@/constants/zones'
 import { formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
-import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import type { RequisitionTemplate } from '@/types/entities'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
 
 interface RequestLine {
   ingredientId: string

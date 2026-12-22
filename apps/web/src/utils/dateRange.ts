@@ -66,3 +66,8 @@ export function getPresetRange(preset: DatePresetKey): DateRangeValue {
     }
   }
 }
+
+/** The range as API parameters; an open end is left out. */
+export function toDateParams(range: DateRangeValue): { dateFrom?: string; dateTo?: string } {
+  return { dateFrom: range.dateFrom ?? undefined, dateTo: range.dateTo ?? undefined }
+}

@@ -18,9 +18,9 @@ import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import type { Ingredient } from '@/types/entities'
-import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { useCategories, useIngredients, useUnits } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
 
 type Field = 'defaultCost' | 'minimumStock'
 type Drafts = Record<string, Partial<Record<Field, string>>>

@@ -17,6 +17,7 @@ import { REQUISITION_STATUSES, type Requisition, type RequisitionStatus } from '
 import { PageHeader } from '@/components/PageHeader'
 import { LinkButton } from '@/components/LinkButton'
 import { useZones } from '@/hooks/useMasterData'
+import { toDateParams } from '@/utils/dateRange'
 
 export function RequisitionsListPage() {
   const canCreate = usePermission(PERMISSIONS.REQUISITION_CREATE)
@@ -30,8 +31,7 @@ export function RequisitionsListPage() {
     queryFn: () =>
       requisitionsApi.list({
         status: statusFilter || undefined,
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
       }),
   })
 
@@ -69,8 +69,7 @@ export function RequisitionsListPage() {
                 onExport={(format) =>
                   requisitionsApi.exportFile(format, {
                     status: statusFilter || undefined,
-                    dateFrom: dateRange.dateFrom ?? undefined,
-                    dateTo: dateRange.dateTo ?? undefined,
+                    ...toDateParams(dateRange),
                   })
                 }
               />

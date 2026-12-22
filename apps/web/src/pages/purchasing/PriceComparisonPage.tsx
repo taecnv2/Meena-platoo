@@ -15,11 +15,11 @@ import { SearchableSelect } from '@/components/SearchableSelect'
 import { useToast } from '@/components/Toast'
 import { PERMISSIONS } from '@/constants/permissions'
 import { usePermission } from '@/hooks/usePermission'
-import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { formatCurrency, formatDate, formatNumber } from '@/utils/format'
 import { PriceChart } from './components/PriceChart'
 import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
 
 /** Checked for colour-blind separation as a set; suppliers beyond these are in the table only. */
 const LINE_COLORS = ['#2563eb', '#c2410c', '#0d9488', '#9333ea']

@@ -30,9 +30,10 @@ import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import type { Ingredient, PurchaseOrder, StockMovement } from '@/types/entities'
-import { formatKeyedQuantity, toOptionalNumber } from './components/inventoryFormat'
 import { useIngredients, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { formatKeyedQuantity, toOptionalNumber } from '@/utils/ingredientFormat'
+import { toDateParams } from '@/utils/dateRange'
 
 interface ReceiveLine {
   ingredientId: string
@@ -153,8 +154,7 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
     queryFn: () =>
       stockMovementsApi.list({
         movementType: 'STOCK_IN',
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
       }),
     enabled: !order && canSeeStock,
   })

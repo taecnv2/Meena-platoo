@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ArrowLeftRight, Plus, Pencil, Trash2, Upload } from 'lucide-react'
+import { ArrowLeftRight, Plus, Trash2, Upload } from 'lucide-react'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
@@ -27,6 +27,8 @@ import { PageHeader } from '@/components/PageHeader'
 import { LinkButton } from '@/components/LinkButton'
 import { useCategories, useIngredients, useUnits } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { StatusBadge } from '@/components/StatusBadge'
+import { EditAction } from '@/components/RowAction'
 
 /** Optional number field: blank is fine, anything else must be a number that is not negative. */
 const nonNegative = z.coerce
@@ -261,16 +263,14 @@ export function IngredientsPage() {
           '-'
         ),
     },
-    { key: 'status', header: 'สถานะ', render: (row) => <Badge color={row.status === 'ACTIVE' ? 'success' : 'gray'}>{row.status === 'ACTIVE' ? 'ใช้งาน' : 'ปิดใช้งาน'}</Badge> },
+    { key: 'status', header: 'สถานะ', render: (row) => <StatusBadge status={row.status} /> },
     ...(canUpdate
       ? [
           {
             key: 'actions',
             header: '',
             render: (row: Ingredient) => (
-              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
-                <Pencil className="size-4" /> แก้ไข
-              </button>
+              <EditAction onClick={() => openEdit(row)} />
             ),
           } satisfies DataTableColumn<Ingredient>,
         ]

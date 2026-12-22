@@ -25,15 +25,10 @@ import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/
 import { getUnitOptions } from '@/utils/units'
 import { STOCK_OUT_REASONS, type ExpiryLot, type StockMovement, type StockOutReason } from '@/types/entities'
 import { planPick } from './components/planPick'
-import {
-  formatKeyedQuantity,
-  formatMovementReason,
-  formatWeight,
-  getBaseUnitName,
-  toOptionalNumber,
-} from './components/inventoryFormat'
 import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
+import { formatKeyedQuantity, formatMovementReason, formatWeight, getBaseUnitName, toOptionalNumber } from '@/utils/ingredientFormat'
+import { toDateParams } from '@/utils/dateRange'
 
 interface IssueLine {
   ingredientId: string
@@ -78,8 +73,7 @@ export function StockOutPage() {
     queryFn: () =>
       stockMovementsApi.list({
         movementType: 'STOCK_OUT',
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
       }),
   })
 

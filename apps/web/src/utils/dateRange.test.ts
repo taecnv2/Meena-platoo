@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getPresetRange } from './dateRange'
+import { getPresetRange, toDateParams } from './dateRange'
 
 describe('getPresetRange', () => {
   beforeEach(() => {
@@ -18,4 +18,8 @@ describe('getPresetRange', () => {
   ] as const)('%s', (preset, dateFrom, dateTo) => {
     expect(getPresetRange(preset)).toEqual({ dateFrom, dateTo })
   })
+})
+
+it('toDateParams leaves an open end out', () => {
+  expect(toDateParams({ dateFrom: '2026-12-01', dateTo: null })).toEqual({ dateFrom: '2026-12-01' })
 })
