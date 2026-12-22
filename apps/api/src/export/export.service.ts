@@ -1,3 +1,4 @@
+import { businessDate } from '../common/utils/business-date.util';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import type { AuditAction } from '../audit-logs/schemas/audit-log.schema';
@@ -59,6 +60,6 @@ export function buildExportFilename(
   resourceSlug: string,
   format: ExportFormat,
 ): string {
-  const isoDate = new Date().toISOString().slice(0, 10);
+  const isoDate = businessDate();
   return `${resourceSlug}_${isoDate}.${format}`;
 }

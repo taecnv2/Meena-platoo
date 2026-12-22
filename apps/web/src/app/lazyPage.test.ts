@@ -10,6 +10,7 @@ function fakeBrowser() {
       removeItem: (key: string) => void values.delete(key),
     },
     reload: vi.fn(),
+    isOnline: () => true,
   }
 }
 const missingChunk = () => Promise.reject(new Error('Failed to fetch dynamically imported module'))
@@ -27,6 +28,12 @@ describe('loadOrReload', () => {
     await vi.waitFor(() => expect(browser.reload).toHaveBeenCalledTimes(1))
     await expect(loadOrReload(missingChunk, browser)).rejects.toThrow('Failed to fetch')
     expect(browser.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays in the app when there is no internet', async () => {
+    const browser = { ...fakeBrowser(), isOnline: () => false }
+    await expect(loadOrReload(missingChunk, browser)).rejects.toThrow('Failed to fetch')
+    expect(browser.reload).not.toHaveBeenCalled()
   })
 
   it('may reload again for a later release once a page has loaded', async () => {

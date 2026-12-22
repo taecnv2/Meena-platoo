@@ -5,6 +5,7 @@ const RELOADED_KEY = 'meena.page.reloaded'
 interface Browser {
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
   reload: () => void
+  isOnline: () => boolean
 }
 
 /**
@@ -17,7 +18,8 @@ export async function loadOrReload<T>(load: () => Promise<T>, browser: Browser):
     browser.storage.removeItem(RELOADED_KEY)
     return loaded
   } catch (error) {
-    if (browser.storage.getItem(RELOADED_KEY)) {
+    // Offline, a reload would trade the app for the browser's own error page.
+    if (!browser.isOnline() || browser.storage.getItem(RELOADED_KEY)) {
       browser.storage.removeItem(RELOADED_KEY)
       throw error
     }
@@ -33,7 +35,11 @@ export type LazyPage = LazyExoticComponent<ComponentType> & { preload: () => voi
 /** A page downloaded on first visit. `preload` fetches it early and never reloads or fails. */
 export function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): LazyPage {
   const page = lazy(async () => {
-    const module = await loadOrReload(load, { storage: sessionStorage, reload: () => window.location.reload() })
+    const module = await loadOrReload(load, {
+      storage: sessionStorage,
+      reload: () => window.location.reload(),
+      isOnline: () => navigator.onLine,
+    })
     return { default: module[name] }
   })
   return Object.assign(page, {

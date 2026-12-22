@@ -347,22 +347,24 @@ export class RequisitionsService {
         requisitionId: id,
         performedBy: userId,
       },
-      (session) => this.recordHandover(id, dto, session),
+      (session) => this.recordHandover(requisition, dto, session),
     );
     return this.findById(id);
   }
 
   /** Books what was handed over, in the transaction that moves it, against the latest figures. */
   private async recordHandover(
-    id: string,
+    seen: RequisitionDocument,
     dto: FulfillRequisitionDto,
     session: ClientSession,
   ): Promise<void> {
-    const requisition = await this.requisitionModel.findById(id, null, {
+    const requisition = await this.requisitionModel.findById(seen._id, null, {
       session,
     });
     if (
       !requisition ||
+      // Handed over by someone else in the meantime, perhaps the very same goods.
+      requisition.__v !== seen.__v ||
       !['APPROVED', 'PARTIALLY_FULFILLED'].includes(requisition.status)
     ) {
       throw new ConflictException(ALREADY_HANDLED_MESSAGE);

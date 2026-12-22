@@ -68,7 +68,7 @@ describe('two people acting on the same document at once', () => {
         },
       ],
     });
-  const createOrder = () =>
+  const createOrder = (orderedQuantity = 5) =>
     testApp.connection.model<PurchaseOrder>(PurchaseOrder.name).create({
       code: nextCode('PO'),
       supplierId: new Types.ObjectId(),
@@ -78,7 +78,7 @@ describe('two people acting on the same document at once', () => {
       items: [
         {
           ingredientId: stock.ingredientId,
-          orderedQuantity: 5,
+          orderedQuantity,
           receivedQuantity: 0,
           unit: stock.unitCode,
           unitCost: 20,
@@ -165,6 +165,17 @@ describe('two people acting on the same document at once', () => {
       );
     });
 
+    it('hands a part over once when it is sent twice at once', async () => {
+      const requisition = await createRequisition();
+      const id = requisition.id;
+      const results = await Promise.allSettled([
+        handOver(id, [1]),
+        handOver(id, [1]),
+      ]);
+      expect(winners(results)).toBe(1);
+      expect(await inWarehouse()).toBe(9);
+    });
+
     it('refuses the same item listed twice beyond what was approved', async () => {
       const requisition = await createRequisition();
       await expect(handOver(requisition.id, [3, 3])).rejects.toMatchObject({
@@ -207,12 +218,12 @@ describe('two people acting on the same document at once', () => {
   });
 
   describe('purchase order', () => {
-    const receive = (id: string) =>
+    const receive = (id: string, quantity?: number) =>
       testApp.app
         .get(PurchasingService)
         .receive(
           id,
-          { items: [{ ingredientId: stock.ingredientId, quantity: 5 }] },
+          { items: [{ ingredientId: stock.ingredientId, quantity }] },
           stock.userId,
         );
 
@@ -226,6 +237,27 @@ describe('two people acting on the same document at once', () => {
         await testApp.app.get(PurchasingService).findById(id),
       ).toMatchObject({ status: 'RECEIVED', items: [{ receivedQuantity: 5 }] });
     });
+
+    it('takes a part in once when it is sent twice at once', async () => {
+      const order = await createOrder();
+      const id = order.id;
+      const results = await Promise.allSettled([
+        receive(id, 2),
+        receive(id, 2),
+      ]);
+      expect(winners(results)).toBe(1);
+      expect(await inWarehouse()).toBe(12);
+    });
+
+    it.each([0.66667, 0.33333])(
+      'can receive all of an order for %s',
+      async (ordered) => {
+        const order = await createOrder(ordered);
+        await expect(receive(order.id)).resolves.toMatchObject({
+          status: 'RECEIVED',
+        });
+      },
+    );
 
     it('leaves stock alone when the order cannot be saved', async () => {
       const order = await createOrder();

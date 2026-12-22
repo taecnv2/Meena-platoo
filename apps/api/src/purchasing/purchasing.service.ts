@@ -385,6 +385,8 @@ export class PurchasingService {
         });
         if (
           !order ||
+          // Someone else received in the meantime: this may be the same delivery sent twice.
+          order.__v !== purchaseOrder.__v ||
           !['APPROVED', 'PARTIALLY_RECEIVED'].includes(order.status)
         ) {
           throw new ConflictException(ALREADY_HANDLED_MESSAGE);
@@ -477,14 +479,14 @@ function recordDelivery(
       (i) => i.ingredientId.toString() === ingredientId,
     );
     const total = roundQuantity((item?.receivedQuantity ?? 0) + quantity);
-    if (!item || total > item.orderedQuantity) {
+    if (!item || total > roundQuantity(item.orderedQuantity)) {
       throw new ConflictException(ALREADY_HANDLED_MESSAGE);
     }
     item.receivedQuantity = total;
   }
   const now = new Date();
   const allReceived = order.items.every(
-    (item) => item.receivedQuantity >= item.orderedQuantity,
+    (item) => item.receivedQuantity >= roundQuantity(item.orderedQuantity),
   );
   const isDone = allReceived || closeShortage;
   order.lastReceivedAt = now;
