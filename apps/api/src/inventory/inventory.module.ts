@@ -35,6 +35,8 @@ import { PriceAlertsService } from './price-alerts.service';
 import { StockExpiryService } from './stock-expiry.service';
 import { StockLotsService } from './stock-lots.service';
 import { StockOverviewService } from './stock-overview.service';
+import { UsageForecastService } from './usage-forecast.service';
+import { SalesDay, SalesDaySchema } from '../sales/schemas/sales-day.schema';
 import { BaseUnitChangeService } from './base-unit-change.service';
 import { InventoryController } from './inventory.controller';
 import { InventoryService } from './inventory.service';
@@ -54,6 +56,7 @@ import { ZoneStock, ZoneStockSchema } from './schemas/zone-stock.schema';
       { name: Transfer.name, schema: TransferSchema },
       { name: StockMovement.name, schema: StockMovementSchema },
       { name: Waste.name, schema: WasteSchema },
+      { name: SalesDay.name, schema: SalesDaySchema },
     ]),
     IngredientsModule,
     StockMovementsModule,
@@ -71,12 +74,14 @@ import { ZoneStock, ZoneStockSchema } from './schemas/zone-stock.schema';
     StockLotsService,
     StockExpiryService,
     PriceAlertsService,
+    UsageForecastService,
   ],
   exports: [
     InventoryService,
     StockLotsService,
     StockExpiryService,
     StockOverviewService,
+    UsageForecastService,
   ],
 })
 export class InventoryModule {}

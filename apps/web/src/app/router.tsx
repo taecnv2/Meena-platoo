@@ -132,6 +132,7 @@ export function AppRouter() {
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_UPDATE} />}>
         <Route path="/master-data/pricing" element={<Pages.PricingPage />} />
+        <Route path="/master-data/zone-minimums" element={<Pages.ZoneMinimumsPage />} />
         <Route path="/master-data/order-setup" element={<Pages.OrderSetupPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.RECIPES_READ} />}>

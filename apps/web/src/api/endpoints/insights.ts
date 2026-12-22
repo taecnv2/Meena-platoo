@@ -11,6 +11,8 @@ export interface IngredientInsight {
   status: StockStatus
   daysLeft: number | null
   averageDailyUsage: number
+  /** Expected use of each weekday in the whole restaurant, Monday first; null when unknown, absent from an older API. */
+  usageByWeekday?: number[] | null
   waste: { count: number; quantity: number; value: number }
   movements: Array<{
     id: string
@@ -116,6 +118,8 @@ export interface HomeInsight {
     zoneId: string
     quantity: number
     warehouseQuantity: number
+    /** The zone's own minimum; 0 = not set. */
+    minimumStock?: number
     daysLeft: number | null
     suggestedQuantity: number | null
   }>

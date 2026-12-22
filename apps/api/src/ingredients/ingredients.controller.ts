@@ -22,8 +22,11 @@ import { ExportService, type ExportFormat } from '../export/export.service';
 import { CreateIngredientDto } from './dto/create-ingredient.dto';
 import { UpdateIngredientDto } from './dto/update-ingredient.dto';
 import { BulkPricingDto } from './dto/bulk-pricing.dto';
+import { ZoneMinimumsDto } from './dto/zone-minimums.dto';
+import { ZoneScope } from '../common/decorators/zone-scope.decorator';
 import { buildIngredientExportColumns } from './ingredient-export.columns';
 import { IngredientsService } from './ingredients.service';
+import { ZonesService } from '../zones/zones.service';
 import { Ingredient } from './schemas/ingredient.schema';
 
 /** `findAll()` return types drop `_id` from their declared signature even though `.lean()`
@@ -37,6 +40,7 @@ export class IngredientsController {
     private readonly auditLogsService: AuditLogsService,
     private readonly categoriesService: CategoriesService,
     private readonly unitsService: UnitsService,
+    private readonly zonesService: ZonesService,
     private readonly exportService: ExportService,
   ) {}
 
@@ -95,18 +99,23 @@ export class IngredientsController {
     @CurrentUser() actor: RequestUser,
   ): Promise<{ updated: number }> {
     const changes = await this.ingredientsService.updatePricing(dto.items);
-    await Promise.all(
-      changes.map((change) =>
-        this.auditLogsService.log({
-          userId: actor.id,
-          action: 'INGREDIENT_UPDATED',
-          entity: 'Ingredient',
-          entityId: change.ingredientId,
-          before: { ...change.before },
-          after: { ...change.after },
-        }),
-      ),
+    await this.logChanges(changes, actor);
+    return { updated: changes.length };
+  }
+
+  @RequirePermission(PERMISSION_CODES.INGREDIENTS_UPDATE)
+  @ZoneScope({ source: 'body', field: 'zoneId' })
+  @Patch('zone-minimums')
+  async updateZoneMinimums(
+    @Body() dto: ZoneMinimumsDto,
+    @CurrentUser() actor: RequestUser,
+  ): Promise<{ updated: number }> {
+    await this.zonesService.assertCanHaveMinimum(dto.zoneId);
+    const changes = await this.ingredientsService.updateZoneMinimums(
+      dto.zoneId,
+      dto.items,
     );
+    await this.logChanges(changes, actor);
     return { updated: changes.length };
   }
 
@@ -128,5 +137,23 @@ export class IngredientsController {
       after,
     });
     return after;
+  }
+
+  private async logChanges(
+    changes: Array<{ ingredientId: string; before: object; after: object }>,
+    actor: RequestUser,
+  ): Promise<void> {
+    await Promise.all(
+      changes.map((change) =>
+        this.auditLogsService.log({
+          userId: actor.id,
+          action: 'INGREDIENT_UPDATED',
+          entity: 'Ingredient',
+          entityId: change.ingredientId,
+          before: { ...change.before },
+          after: { ...change.after },
+        }),
+      ),
+    );
   }
 }

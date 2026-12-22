@@ -5,6 +5,7 @@ export const WhatsNewPage = lazyPage(() => import('@/pages/WhatsNewPage'), 'What
 export const DashboardPage = lazyPage(() => import('@/pages/DashboardPage'), 'DashboardPage')
 export const IngredientsPage = lazyPage(() => import('@/pages/master-data/IngredientsPage'), 'IngredientsPage')
 export const PricingPage = lazyPage(() => import('@/pages/master-data/PricingPage'), 'PricingPage')
+export const ZoneMinimumsPage = lazyPage(() => import('@/pages/master-data/ZoneMinimumsPage'), 'ZoneMinimumsPage')
 export const OrderSetupPage = lazyPage(() => import('@/pages/master-data/OrderSetupPage'), 'OrderSetupPage')
 export const ExpiryPage = lazyPage(() => import('@/pages/inventory/ExpiryPage'), 'ExpiryPage')
 export const ReorderPage = lazyPage(() => import('@/pages/purchasing/ReorderPage'), 'ReorderPage')
@@ -100,6 +101,7 @@ const PAGE_BY_PATH: Record<string, LazyPage> = {
   '/reports/comparison': ComparisonReportPage,
   '/master-data/ingredients': IngredientsPage,
   '/master-data/pricing': PricingPage,
+  '/master-data/zone-minimums': ZoneMinimumsPage,
   '/master-data/order-setup': OrderSetupPage,
   '/master-data/recipes': RecipesPage,
   '/master-data/prep-recipes': PrepRecipesPage,

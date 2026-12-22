@@ -14,6 +14,8 @@ import { IngredientsService } from '../ingredients/ingredients.service';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
 import { StockLotsService } from '../inventory/stock-lots.service';
 import { StockOverviewService } from '../inventory/stock-overview.service';
+import { UsageForecastService } from '../inventory/usage-forecast.service';
+import { usageByWeekday } from '../inventory/usage-forecast.util';
 import type { SupplierPrice } from '../procurement/price-comparison.util';
 import { ProcurementService } from '../procurement/procurement.service';
 import { RecipesService } from '../recipes/recipes.service';
@@ -56,6 +58,8 @@ export interface IngredientInsight {
   status: StockStatus;
   daysLeft: number | null;
   averageDailyUsage: number;
+  /** Expected use of each weekday in the whole restaurant, Monday first; null when unknown. */
+  usageByWeekday: number[] | null;
   /** Approved waste this month in those zones. */
   waste: { count: number; quantity: number; value: number };
   movements: IngredientMovement[];
@@ -87,6 +91,7 @@ export class IngredientInsightService {
     private readonly ingredientsService: IngredientsService,
     private readonly stockOverviewService: StockOverviewService,
     private readonly stockLotsService: StockLotsService,
+    private readonly usageForecastService: UsageForecastService,
     private readonly procurementService: ProcurementService,
     private readonly recipesService: RecipesService,
   ) {}
@@ -96,7 +101,7 @@ export class IngredientInsightService {
     const zoneIds = user.isSuperScope ? undefined : user.zoneIds;
     const can = (code: string) => user.permissions.includes(code);
     const unit = ingredient.baseUnitId.code;
-    const [overview, lots, waste, movements, purchases, menus] =
+    const [overview, lots, waste, movements, purchases, menus, patterns] =
       await Promise.all([
         this.stockOverviewService.getOverview({
           zoneIds,
@@ -118,6 +123,7 @@ export class IngredientInsightService {
           ? this.getPurchases(id, unit)
           : null,
         can(PERMISSION_CODES.RECIPES_READ) ? this.getMenus(id, unit) : null,
+        this.usageForecastService.getPatterns([id]),
       ]);
     const row = overview.rows.find((item) => item.ingredientId === id);
     const zones = row?.zones ?? [];
@@ -137,6 +143,10 @@ export class IngredientInsightService {
       status: row?.status ?? 'OUT_OF_STOCK',
       daysLeft: row?.daysLeft ?? null,
       averageDailyUsage: row?.averageDailyUsage ?? 0,
+      usageByWeekday: usageByWeekday(
+        row?.averageDailyConsumption ?? 0,
+        patterns.get(id) ?? null,
+      ),
       waste,
       movements: withBalances(
         movements.map((movement) => ({

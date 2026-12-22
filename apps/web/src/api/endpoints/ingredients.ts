@@ -25,8 +25,16 @@ export interface PricingChange {
   minimumStock?: number
 }
 
+export interface ZoneMinimumChange {
+  ingredientId: string
+  /** Base unit; 0 takes it away. */
+  minimumStock: number
+}
+
 export const ingredientsApi = {
   ...createCrudApi<Ingredient, CreateIngredientPayload, UpdateIngredientPayload>('ingredients'),
   updatePricing: (items: PricingChange[]) =>
     axiosClient.patch<{ updated: number }>('/ingredients/bulk-pricing', { items }).then((response) => response.data),
+  updateZoneMinimums: (zoneId: string, items: ZoneMinimumChange[]) =>
+    axiosClient.patch<{ updated: number }>('/ingredients/zone-minimums', { zoneId, items }).then((response) => response.data),
 }

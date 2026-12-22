@@ -54,17 +54,20 @@ export function LowStockPicker({ rows }: { rows: LowStockRow[] }) {
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="font-semibold text-text-primary">{nameOf(row.ingredientId)}</span>
                     <span className="text-sm text-text-secondary">
-                      เหลือ {quantityOf(row.ingredientId, row.quantity)} คลังมี {formatNumber(row.warehouseQuantity)}
+                      เหลือ {quantityOf(row.ingredientId, row.quantity)}
+                      {row.minimumStock ? ` ขั้นต่ำ ${formatNumber(row.minimumStock)}` : ''} คลังมี {formatNumber(row.warehouseQuantity)}
                     </span>
                   </span>
                   <span className={cn('shrink-0 text-sm font-semibold', row.quantity <= 0 ? 'text-red-700' : 'text-amber-700')}>
                     {row.quantity <= 0
                       ? 'หมดแล้ว'
-                      : row.daysLeft === null
-                        ? 'ใกล้หมด'
-                        : row.daysLeft < 1
-                          ? 'ไม่ถึง 1 วัน'
-                          : `${formatNumber(row.daysLeft)} วัน`}
+                      : row.minimumStock && row.quantity <= row.minimumStock && (row.daysLeft === null || row.daysLeft > 2)
+                        ? 'ถึงขั้นต่ำ'
+                        : row.daysLeft === null
+                          ? 'ใกล้หมด'
+                          : row.daysLeft < 1
+                            ? 'ไม่ถึง 1 วัน'
+                            : `${formatNumber(row.daysLeft)} วัน`}
                   </span>
                 </label>
               ))}

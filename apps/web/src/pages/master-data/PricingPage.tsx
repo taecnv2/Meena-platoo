@@ -10,6 +10,7 @@ import { Card, CardBody } from '@/components/Card'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { Input } from '@/components/Input'
+import { LinkButton } from '@/components/LinkButton'
 import { LoadingState } from '@/components/LoadingState'
 import { PageHeader } from '@/components/PageHeader'
 import { Select } from '@/components/Select'
@@ -141,6 +142,9 @@ export function PricingPage() {
         description="กรอกหลายรายการในหน้าเดียว แล้วบันทึกครั้งเดียว"
         actions={
           <>
+            <LinkButton to="/master-data/zone-minimums" variant="secondary">
+              ขั้นต่ำแยกตามโซน
+            </LinkButton>
             {changes.length > 0 ? (
               <Button variant="secondary" onClick={() => setDrafts({})} disabled={isSaving}>
                 ล้างที่แก้ไว้

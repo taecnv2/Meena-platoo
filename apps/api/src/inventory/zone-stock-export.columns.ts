@@ -1,4 +1,5 @@
 import type { Ingredient } from '../ingredients/schemas/ingredient.schema';
+import { zoneMinimumOf } from '../ingredients/zone-minimum.util';
 import type { ExportColumn } from '../export/export-column.interface';
 import { formatExportNumber } from '../export/format.util';
 import type { ZoneStock } from './schemas/zone-stock.schema';
@@ -55,7 +56,11 @@ export function buildZoneStockExportColumns(
         const ingredient = ingredientMap.get(row.ingredientId.toString());
         if (!ingredient) return '-';
         return STOCK_LEVEL_LABEL[
-          stockLevel(row.quantity, ingredient.minimumStock)
+          stockLevel(
+            row.quantity,
+            zoneMinimumOf(ingredient, row.zoneId.toString()) ||
+              ingredient.minimumStock,
+          )
         ];
       },
     },

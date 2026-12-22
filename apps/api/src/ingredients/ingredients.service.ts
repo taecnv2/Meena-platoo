@@ -15,7 +15,13 @@ import { UpdateIngredientDto } from './dto/update-ingredient.dto';
 import type { BulkPricingItemDto } from './dto/bulk-pricing.dto';
 import type { BulkPurchasingItemDto } from './dto/bulk-purchasing.dto';
 import type { BaseUnitChangeFields } from './base-unit-change.util';
-import { Ingredient, IngredientDocument } from './schemas/ingredient.schema';
+import type { ZoneMinimumItemDto } from './dto/zone-minimums.dto';
+import {
+  Ingredient,
+  IngredientDocument,
+  type ZoneMinimum,
+} from './schemas/ingredient.schema';
+import { toZoneMinimums, type ZoneMinimumValue } from './zone-minimum.util';
 import { resolveConversionFactor, roundQuantity } from './unit-conversion.util';
 
 export interface PopulatedUnit {
@@ -38,6 +44,7 @@ export interface IngredientWithUnit {
   status: 'ACTIVE' | 'INACTIVE';
   baseUnitId: PopulatedUnit;
   unitConversions?: Array<{ unitId: Types.ObjectId; factor: number }>;
+  zoneMinimums?: ZoneMinimum[];
   consignmentOwner?: string | null;
 }
 
@@ -69,6 +76,12 @@ export interface PricingChange {
   ingredientId: string;
   before: PricingFields;
   after: PricingFields;
+}
+
+export interface ZoneMinimumsChange {
+  ingredientId: string;
+  before: { zoneMinimums: ZoneMinimumValue[] };
+  after: { zoneMinimums: ZoneMinimumValue[] };
 }
 
 export interface PurchasingFields {
@@ -274,6 +287,86 @@ export class IngredientsService {
     return changes;
   }
 
+  /**
+   * Sets one zone's minimum on many ingredients; 0 takes it away. The other zones' minimums are
+   * left alone, also when two people save different zones at the same time.
+   */
+  async updateZoneMinimums(
+    zoneId: string,
+    items: ZoneMinimumItemDto[],
+  ): Promise<ZoneMinimumsChange[]> {
+    const current = await this.ingredientModel
+      .find({ _id: { $in: items.map((item) => item.ingredientId) } })
+      .select('zoneMinimums')
+      .lean();
+    if (current.length !== items.length) {
+      throw new NotFoundException('ไม่พบวัตถุดิบบางรายการ กรุณาโหลดหน้าใหม่');
+    }
+    const byId = new Map(
+      current.map((row) => [
+        row._id.toString(),
+        toZoneMinimums(row.zoneMinimums),
+      ]),
+    );
+    const changes = items.flatMap(
+      ({ ingredientId, minimumStock }): ZoneMinimumsChange[] => {
+        const before = byId.get(ingredientId)!;
+        const quantity = roundQuantity(minimumStock);
+        const saved = before.find((row) => row.zoneId === zoneId)?.quantity;
+        if ((saved ?? 0) === quantity) {
+          return [];
+        }
+        const others = before.filter((row) => row.zoneId !== zoneId);
+        return [
+          {
+            ingredientId,
+            before: { zoneMinimums: before },
+            after: {
+              zoneMinimums:
+                quantity > 0 ? [...others, { zoneId, quantity }] : others,
+            },
+          },
+        ];
+      },
+    );
+    if (changes.length > 0) {
+      const zone = new Types.ObjectId(zoneId);
+      // In order: the old row goes, then the new one comes.
+      await this.ingredientModel.bulkWrite(
+        changes.flatMap(({ ingredientId, after }) => {
+          const filter = { _id: new Types.ObjectId(ingredientId) };
+          const row = after.zoneMinimums.find((item) => item.zoneId === zoneId);
+          return [
+            {
+              updateOne: {
+                filter,
+                update: { $pull: { zoneMinimums: { zoneId: zone } } },
+              },
+            },
+            ...(row
+              ? [
+                  {
+                    updateOne: {
+                      filter,
+                      update: {
+                        $push: {
+                          zoneMinimums: {
+                            zoneId: zone,
+                            quantity: row.quantity,
+                          },
+                        },
+                      },
+                    },
+                  },
+                ]
+              : []),
+          ];
+        }),
+      );
+    }
+    return changes;
+  }
+
   /** Supplier, delivery time and expiry rules for many ingredients; only the fields sent change. */
   async updatePurchasing(
     items: BulkPurchasingItemDto[],
@@ -397,6 +490,10 @@ export class IngredientsService {
           defaultCost: fields.defaultCost,
           minimumStock: fields.minimumStock,
           maximumStock: fields.maximumStock,
+          zoneMinimums: fields.zoneMinimums.map((row) => ({
+            zoneId: new Types.ObjectId(row.zoneId),
+            quantity: row.quantity,
+          })),
         },
       },
       { session },

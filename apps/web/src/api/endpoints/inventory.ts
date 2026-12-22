@@ -83,10 +83,19 @@ export interface StockMovementFilter {
   limit?: number
 }
 
+export interface ZoneUsageRow {
+  ingredientId: string
+  /** What the zone uses on an average day, base unit. */
+  averageDailyUsage: number
+  suggestedMinimum: number | null
+}
+
 export const inventoryApi = {
   balances: (params?: { zoneId?: string; ingredientId?: string }) =>
     axiosClient.get<ZoneStock[]>('/inventory/balances', { params }).then((response) => response.data),
   overview: () => axiosClient.get<StockOverview>('/inventory/overview').then((response) => response.data),
+  zoneUsage: (zoneId: string) =>
+    axiosClient.get<ZoneUsageRow[]>('/inventory/zone-usage', { params: { zoneId } }).then((response) => response.data),
   lots: () => axiosClient.get<ExpiryOverview>('/inventory/lots').then((response) => response.data),
   setLotExpiry: (lotId: string, payload: { expiresOn: string; reason: string }) =>
     axiosClient.patch(`/inventory/lots/${lotId}`, payload).then(() => undefined),

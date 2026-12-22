@@ -17,6 +17,18 @@ export const IngredientUnitConversionSchema = SchemaFactory.createForClass(
   IngredientUnitConversion,
 );
 
+/** What one zone should keep at least, base unit; a zone without a row has no minimum of its own. */
+@Schema({ _id: false })
+export class ZoneMinimum {
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Zone', required: true })
+  zoneId!: Types.ObjectId;
+
+  @Prop({ required: true, min: 0 })
+  quantity!: number;
+}
+
+export const ZoneMinimumSchema = SchemaFactory.createForClass(ZoneMinimum);
+
 @Schema({ timestamps: true, collection: 'ingredients' })
 export class Ingredient {
   @Prop({
@@ -42,8 +54,12 @@ export class Ingredient {
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Unit', required: true })
   baseUnitId!: Types.ObjectId;
 
+  /** Compared with the whole restaurant's total. */
   @Prop({ default: 0, min: 0 })
   minimumStock!: number;
+
+  @Prop({ type: [ZoneMinimumSchema], default: [] })
+  zoneMinimums!: ZoneMinimum[];
 
   @Prop({ default: 0, min: 0 })
   maximumStock!: number;
