@@ -9,9 +9,9 @@ import type { ExportColumn, ExportMeta } from './export-column.interface';
 import { formatExportDateTime } from './format.util';
 
 /** Brand blue/white identity per plan.md §66-67. */
-const BRAND_BLUE = '#2563eb';
+export const BRAND_BLUE = '#2563eb';
 const BRAND_BLUE_LIGHT = '#dbeafe';
-const TEXT_SECONDARY = '#64748b';
+export const TEXT_SECONDARY = '#64748b';
 const BORDER = '#e2e8f0';
 const FONT_DIR = join(__dirname, 'fonts');
 
@@ -47,7 +47,7 @@ function sanitizeForPdf(text: string): string {
   return text.replace(/฿/g, 'บาท ');
 }
 
-const tableLayout: CustomTableLayout = {
+export const tableLayout: CustomTableLayout = {
   fillColor: (rowIndex: number) =>
     rowIndex === 0 ? BRAND_BLUE_LIGHT : rowIndex % 2 === 0 ? '#f8fafc' : null,
   hLineColor: () => BORDER,
@@ -65,8 +65,6 @@ export async function buildPdf<T>(
   columns: Array<ExportColumn<T>>,
   meta: ExportMeta,
 ): Promise<Buffer> {
-  ensureFonts();
-
   const tableBody = [
     columns.map((column) => ({
       text: sanitizeForPdf(column.header),
@@ -150,6 +148,11 @@ export async function buildPdf<T>(
     content,
   };
 
-  const pdf = pdfMake.createPdf(docDefinition);
-  return pdf.getBuffer();
+  return renderPdf(docDefinition);
+}
+
+/** Any document in the restaurant's Thai font. */
+export function renderPdf(definition: TDocumentDefinitions): Promise<Buffer> {
+  ensureFonts();
+  return pdfMake.createPdf(definition).getBuffer();
 }

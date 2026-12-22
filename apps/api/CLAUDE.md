@@ -28,6 +28,8 @@ One module per business domain under `src/`, mirroring `plan.md` §4 (auth, user
 
 Permission codes follow `resource.action` (e.g. `requisition.approve`) and must never be zone-specific (no `kitchen.inventory.read`) — zone restriction is always the separate `ZoneScope` layer. See `common/constants/permissions.ts` and `common/constants/roles.ts` for the canonical list and the default role→permission matrix (`plan.md` §9–19), applied by `database/seed.ts`.
 
+**Sign-in limit** (`auth/login-attempts.service.ts`): 10 tries per username, then 423 until 15 minutes after the first; a successful sign-in or a password reset clears it. Not 429, which the web takes for the hosting layer and sends again. Counted by username because the caller's address cannot be trusted behind the Vercel and Render proxies.
+
 **Inventory consistency rules** (`plan.md` §21–23, implemented in `inventory/inventory.service.ts`):
 
 - `ZoneStock` documents (`ingredientId` + `zoneId`) are the source of truth for "how much of X is in zone Y"; total restaurant stock is always the sum across zones.
@@ -59,6 +61,8 @@ Permission codes follow `resource.action` (e.g. `requisition.approve`) and must 
 **Cross-domain pages** (`insights/`): read-only aggregates behind one screen each: `/insights/home` (today's tasks and low stock per own zone, no permission, each part checked against the caller's rights), `/insights/money` (dashboard), `/insights/ingredients/:id`, `/insights/suppliers/:id`. A part the caller may not see comes back as `null`/empty rather than failing the page. `balance-trail.util.ts` rebuilds the balance after each movement backwards from the current ZoneStock.
 
 **PO due dates**: `PurchaseOrder.expectedOn` is a `'YYYY-MM-DD'` string, moved only through `PATCH /purchasing/:id/expected-date` (counts `rescheduleCount`). Lateness and received % live in `purchasing/order-progress.util.ts`; `pages/purchasing/components/orderFigures.ts` in the web mirrors the received %. On-time delivery is judged only for orders with a due date.
+
+**Order for the supplier**: `GET /purchasing/:id/document` (`purchase-order-pdf.ts`, needs `purchasing.create`) is the PDF of an approved order; the chat text is built in the web (`supplierMessage.ts`), without prices. Neither includes the order's `remark`. Nothing is sent from the system.
 
 **Waste photos** (`waste/`): one per report, shrunk in the browser (`utils/photo.ts`), checked by content (`waste-photo.util.ts`), kept in their own collection with a 180-day TTL and served only by `GET /waste/:id/photo` (zone-scoped). Lists carry `hasPhoto`, never the picture.
 

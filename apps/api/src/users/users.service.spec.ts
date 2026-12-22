@@ -9,6 +9,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { Types } from 'mongoose';
+import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { UsersService } from './users.service';
 import { User } from './schemas/user.schema';
 
@@ -61,6 +62,7 @@ describe('UsersService', () => {
         UsersService,
         { provide: getModelToken(User.name), useValue: userModel },
         { provide: ConfigService, useValue: configService },
+        { provide: LoginAttemptsService, useValue: { clear: jest.fn() } },
       ],
     }).compile();
 
