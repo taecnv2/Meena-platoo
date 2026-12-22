@@ -51,6 +51,7 @@ const LABELS: Record<string, string> = {
   baseUnitId: 'หน่วยหลัก',
   baseUnit: 'หน่วยหลัก',
   minimumStock: 'ขั้นต่ำ',
+  zoneMinimums: 'ขั้นต่ำของโซน',
   maximumStock: 'สูงสุด',
   defaultCost: 'ราคาต่อหน่วย',
   consignmentOwner: 'เจ้าของฝากขาย',
@@ -165,6 +166,14 @@ function show(key: string, value: unknown, unitName: string | undefined, names: 
     }
     if (key === 'countRounds') {
       return value.map(asFields).map((row) => `${String(row.name)} ทุก ${Number(row.everyDays)} วัน`).join(', ') || 'ไม่มีรอบ'
+    }
+    if (key === 'zoneMinimums') {
+      return (
+        value
+          .map(asFields)
+          .map((row) => `${names.zone(String(row.zoneId)) ?? '-'} ${formatFactor(Number(row.quantity))} ${unitName ?? ''}`.trim())
+          .join(', ') || 'ไม่ได้ตั้ง'
+      )
     }
     if (key === 'tags') {
       return value.join(', ') || 'ไม่มี'

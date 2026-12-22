@@ -24,7 +24,8 @@ const ABOUT_STOCK: NotificationType[] = ['STOCK_LOW', 'STOCK_EXPIRING', 'REORDER
 function targetPath({ type, entity, entityId }: AppNotification): string | null {
   switch (type) {
     case 'STOCK_LOW':
-      return '/inventory/balances'
+      // A zone's own minimum: show that zone.
+      return entity === 'Zone' && entityId ? `/inventory/balances?zone=${entityId}&status=low` : '/inventory/balances'
     case 'STOCK_EXPIRING':
       return '/inventory/expiry'
     case 'REORDER_DUE':

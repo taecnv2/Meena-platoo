@@ -19,6 +19,8 @@ import { useCategories, useIngredientNames, useSuppliers, useUnits, useZones } f
 import { usePermission } from '@/hooks/usePermission'
 import { useUserNames } from '@/hooks/useUserNames'
 import { PriceChart } from '@/components/PriceChart'
+import { zoneMinimumOf } from '@/utils/zoneMinimum'
+import { WeekdayUsageCard } from './components/WeekdayUsageCard'
 import { IN_MOVEMENT_TYPES } from '@/types/entities'
 import { daysBetween, formatCalendarDate, formatShortDateTime, today } from '@/utils/calendarDate'
 import { formatCurrency, formatDate, formatFactor, formatNumber, formatQuantity } from '@/utils/format'
@@ -143,6 +145,19 @@ export function IngredientDetailPage() {
             columns={[
               { key: 'zone', header: 'โซน', render: (row) => <span className="font-medium">{zoneName(row.zoneId)}</span> },
               { key: 'quantity', header: 'คงเหลือ', isNumber: true, render: (row) => formatQuantity(row.quantity, unit) },
+              ...(ingredient.zoneMinimums?.length
+                ? [
+                    {
+                      key: 'minimum',
+                      header: 'ขั้นต่ำ',
+                      isNumber: true,
+                      render: (row: IngredientInsight['zones'][number]) => {
+                        const minimum = zoneMinimumOf(ingredient, row.zoneId)
+                        return minimum > 0 ? <span className={row.quantity <= minimum ? 'font-semibold text-amber-700' : undefined}>{formatNumber(minimum)}</span> : '-'
+                      },
+                    },
+                  ]
+                : []),
               { key: 'expires', header: 'หมดอายุก่อนสุด', render: (row) => <ExpiryCell expiresOn={row.expiresOn} /> },
             ]}
           />
@@ -187,6 +202,8 @@ export function IngredientDetailPage() {
           </SectionCard>
         ) : null}
       </div>
+
+      {data.usageByWeekday ? <WeekdayUsageCard usage={data.usageByWeekday} unit={unit} /> : null}
 
       {tabs.length > 1 ? <ChipGroup label="ข้อมูลเพิ่มเติม" options={tabs} value={tab} onChange={setTab} /> : null}
 

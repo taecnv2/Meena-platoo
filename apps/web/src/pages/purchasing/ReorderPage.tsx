@@ -22,6 +22,7 @@ import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
 import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { busyWeekdays } from '@/utils/weekdayUsage'
 import { useOnce } from '@/hooks/useOnce'
 
 const DAY_CHOICES = [3, 7, 14]
@@ -125,7 +126,7 @@ export function ReorderPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="ควรสั่งซื้อ"
-        description="คิดจากของที่เหลือ ของที่กำลังมา และที่ใช้จริงต่อวัน แก้จำนวนได้ก่อนสั่ง"
+        description="คิดจากของที่เหลือ ของที่กำลังมา และวันไหนในสัปดาห์ที่ใช้มาก แก้จำนวนได้ก่อนสั่ง"
         actions={
           <>
             <LinkButton to="/purchasing/prices" variant="secondary">
@@ -187,6 +188,7 @@ export function ReorderPage() {
                   const name = ingredient?.name ?? '-'
                   const baseUnit = getBaseUnitName(ingredient, units)
                   const orderUnit = unitNameById.get(row.unitId) ?? ''
+                  const busyDays = row.usageByWeekday ? busyWeekdays(row.usageByWeekday) : null
                   const cheaperName = line.cheaper ? (supplierNameById.get(line.cheaper.supplierId) ?? '') : ''
                   return (
                     <tr key={row.ingredientId} className={cn('align-top', !line.isSelected && 'text-text-secondary')}>
@@ -202,10 +204,16 @@ export function ReorderPage() {
                             <span className="font-semibold text-text-primary">{name}</span>
                             <span className="text-xs font-normal text-text-secondary">
                               {row.averageDailyUsage > 0
-                                ? `ใช้วันละ ${formatQuantity(row.averageDailyUsage, baseUnit)}`
+                                ? `ใช้เฉลี่ยวันละ ${formatQuantity(row.averageDailyUsage, baseUnit)}`
                                 : 'ยังไม่มีประวัติการใช้ เติมให้ถึงขั้นต่ำ'}
                               {row.factor > 1 ? ` · 1 ${orderUnit} = ${formatQuantity(row.factor, baseUnit)}` : ''}
                             </span>
+                            {row.expectedUsage && row.averageDailyUsage > 0 ? (
+                              <span className="text-xs font-normal text-text-secondary">
+                                รอบนี้คาดว่าใช้ {formatQuantity(row.expectedUsage, baseUnit)}
+                                {busyDays ? ` ใช้มากวัน ${busyDays}` : ''}
+                              </span>
+                            ) : null}
                             {row.isCappedByShelfLife ? (
                               <span className="text-xs font-normal text-amber-700">
                                 เก็บได้ {formatNumber(ingredient?.shelfLifeDays ?? 0)} วัน จึงแนะนำเท่าที่ใช้ทัน

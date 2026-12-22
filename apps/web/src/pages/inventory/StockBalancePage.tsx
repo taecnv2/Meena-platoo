@@ -21,15 +21,13 @@ import { formatPackBreakdown } from '@/utils/units'
 import type { StockOverviewRow } from '@/types/entities'
 import { useCategories, useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
 import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { zoneMinimumOf, zoneStatus } from '@/utils/zoneMinimum'
 
 const FILTERS = ['low', 'out', 'idle'] as const
 type StockFilter = (typeof FILTERS)[number]
 
 /** Never received and no minimum set: part of the master list only, not something the shop is out of. */
 const isTracked = (row: StockOverviewRow, minimum: number) => row.isStocked || minimum > 0
-
-const matchesFilter = (row: StockOverviewRow, filter: StockFilter) =>
-  filter === 'low' ? row.status === 'LOW_STOCK' : filter === 'out' ? row.status === 'OUT_OF_STOCK' : row.isIdle
 
 const STATUS_ORDER = { OUT_OF_STOCK: 0, LOW_STOCK: 1, NORMAL: 2 } as const
 
@@ -39,7 +37,8 @@ export function StockBalancePage() {
   const canSetPrices = usePermission(PERMISSIONS.INGREDIENTS_UPDATE)
   const accessibleZoneIds = useAccessibleZoneIds()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [zoneFilter, setZoneFilter] = useState('')
+  // Also in the address bar: the notice about a zone's own minimum opens that zone.
+  const zoneFilter = searchParams.get('zone') ?? ''
   const [search, setSearch] = useState('')
   const [showUntracked, setShowUntracked] = useState(false)
   // In the address bar, so a low-stock notification can open the list already filtered.
@@ -63,6 +62,13 @@ export function StockBalancePage() {
   const unitOf = (row: StockOverviewRow) => getBaseUnitName(ingredientMap.get(row.ingredientId), units)
   const inZone = (row: StockOverviewRow) => row.zones.find((zone) => zone.zoneId === zoneFilter)?.quantity ?? 0
 
+  /** With a zone chosen, an item that has a minimum there is judged by it; otherwise by the restaurant's total. */
+  const ownMinimum = (row: StockOverviewRow) => (zoneFilter ? zoneMinimumOf(ingredientMap.get(row.ingredientId), zoneFilter) : 0)
+  const statusOf = (row: StockOverviewRow) =>
+    ownMinimum(row) > 0 ? zoneStatus(inZone(row), ownMinimum(row)) : row.status
+  const matchesFilter = (row: StockOverviewRow, value: StockFilter) =>
+    value === 'low' ? statusOf(row) === 'LOW_STOCK' : value === 'out' ? statusOf(row) === 'OUT_OF_STOCK' : row.isIdle
+
   const allRows = overview?.rows ?? []
   const tracked = allRows.filter((row) => isTracked(row, minimumOf(row)))
   const untrackedCount = allRows.length - tracked.length
@@ -78,7 +84,7 @@ export function StockBalancePage() {
       const ingredient = ingredientMap.get(row.ingredientId)
       return (
         (!filter || matchesFilter(row, filter)) &&
-        (!zoneFilter || inZone(row) > 0) &&
+        (!zoneFilter || inZone(row) > 0 || ownMinimum(row) > 0) &&
         (!keyword ||
           ingredient?.name.toLowerCase().includes(keyword) ||
           ingredient?.code.toLowerCase().includes(keyword))
@@ -87,13 +93,16 @@ export function StockBalancePage() {
     .sort(
       (a, b) =>
         Number(b.isStocked) - Number(a.isStocked) ||
-        STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+        STATUS_ORDER[statusOf(a)] - STATUS_ORDER[statusOf(b)] ||
         (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) ||
         (ingredientMap.get(a.ingredientId)?.name ?? '').localeCompare(ingredientMap.get(b.ingredientId)?.name ?? '', 'th'),
     )
 
   const toggleFilter = (value: StockFilter) =>
-    setSearchParams(filter === value ? {} : { status: value }, { replace: true })
+    setSearchParams({ ...(zoneFilter ? { zone: zoneFilter } : {}), ...(filter === value ? {} : { status: value }) }, { replace: true })
+
+  const chooseZone = (zoneId: string) =>
+    setSearchParams({ ...(zoneId ? { zone: zoneId } : {}), ...(filter ? { status: filter } : {}) }, { replace: true })
 
   const isWhole = overview?.isWholeRestaurant ?? true
   const zoneName = zoneMap.get(zoneFilter)
@@ -140,7 +149,20 @@ export function StockBalancePage() {
       key: 'minimum',
       header: 'ขั้นต่ำ',
       className: 'whitespace-nowrap',
-      render: (row) => (minimumOf(row) > 0 ? formatNumber(minimumOf(row)) : <span className="text-text-secondary">ยังไม่ตั้ง</span>),
+      render: (row) =>
+        ownMinimum(row) > 0 ? (
+          <span className="flex flex-col">
+            <span>{formatNumber(ownMinimum(row))}</span>
+            <span className="text-xs text-text-secondary">ของโซนนี้</span>
+          </span>
+        ) : minimumOf(row) > 0 ? (
+          <span className="flex flex-col">
+            <span>{formatNumber(minimumOf(row))}</span>
+            {zoneFilter ? <span className="text-xs text-text-secondary">ทั้งร้าน</span> : null}
+          </span>
+        ) : (
+          <span className="text-text-secondary">ยังไม่ตั้ง</span>
+        ),
     },
     {
       key: 'daysLeft',
@@ -178,9 +200,9 @@ export function StockBalancePage() {
       render: (row) =>
         !isTracked(row, minimumOf(row)) ? (
           <Badge>ยังไม่เคยรับเข้า</Badge>
-        ) : row.status === 'OUT_OF_STOCK' ? (
+        ) : statusOf(row) === 'OUT_OF_STOCK' ? (
           <Badge color="danger">หมด</Badge>
-        ) : row.status === 'LOW_STOCK' ? (
+        ) : statusOf(row) === 'LOW_STOCK' ? (
           <Badge color="warning">ใกล้หมด</Badge>
         ) : row.isIdle ? (
           <Badge>ไม่ขยับ</Badge>
@@ -194,7 +216,7 @@ export function StockBalancePage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="สต๊อกคงเหลือ"
-        description={isWhole ? 'ยอดรวมทั้งร้านของแต่ละวัตถุดิบ' : 'ยอดรวมเฉพาะโซนที่คุณดูแล ส่วนสถานะดูจากยอดทั้งร้าน'}
+        description={isWhole ? 'ยอดรวมทั้งร้านของแต่ละวัตถุดิบ' : zoneFilter ? 'ยอดรวมเฉพาะโซนที่คุณดูแล' : 'ยอดรวมเฉพาะโซนที่คุณดูแล ส่วนสถานะดูจากยอดทั้งร้าน'}
         actions={
           <>
             {canExport ? (
@@ -228,7 +250,7 @@ export function StockBalancePage() {
           <StatusTile
             label="ใกล้หมด"
             value={`${formatNumber(countOf('low'))} รายการ`}
-            hint="ถึงหรือต่ำกว่าขั้นต่ำของร้าน"
+            hint={zoneFilter ? 'ดูจากขั้นต่ำของโซน ถ้าไม่ตั้งดูทั้งร้าน' : 'ถึงหรือต่ำกว่าขั้นต่ำของร้าน'}
             tone="warning"
             isActive={filter === 'low'}
             onClick={() => toggleFilter('low')}
@@ -269,7 +291,7 @@ export function StockBalancePage() {
             placeholder={isWhole ? 'ทุกโซน' : 'ทุกโซนที่คุณดูแล'}
             options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
             value={zoneFilter}
-            onChange={(event) => setZoneFilter(event.target.value)}
+            onChange={(event) => chooseZone(event.target.value)}
           />
         </div>
         {untrackedCount > 0 && !filter && !zoneFilter ? (

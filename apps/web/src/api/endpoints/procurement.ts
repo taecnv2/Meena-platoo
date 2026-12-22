@@ -8,6 +8,10 @@ export interface ReorderRow {
   /** Ordered but not delivered yet, base unit. */
   incoming: number
   averageDailyUsage: number
+  /** Expected use of each weekday, Monday first; null when unknown, absent from an older API. */
+  usageByWeekday?: number[] | null
+  /** Expected use over the days the order has to cover, base unit. */
+  expectedUsage?: number
   daysLeft: number | null
   isUrgent: boolean
   isCappedByShelfLife: boolean

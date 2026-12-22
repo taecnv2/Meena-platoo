@@ -141,6 +141,8 @@ export interface Ingredient {
   categoryId: string
   baseUnitId: string
   minimumStock: number
+  /** Per zone, base unit; a zone that isn't listed has none. */
+  zoneMinimums?: Array<{ zoneId: string; quantity: number }>
   maximumStock: number
   defaultCost: number
   description: string
