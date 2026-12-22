@@ -107,6 +107,7 @@ export interface DashboardInsights {
     zoneName: string;
     quantity: number;
     unit: string;
+    unitName: string;
     totalCost: number;
     performedByName: string;
   }>;
@@ -366,6 +367,15 @@ export class DashboardService {
             },
           },
           {
+            // Movements store the unit code; show the Thai name instead.
+            $lookup: {
+              from: 'units',
+              localField: 'unit',
+              foreignField: 'code',
+              as: 'unitDoc',
+            },
+          },
+          {
             $lookup: {
               from: 'users',
               localField: 'performedBy',
@@ -381,6 +391,9 @@ export class DashboardService {
               movementType: 1,
               quantity: 1,
               unit: 1,
+              unitName: {
+                $ifNull: [{ $arrayElemAt: ['$unitDoc.name', 0] }, '$unit'],
+              },
               totalCost: 1,
               ingredientName: {
                 $ifNull: [{ $arrayElemAt: ['$ingredient.name', 0] }, '-'],

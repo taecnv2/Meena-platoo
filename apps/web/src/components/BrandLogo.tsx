@@ -26,8 +26,8 @@ export function BrandLogo({ variant = 'full', className }: BrandLogoProps) {
     <div className={cn('flex items-center gap-3', className)}>
       {mark}
       <div className="flex flex-col leading-tight">
-        <span className="text-[0.95rem] font-bold text-text-primary">Meena Platoo</span>
-        {variant === 'full' ? <span className="text-xs text-text-secondary">ระบบจัดการสต๊อก</span> : null}
+        <span className="whitespace-nowrap text-[0.95rem] font-bold text-text-primary">Meena Platoo</span>
+        {variant === 'full' ? <span className="whitespace-nowrap text-xs text-text-secondary">ระบบจัดการสต๊อก</span> : null}
       </div>
     </div>
   )

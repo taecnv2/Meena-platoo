@@ -117,7 +117,7 @@ export function StockOutPage() {
       <PageHeader title="จ่ายสินค้า" description="บันทึกการจ่ายวัตถุดิบออกจากสต๊อก เลือกหน่วยที่จ่ายจริงได้ ระบบจะแปลงเป็นหน่วยหลักให้" />
       <Card className="max-w-lg">
         <CardBody>
-          <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+          <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
             <SearchableSelect
               label="วัตถุดิบ"
               placeholder="เลือกวัตถุดิบ"

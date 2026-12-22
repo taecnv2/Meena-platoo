@@ -242,7 +242,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
         <h2 className="font-semibold text-text-primary">บันทึกการแปรรูป</h2>
       </CardHeader>
       <CardBody>
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-5" noValidate>
+        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-5">
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-2 text-sm font-semibold text-text-primary">วัตถุดิบตั้งต้น (ตัดออกจากสต๊อก)</legend>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

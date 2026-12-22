@@ -79,7 +79,7 @@ export function AdjustmentPage() {
       <PageHeader title="ปรับปรุงสต๊อก" description="ปรับเพิ่ม/ลดจำนวนสต๊อกพร้อมระบุเหตุผล (กรอกจำนวนติดลบเพื่อปรับลด)" />
       <Card className="max-w-lg">
         <CardBody>
-          <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+          <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
             <SearchableSelect
               label="วัตถุดิบ"
               placeholder="เลือกวัตถุดิบ"

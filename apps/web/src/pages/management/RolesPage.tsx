@@ -122,7 +122,7 @@ export function RolesPage() {
       <DataTable columns={columns} rows={roles ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีบทบาท" />
 
       <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มบทบาท' : 'แก้ไขบทบาท'}>
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="ชื่อบทบาท" error={errors.name?.message} {...register('name')} />
           <Input label="คำอธิบาย" {...register('description')} />
           <label className="flex items-center gap-2 text-sm">

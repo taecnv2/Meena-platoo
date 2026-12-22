@@ -300,6 +300,8 @@ export interface DashboardInsights {
     zoneName: string
     quantity: number
     unit: string
+    /** Thai unit name (falls back to the code on older API versions). */
+    unitName?: string
     totalCost: number
     performedByName: string
   }>

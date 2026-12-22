@@ -166,7 +166,7 @@ export function WastePage() {
       {canCreate ? (
         <Card className="max-w-2xl">
           <CardBody>
-            <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+            <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Select
                   label="โซน"
