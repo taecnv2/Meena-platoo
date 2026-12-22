@@ -282,7 +282,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
             const name = ingredientMap.get(line.ingredientId)?.name ?? 'วัตถุดิบที่ถูกลบ'
             const quantity = Number(line.quantity) || 0
             return (
-              <li key={`${line.ingredientId}|${line.unitId}`} className="glass flex items-center justify-between gap-2 rounded-2xl py-3 pl-4 pr-2">
+              <li key={`${line.ingredientId}|${line.unitId}`} className="glass-row flex items-center justify-between gap-2 rounded-2xl py-3 pl-4 pr-2">
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold text-text-primary">{name}</span>
                   <span className="num text-sm text-text-secondary">

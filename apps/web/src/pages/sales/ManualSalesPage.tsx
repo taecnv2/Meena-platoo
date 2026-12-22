@@ -172,7 +172,7 @@ function ManualSales({ draftKey }: { draftKey: string }) {
           {visible.map((row) => {
             const needsPrice = row.kind === 'INGREDIENT' && (row.price === 0 || draft.prices[row.name] !== undefined)
             return (
-              <li key={row.name} className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+              <li key={row.name} className="glass-row flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
                 <div className="flex min-w-32 flex-1 flex-col">
                   <span className="font-semibold text-text-primary">{row.name}</span>
                   <span className="num flex flex-wrap gap-x-2 text-sm text-text-secondary">

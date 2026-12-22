@@ -223,7 +223,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
             const baseUnit = getBaseUnitName(item, units)
             const done = isCounted(entry)
             return (
-              <li key={item._id} className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+              <li key={item._id} className="glass-row flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
                 <div className="flex min-w-32 flex-1 flex-col">
                   <span className="font-semibold text-text-primary">{item.name}</span>
                   <span className={done ? 'flex items-center gap-1 text-sm font-medium text-green-700' : 'text-sm text-text-secondary'}>
