@@ -32,6 +32,7 @@ import { ReportsModule } from './reports/reports.module';
 import { ProductionModule } from './production/production.module';
 import { ImportsModule } from './imports/imports.module';
 import { ExportModule } from './export/export.module';
+import { HelpModule } from './help/help.module';
 
 @Module({
   imports: [
@@ -64,6 +65,7 @@ import { ExportModule } from './export/export.module';
     ProductionModule,
     ImportsModule,
     ExportModule,
+    HelpModule,
   ],
   controllers: [AppController],
   providers: [
