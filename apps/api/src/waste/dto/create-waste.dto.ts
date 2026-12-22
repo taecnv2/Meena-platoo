@@ -37,4 +37,9 @@ export class CreateWasteDto {
   @IsOptional()
   @IsString()
   remark?: string;
+
+  /** The picture as a data URL; parseWastePhoto checks its size and content. */
+  @IsOptional()
+  @IsString()
+  photo?: string;
 }

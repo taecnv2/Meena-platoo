@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { BookmarkPlus, History, ListChecks, Trash2, X } from 'lucide-react'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
@@ -33,6 +33,13 @@ interface RequestLine {
   quantity: string
 }
 
+/** Sent along by pages that know what is needed (the home page's low-stock list). */
+export interface RequisitionPrefill {
+  toZoneId?: string
+  /** Quantities in the base unit; left out = to be filled in. */
+  items: Array<{ ingredientId: string; quantity?: number | null }>
+}
+
 const LAST_ZONE_KEY = 'meena.requisition.toZoneId'
 
 function readLastZone(): string | null {
@@ -50,9 +57,12 @@ export function CreateRequisitionPage() {
   const accessibleZoneIds = useAccessibleZoneIds()
   const canRead = usePermission(PERMISSIONS.REQUISITION_READ)
 
-  const [toZoneChoice, setToZoneChoice] = useState<string | null>(null)
+  const prefill = useLocation().state as RequisitionPrefill | null
+  const [toZoneChoice, setToZoneChoice] = useState<string | null>(prefill?.toZoneId ?? null)
   const [fromZoneChoice, setFromZoneChoice] = useState<string | null>(null)
-  const [lines, setLines] = useState<RequestLine[]>([])
+  const [lines, setLines] = useState<RequestLine[]>(() =>
+    (prefill?.items ?? []).map(({ ingredientId, quantity }) => ({ ingredientId, unitId: '', quantity: quantity ? String(quantity) : '' })),
+  )
   const [showErrors, setShowErrors] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [setName, setSetName] = useState<string | null>(null)

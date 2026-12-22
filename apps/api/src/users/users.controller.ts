@@ -138,11 +138,22 @@ export class UsersController {
 
   @RequirePermission(PERMISSION_CODES.USERS_DISABLE)
   @Patch(':id/status')
-  setStatus(
+  async setStatus(
     @Param('id') id: string,
     @Body() dto: UpdateUserStatusDto,
+    @CurrentUser() actor: RequestUser,
   ): Promise<SafeUser> {
-    return this.usersService.setStatus(id, dto.status);
+    const before = await this.usersService.findById(id);
+    const after = await this.usersService.setStatus(id, dto.status);
+    await this.auditLogsService.log({
+      userId: actor.id,
+      action: 'USER_STATUS_CHANGED',
+      entity: 'User',
+      entityId: id,
+      before: { username: before.username, status: before.status },
+      after: { username: after.username, status: after.status },
+    });
+    return after;
   }
 
   @RequirePermission(PERMISSION_CODES.USERS_UPDATE)

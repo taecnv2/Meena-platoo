@@ -7,6 +7,7 @@ import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { StockLotsService } from '../inventory/stock-lots.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { WastePhotosService } from './waste-photos.service';
 import { WasteService } from './waste.service';
 import { Waste } from './schemas/waste.schema';
 
@@ -32,7 +33,10 @@ describe('WasteService', () => {
   const zoneId = new Types.ObjectId().toString();
   const userId = new Types.ObjectId().toString();
 
+  let wastePhotosService: { save: jest.Mock };
+
   beforeEach(async () => {
+    wastePhotosService = { save: jest.fn().mockResolvedValue(undefined) };
     wasteModel = {
       create: jest.fn(),
       countDocuments: jest.fn().mockResolvedValue(0),
@@ -84,10 +88,38 @@ describe('WasteService', () => {
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: NotificationsService, useValue: notificationsService },
         { provide: StockLotsService, useValue: { findById: jest.fn() } },
+        { provide: WastePhotosService, useValue: wastePhotosService },
       ],
     }).compile();
 
     service = module.get(WasteService);
+  });
+
+  describe('photo', () => {
+    it('stores the photo under the id of the report and never writes a report without it', async () => {
+      const photo = 'data:image/jpeg;base64,/9j/';
+      const dto = {
+        zoneId,
+        ingredientId,
+        quantity: 2,
+        reason: 'SPOILED' as const,
+        photo,
+      };
+      wasteModel.create.mockResolvedValue({
+        toObject: () => ({ _id: new Types.ObjectId() }),
+      });
+      await service.create(dto, userId);
+      const [wasteId] = wastePhotosService.save.mock.calls[0] as [unknown];
+      expect(wastePhotosService.save).toHaveBeenCalledWith(wasteId, photo);
+      expect(wasteModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ _id: wasteId, hasPhoto: true }),
+      );
+
+      wasteModel.create.mockClear();
+      wastePhotosService.save.mockRejectedValue(new Error('bad photo'));
+      await expect(service.create(dto, userId)).rejects.toThrow('bad photo');
+      expect(wasteModel.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('create', () => {

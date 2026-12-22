@@ -18,6 +18,9 @@ import { ExpiryPage } from '@/pages/inventory/ExpiryPage'
 import { ReorderPage } from '@/pages/purchasing/ReorderPage'
 import { PriceComparisonPage } from '@/pages/purchasing/PriceComparisonPage'
 import { CategoriesPage } from '@/pages/master-data/CategoriesPage'
+import { IngredientDetailPage } from '@/pages/master-data/IngredientDetailPage'
+import { SupplierDetailPage } from '@/pages/master-data/SupplierDetailPage'
+import { ReportWastePage } from '@/pages/waste/ReportWastePage'
 import { UnitsPage } from '@/pages/master-data/UnitsPage'
 import { SuppliersPage } from '@/pages/master-data/SuppliersPage'
 import { ZonesPage } from '@/pages/master-data/ZonesPage'
@@ -139,6 +142,9 @@ export function AppRouter() {
       <Route element={<ProtectedRoute permission={PERMISSIONS.WASTE_READ} />}>
         <Route path="/waste" element={<WastePage />} />
       </Route>
+      <Route element={<ProtectedRoute permission={PERMISSIONS.WASTE_CREATE} />}>
+        <Route path="/waste/new" element={<ReportWastePage />} />
+      </Route>
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.PRODUCTION_READ} />}>
         <Route path="/production" element={<ProductionPage />} />
@@ -162,6 +168,10 @@ export function AppRouter() {
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_READ} />}>
         <Route path="/master-data/ingredients" element={<IngredientsPage />} />
       </Route>
+      {/* Stock figures, so it follows inventory.read rather than the master-data permission. */}
+      <Route element={<ProtectedRoute permission={PERMISSIONS.INVENTORY_READ} />}>
+        <Route path="/master-data/ingredients/:id" element={<IngredientDetailPage />} />
+      </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_UPDATE} />}>
         <Route path="/master-data/pricing" element={<PricingPage />} />
         <Route path="/master-data/order-setup" element={<OrderSetupPage />} />
@@ -180,6 +190,7 @@ export function AppRouter() {
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.SUPPLIERS_READ} />}>
         <Route path="/master-data/suppliers" element={<SuppliersPage />} />
+        <Route path="/master-data/suppliers/:id" element={<SupplierDetailPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.ZONES_READ} />}>
         <Route path="/master-data/zones" element={<ZonesPage />} />

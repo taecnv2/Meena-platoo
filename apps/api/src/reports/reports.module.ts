@@ -34,6 +34,7 @@ import {
   StockCount,
   StockCountSchema,
 } from '../stock-counts/schemas/stock-count.schema';
+import { CostBreakdownService } from './cost-breakdown.service';
 import { MenuProfitService } from './menu-profit.service';
 import { UsageVarianceService } from './usage-variance.service';
 import { ReportsController } from './reports.controller';
@@ -64,6 +65,7 @@ import { ReportsService } from './reports.service';
     OperationalReportsService,
     MenuProfitService,
     UsageVarianceService,
+    CostBreakdownService,
   ],
   exports: [MenuProfitService, UsageVarianceService],
 })

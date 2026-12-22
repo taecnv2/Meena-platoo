@@ -89,6 +89,10 @@ export class Waste {
 
   @Prop({ type: String, default: null })
   remark!: string | null;
+
+  /** A photo was sent with the report (WastePhoto); the photo itself expires after 180 days. */
+  @Prop({ default: false })
+  hasPhoto!: boolean;
 }
 
 export const WasteSchema = SchemaFactory.createForClass(Waste);

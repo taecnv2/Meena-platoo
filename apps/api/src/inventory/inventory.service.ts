@@ -299,20 +299,39 @@ export class InventoryService {
       inputQuantity: resolved.inputQuantity,
       inputUnit: resolved.inputUnit,
     };
-    const movement = await this.withTransaction((session) =>
-      dto.quantityDelta > 0
-        ? this.increment({ ...base, movementType: 'ADJUSTMENT_IN' }, session)
-        : this.decrement({ ...base, movementType: 'ADJUSTMENT_OUT' }, session),
+    const { movement, quantityAfter } = await this.withTransaction(
+      async (session) => {
+        const recorded = await (dto.quantityDelta > 0
+          ? this.increment({ ...base, movementType: 'ADJUSTMENT_IN' }, session)
+          : this.decrement(
+              { ...base, movementType: 'ADJUSTMENT_OUT' },
+              session,
+            ));
+        const balance = await this.zoneStockModel
+          .findOne({ ingredientId: dto.ingredientId, zoneId: dto.zoneId })
+          .session(session)
+          .lean();
+        return {
+          movement: recorded,
+          quantityAfter: roundQuantity(balance?.quantity ?? 0),
+        };
+      },
     );
+    const delta = Math.sign(dto.quantityDelta) * resolved.baseQuantity;
     await this.auditLogsService.log({
       userId,
       action: 'STOCK_ADJUSTED',
       entity: 'ZoneStock',
       entityId: dto.ingredientId,
+      before: {
+        zoneId: dto.zoneId,
+        quantity: roundQuantity(quantityAfter - delta),
+        unit: resolved.baseUnit,
+      },
       after: {
         zoneId: dto.zoneId,
-        quantityDelta: dto.quantityDelta,
-        unit: resolved.inputUnit,
+        quantity: quantityAfter,
+        unit: resolved.baseUnit,
         reason: dto.reason,
       },
     });

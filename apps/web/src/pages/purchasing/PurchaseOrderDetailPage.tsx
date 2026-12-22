@@ -20,6 +20,10 @@ import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { PURCHASE_ORDER_STATUS_COLOR, purchaseOrderBadgeLabel } from '@/constants/labels'
 import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
+import { useUserNames } from '@/hooks/useUserNames'
+import { SupplierLink, IngredientLink } from '@/components/DetailLink'
+import { RescheduleModal } from './components/RescheduleModal'
+import { describeDueDate, orderTotal } from './components/orderFigures'
 import type { PurchaseOrderItem } from '@/types/entities'
 
 export function PurchaseOrderDetailPage() {
@@ -28,6 +32,7 @@ export function PurchaseOrderDetailPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
 
+  const userNames = useUserNames()
   const canCreate = usePermission(PERMISSIONS.PURCHASING_CREATE)
   const canApprove = usePermission(PERMISSIONS.PURCHASING_APPROVE)
   const canReceive = usePermission(PERMISSIONS.PURCHASING_RECEIVE)
@@ -38,6 +43,7 @@ export function PurchaseOrderDetailPage() {
   const [isConfirmingApprove, setIsConfirmingApprove] = useState(false)
   const [isClosingShortage, setIsClosingShortage] = useState(false)
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
+  const [isRescheduling, setIsRescheduling] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
 
   const { data: purchaseOrder, isLoading, error: loadError, refetch } = useQuery({
@@ -172,7 +178,12 @@ export function PurchaseOrderDetailPage() {
             <Badge color={PURCHASE_ORDER_STATUS_COLOR[purchaseOrder.status]}>{purchaseOrderBadgeLabel(purchaseOrder)}</Badge>
           </div>
           <p className="text-sm text-text-secondary">
-            {supplierMap.get(purchaseOrder.supplierId) ?? '-'} · {formatDateTime(purchaseOrder.createdAt)}
+            <SupplierLink id={purchaseOrder.supplierId}>{supplierMap.get(purchaseOrder.supplierId) ?? '-'}</SupplierLink> ·{' '}
+            {describeDueDate(purchaseOrder)} · {formatCurrency(orderTotal(purchaseOrder))}
+          </p>
+          <p className="text-sm text-text-secondary">
+            สั่งโดย {userNames.get(purchaseOrder.createdBy) ?? '-'} {formatDateTime(purchaseOrder.createdAt)}
+            {purchaseOrder.approvedBy ? ` · อนุมัติโดย ${userNames.get(purchaseOrder.approvedBy) ?? '-'}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -193,6 +204,11 @@ export function PurchaseOrderDetailPage() {
           {canReceive && purchaseOrder.status === 'PARTIALLY_RECEIVED' ? (
             <Button variant="secondary" onClick={() => setIsClosingShortage(true)}>
               ปิดยอดส่วนที่ขาด
+            </Button>
+          ) : null}
+          {canCreate && !['RECEIVED', 'REJECTED', 'CANCELLED'].includes(purchaseOrder.status) ? (
+            <Button variant="secondary" onClick={() => setIsRescheduling(true)}>
+              {purchaseOrder.expectedOn ? 'เลื่อนวันนัดส่ง' : 'ตั้งวันนัดส่ง'}
             </Button>
           ) : null}
           {canCreate && ['DRAFT', 'PENDING'].includes(purchaseOrder.status) ? (
@@ -239,7 +255,9 @@ export function PurchaseOrderDetailPage() {
             <tbody className="divide-y divide-border">
               {purchaseOrder.items.map((item) => (
                 <tr key={item.ingredientId}>
-                  <td className="py-2" data-label="วัตถุดิบ">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
+                  <td className="py-2" data-label="วัตถุดิบ">
+                    <IngredientLink id={item.ingredientId}>{ingredientById.get(item.ingredientId)?.name ?? '-'}</IngredientLink>
+                  </td>
                   <td className="py-2" data-label="หน่วยที่สั่ง">
                     <div className="flex flex-col">
                       <span>{lineUnitName(item)}</span>
@@ -297,6 +315,8 @@ export function PurchaseOrderDetailPage() {
         onConfirm={() => void handleCancel()}
         onCancel={() => setIsConfirmingCancel(false)}
       />
+
+      {isRescheduling ? <RescheduleModal order={purchaseOrder} onClose={() => setIsRescheduling(false)} /> : null}
 
       <Modal isOpen={isRejecting} onClose={() => setIsRejecting(false)} title="ปฏิเสธใบสั่งซื้อ">
         <div className="flex flex-col gap-4">

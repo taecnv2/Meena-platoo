@@ -13,6 +13,7 @@ import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { ExportButton } from '@/components/ExportButton'
 import { LinkButton } from '@/components/LinkButton'
+import { IngredientLink } from '@/components/DetailLink'
 import { PageHeader } from '@/components/PageHeader'
 import { StatusTile } from '@/components/StatusTile'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
@@ -110,7 +111,7 @@ export function StockBalancePage() {
         const ingredient = ingredientMap.get(row.ingredientId)
         return (
           <div className="flex flex-col">
-            <span className="font-medium text-text-primary">{ingredient?.name ?? '-'}</span>
+            <IngredientLink id={row.ingredientId}>{ingredient?.name ?? '-'}</IngredientLink>
             <span className="text-xs text-text-secondary">{categoryMap.get(ingredient?.categoryId ?? '') ?? ''}</span>
           </div>
         )

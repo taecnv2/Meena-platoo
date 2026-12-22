@@ -4,7 +4,9 @@ import { PERMISSION_CODES } from '../common/constants/permissions';
 import { AuditLogsService } from './audit-logs.service';
 import {
   AUDIT_ACTIONS,
+  AUDIT_GROUPS,
   AuditAction,
+  AuditGroup,
   AuditLog,
 } from './schemas/audit-log.schema';
 
@@ -20,6 +22,7 @@ export class AuditLogsController {
     @Query('action') action?: string,
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
+    @Query('group') group?: string,
   ): Promise<AuditLog[]> {
     const resolvedAction = (AUDIT_ACTIONS as readonly string[]).includes(
       action ?? '',
@@ -30,6 +33,10 @@ export class AuditLogsController {
       userId,
       entity,
       action: resolvedAction,
+      group:
+        group && Object.hasOwn(AUDIT_GROUPS, group)
+          ? (group as AuditGroup)
+          : undefined,
       dateFrom,
       dateTo,
     });

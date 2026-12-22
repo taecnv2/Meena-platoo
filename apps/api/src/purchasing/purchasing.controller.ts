@@ -15,7 +15,13 @@ import type { RequestUser } from '../common/types/authenticated-request';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto';
 import { ReceivePurchaseOrderDto } from './dto/receive-purchase-order.dto';
 import { RejectPurchaseOrderDto } from './dto/reject-purchase-order.dto';
-import { PurchasingService } from './purchasing.service';
+import { ReschedulePurchaseOrderDto } from './dto/reschedule-purchase-order.dto';
+import {
+  PURCHASE_ORDER_VIEWS,
+  PurchasingService,
+  type PurchaseOrderView,
+  type PurchasingSummary,
+} from './purchasing.service';
 import {
   PURCHASE_ORDER_STATUSES,
   PurchaseOrder,
@@ -33,6 +39,7 @@ export class PurchasingController {
     @Query('supplierId') supplierId?: string,
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
+    @Query('view') view?: string,
   ): Promise<PurchaseOrder[]> {
     const resolvedStatus = (
       PURCHASE_ORDER_STATUSES as readonly string[]
@@ -41,10 +48,19 @@ export class PurchasingController {
       : undefined;
     return this.purchasingService.findAll({
       status: resolvedStatus,
+      view: (PURCHASE_ORDER_VIEWS as readonly string[]).includes(view ?? '')
+        ? (view as PurchaseOrderView)
+        : undefined,
       supplierId,
       dateFrom,
       dateTo,
     });
+  }
+
+  @RequirePermission(PERMISSION_CODES.PURCHASING_READ)
+  @Get('summary')
+  getSummary(): Promise<PurchasingSummary> {
+    return this.purchasingService.getSummary();
   }
 
   @RequirePermission(PERMISSION_CODES.PURCHASING_READ)
@@ -108,6 +124,16 @@ export class PurchasingController {
     @CurrentUser() user: RequestUser,
   ): Promise<PurchaseOrder> {
     return this.purchasingService.closeShortage(id, user.id);
+  }
+
+  @RequirePermission(PERMISSION_CODES.PURCHASING_CREATE)
+  @Patch(':id/expected-date')
+  reschedule(
+    @Param('id') id: string,
+    @Body() dto: ReschedulePurchaseOrderDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<PurchaseOrder> {
+    return this.purchasingService.reschedule(id, dto, user.id);
   }
 
   @RequirePermission(PERMISSION_CODES.PURCHASING_CREATE)

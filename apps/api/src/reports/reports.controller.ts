@@ -8,6 +8,7 @@ import {
 import { RequirePermission } from '../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PERMISSION_CODES } from '../common/constants/permissions';
+import { CostBreakdownService } from './cost-breakdown.service';
 import { MenuProfitService } from './menu-profit.service';
 import { OperationalReportsService } from './operational-reports.service';
 import { UsageVarianceService } from './usage-variance.service';
@@ -38,6 +39,7 @@ export class ReportsController {
     private readonly exportService: ExportService,
     private readonly menuProfitService: MenuProfitService,
     private readonly usageVarianceService: UsageVarianceService,
+    private readonly costBreakdownService: CostBreakdownService,
   ) {}
 
   /** Cost, margin and profit per dish from its recipe and the recorded sales. */
@@ -241,6 +243,17 @@ export class ReportsController {
       },
     );
     return this.exportService.streamableFile(buffer, 'report-waste', format);
+  }
+
+  /** Where the money went: used, staff meals, waste, shortages -- against the period before. */
+  @RequirePermission(PERMISSION_CODES.REPORTS_READ)
+  @Get('cost-breakdown')
+  getCostBreakdown(
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+    @Query('zoneId') zoneId?: string,
+  ) {
+    return this.costBreakdownService.getBreakdown({ dateFrom, dateTo, zoneId });
   }
 
   @RequirePermission(PERMISSION_CODES.REPORTS_READ)

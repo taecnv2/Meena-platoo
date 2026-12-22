@@ -186,6 +186,16 @@ export const MOVEMENT_TYPES = [
 ] as const
 export type MovementType = (typeof MOVEMENT_TYPES)[number]
 
+/** Movements that add stock; every other type takes it away. */
+export const IN_MOVEMENT_TYPES: readonly MovementType[] = [
+  'STOCK_IN',
+  'TRANSFER_IN',
+  'ADJUSTMENT_IN',
+  'AUTO_DEDUCTION_CANCEL',
+  'PRODUCTION_IN',
+  'UNIT_CHANGE_IN',
+]
+
 export const STOCK_OUT_REASONS = ['KITCHEN_USE', 'SALE', 'STAFF_MEAL', 'COMPLIMENTARY', 'OTHER'] as const
 export type StockOutReason = (typeof STOCK_OUT_REASONS)[number]
 
@@ -431,6 +441,11 @@ export interface PurchaseOrder {
   completedAt: string | null
   /** Set when the undelivered part was written off. */
   shortageClosedAt?: string | null
+  /** 'YYYY-MM-DD' the goods are due; null on orders from before due dates existed. */
+  expectedOn?: string | null
+  rescheduleCount?: number
+  /** Latest delivery. */
+  lastReceivedAt?: string | null
   remark: string | null
   createdAt: string
 }
@@ -465,6 +480,7 @@ export interface Waste {
   rejectedBy: string | null
   rejectionReason: string | null
   remark: string | null
+  hasPhoto?: boolean
   createdAt: string
 }
 
@@ -499,6 +515,8 @@ export const AUDIT_ACTIONS = [
   'BARCODE_LINKED',
   'BARCODE_REMOVED',
   'LINE_SETTINGS_UPDATED',
+  'PURCHASE_RESCHEDULED',
+  'USER_STATUS_CHANGED',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 

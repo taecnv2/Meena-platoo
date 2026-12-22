@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Printer, Receipt } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
@@ -55,7 +56,8 @@ const EXPORT_COLUMNS: Array<ExcelColumn<ExportRow>> = [
 ]
 
 export function SupplierStatementPage() {
-  const [supplierId, setSupplierId] = useState('')
+  const [searchParams] = useSearchParams()
+  const [supplierId, setSupplierId] = useState(searchParams.get('supplierId') ?? '')
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const unitName = useUnitNameByCode()
 

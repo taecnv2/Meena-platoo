@@ -15,11 +15,17 @@ import type { RequestUser } from '../common/types/authenticated-request';
 import { CreateWasteDto } from './dto/create-waste.dto';
 import { RejectWasteDto } from './dto/reject-waste.dto';
 import { WASTE_STATUSES, Waste, WasteStatus } from './schemas/waste.schema';
+import { WastePhotosService } from './waste-photos.service';
+import { WasteReviewService, type WasteReview } from './waste-review.service';
 import { WasteService } from './waste.service';
 
 @Controller('waste')
 export class WasteController {
-  constructor(private readonly wasteService: WasteService) {}
+  constructor(
+    private readonly wasteService: WasteService,
+    private readonly wasteReviewService: WasteReviewService,
+    private readonly wastePhotosService: WastePhotosService,
+  ) {}
 
   @RequirePermission(PERMISSION_CODES.WASTE_READ)
   @Get()
@@ -44,7 +50,24 @@ export class WasteController {
     });
   }
 
+  /** Value, stock left and repeats of what waits for approval, plus this month by reason. */
   @RequirePermission(PERMISSION_CODES.WASTE_READ)
+  @Get('review')
+  getReview(@CurrentUser() user: RequestUser): Promise<WasteReview> {
+    return this.wasteReviewService.getReview(
+      user.isSuperScope ? undefined : user.zoneIds,
+    );
+  }
+
+  @RequirePermission(PERMISSION_CODES.WASTE_READ)
+  @ZoneScope({ source: 'entity', field: 'zoneId', lookupService: WasteService })
+  @Get(':id/photo')
+  getPhoto(@Param('id') id: string): Promise<{ dataUrl: string }> {
+    return this.wastePhotosService.get(id);
+  }
+
+  @RequirePermission(PERMISSION_CODES.WASTE_READ)
+  @ZoneScope({ source: 'entity', field: 'zoneId', lookupService: WasteService })
   @Get(':id')
   findById(@Param('id') id: string): Promise<Waste> {
     return this.wasteService.findById(id);

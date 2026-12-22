@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, ChevronRight, LayoutDashboard, MessageCircleQuestion, Package, Plus } from 'lucide-react'
+import { insightsApi } from '@/api/endpoints/insights'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
 import { zonesApi } from '@/api/endpoints/zones'
 import { Card } from '@/components/Card'
@@ -16,12 +17,14 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { REQUISITION_STATUS_COLOR, REQUISITION_STATUS_LABEL } from '@/constants/labels'
 import { formatDateTime } from '@/utils/format'
 import { cn } from '@/utils/cn'
+import { LowStockPicker } from './home/LowStockPicker'
+import { TodayTasks } from './home/TodayTasks'
 
 const RECENT_REQUISITIONS = 5
 
 /**
- * Everyone's start page, built for the phone in the kitchen: one big "create requisition"
- * button, the everyday jobs the user's role allows, and their latest requisitions.
+ * Everyone's start page, built for the phone in the kitchen: what needs doing today, what the
+ * zone is running out of, one big "create requisition" button, the everyday jobs the user's role allows, and their latest requisitions.
  */
 export function HomePage() {
   const { user } = useAuth()
@@ -34,6 +37,12 @@ export function HomePage() {
     queryFn: zonesApi.list,
     enabled: can(PERMISSIONS.ZONES_READ),
     staleTime: 5 * 60_000,
+  })
+  // Extra help only: if it fails, the page still works without it.
+  const { data: insight } = useQuery({
+    queryKey: ['insights', 'home'],
+    queryFn: insightsApi.home,
+    refetchInterval: 60_000,
   })
   const requisitionsQuery = useQuery({
     queryKey: ['requisitions', 'home'],
@@ -67,6 +76,9 @@ export function HomePage() {
           </div>
         ) : null}
       </section>
+
+      {insight ? <TodayTasks insight={insight} /> : null}
+      {insight ? <LowStockPicker rows={insight.lowStock} /> : null}
 
       {canCreateRequisition ? (
         <Link

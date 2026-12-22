@@ -15,6 +15,7 @@ import { PERMISSION_CODES } from '../common/constants/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateWasteDto } from './dto/create-waste.dto';
 import { RejectWasteDto } from './dto/reject-waste.dto';
+import { WastePhotosService } from './waste-photos.service';
 import { Waste, WasteDocument, WasteStatus } from './schemas/waste.schema';
 
 export interface FindWasteFilter {
@@ -37,6 +38,7 @@ export class WasteService {
     private readonly auditLogsService: AuditLogsService,
     private readonly notificationsService: NotificationsService,
     private readonly stockLotsService: StockLotsService,
+    private readonly wastePhotosService: WastePhotosService,
   ) {}
 
   findAll(filter: FindWasteFilter): Promise<Waste[]> {
@@ -94,10 +96,18 @@ export class WasteService {
       );
     }
 
+    // Saved first: a photo that fails its checks stops the report, and one left without a report
+    // is removed by its TTL index.
+    const wasteId = new Types.ObjectId();
+    if (dto.photo) {
+      await this.wastePhotosService.save(wasteId, dto.photo);
+    }
+
     for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
       const code = await this.generateCode();
       try {
         const created = await this.wasteModel.create({
+          _id: wasteId,
           code,
           zoneId: dto.zoneId,
           ingredientId: dto.ingredientId,
@@ -109,6 +119,7 @@ export class WasteService {
           status: 'PENDING_APPROVAL',
           reportedBy: userId,
           remark: dto.remark ?? null,
+          hasPhoto: Boolean(dto.photo),
         });
         const waste = created.toObject();
         await this.auditLogsService.log({
@@ -121,6 +132,7 @@ export class WasteService {
             zoneId: waste.zoneId,
             ingredientId: waste.ingredientId,
             quantity: waste.quantity,
+            unit: waste.unit,
             reason: waste.reason,
           },
         });

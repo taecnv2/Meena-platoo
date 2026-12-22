@@ -6,6 +6,8 @@ export interface CreatePurchaseOrderPayload {
   /** orderedQuantity/unitCost are per `unitId` (e.g. per ลัง); defaults to the base unit. */
   items: Array<{ ingredientId: string; orderedQuantity: number; unitCost: number; unitId?: string }>
   remark?: string
+  /** 'YYYY-MM-DD' the goods are due. */
+  expectedOn?: string
 }
 
 export interface ReceivePurchaseOrderPayload {
@@ -23,11 +25,30 @@ export interface PurchaseOrdersFilter {
   supplierId?: string
   dateFrom?: string
   dateTo?: string
+  /** Approved but not fully received; OVERDUE = also past the due date. */
+  view?: 'WAITING' | 'OVERDUE'
+}
+
+interface OrderTotals {
+  count: number
+  value: number
+}
+
+export interface PurchasingSummary {
+  today: string
+  orderedThisMonth: OrderTotals
+  /** Not delivered yet, valued at the outstanding part. */
+  incoming: OrderTotals
+  overdue: OrderTotals
+  pending: OrderTotals
 }
 
 export const purchasingApi = {
   list: (filter?: PurchaseOrdersFilter) =>
     axiosClient.get<PurchaseOrder[]>('/purchasing', { params: filter }).then((r) => r.data),
+  summary: () => axiosClient.get<PurchasingSummary>('/purchasing/summary').then((response) => response.data),
+  reschedule: (id: string, payload: { expectedOn: string; reason?: string }) =>
+    axiosClient.patch<PurchaseOrder>(`/purchasing/${id}/expected-date`, payload).then((response) => response.data),
   get: (id: string) => axiosClient.get<PurchaseOrder>(`/purchasing/${id}`).then((response) => response.data),
   create: (payload: CreatePurchaseOrderPayload) =>
     axiosClient.post<PurchaseOrder>('/purchasing', payload).then((response) => response.data),

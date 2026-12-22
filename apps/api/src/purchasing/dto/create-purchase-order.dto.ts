@@ -11,6 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/decorators/is-calendar-date.decorator';
 
 export class CreatePurchaseOrderItemDto {
   @IsMongoId()
@@ -43,6 +44,11 @@ export class CreatePurchaseOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CreatePurchaseOrderItemDto)
   items!: CreatePurchaseOrderItemDto[];
+
+  /** 'YYYY-MM-DD' the supplier should deliver by. */
+  @IsOptional()
+  @IsCalendarDate()
+  expectedOn?: string;
 
   @IsOptional()
   @IsString()

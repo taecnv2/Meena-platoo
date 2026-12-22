@@ -23,6 +23,8 @@ import { formatCurrency, formatNumber } from '@/utils/format'
 import type { ExcelColumn } from '@/utils/excel'
 import type { Ingredient, Unit } from '@/types/entities'
 import { BaseUnitChangeModal } from './components/BaseUnitChangeModal'
+import { IngredientLink } from '@/components/DetailLink'
+import { useEditParam } from '@/hooks/useEditParam'
 import { PageHeader } from '@/components/PageHeader'
 import { LinkButton } from '@/components/LinkButton'
 
@@ -168,6 +170,8 @@ export function IngredientsPage() {
     setEditing(ingredient)
   }
 
+  useEditParam(canUpdate ? data : undefined, openEdit)
+
   const onSubmit = async (values: FormValues) => {
     const { code, tags, consignmentOwner, unitConversions, ...rest } = values
     const shared = {
@@ -222,7 +226,7 @@ export function IngredientsPage() {
       header: 'ชื่อวัตถุดิบ',
       render: (row) => (
         <div className="flex flex-col items-end gap-1 sm:items-start">
-          <span>{row.name}</span>
+          <IngredientLink id={row._id}>{row.name}</IngredientLink>
           {row.consignmentOwner ? <Badge color="warning">ฝากขาย: {row.consignmentOwner}</Badge> : null}
         </div>
       ),

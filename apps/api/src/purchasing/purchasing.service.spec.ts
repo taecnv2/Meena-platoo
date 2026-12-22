@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
+import { addDays, businessDate } from '../common/utils/business-date.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -100,6 +101,67 @@ describe('PurchasingService', () => {
     }).compile();
 
     service = module.get(PurchasingService);
+  });
+
+  describe('delivery date', () => {
+    const order = (overrides: object) => ({
+      code: 'PO-1',
+      status: 'APPROVED',
+      expectedOn: null as string | null,
+      rescheduleCount: 0,
+      save: jest.fn().mockResolvedValue(undefined),
+      toObject() {
+        return { ...this };
+      },
+      ...overrides,
+    });
+    const tomorrow = addDays(businessDate(), 1);
+
+    it('refuses a day that has passed or is over a year away', async () => {
+      const items = [{ ingredientId, orderedQuantity: 1, unitCost: 1 }];
+      for (const days of [-1, 366]) {
+        await expect(
+          service.create(
+            { supplierId, items, expectedOn: addDays(businessDate(), days) },
+            userId,
+          ),
+        ).rejects.toThrow('วันนัดส่ง');
+      }
+      expect(purchaseOrderModel.create).not.toHaveBeenCalled();
+    });
+
+    it('records who moved it and counts only real moves', async () => {
+      const purchaseOrder = order({});
+      purchaseOrderModel.findById.mockResolvedValue(purchaseOrder);
+      await service.reschedule('id', { expectedOn: tomorrow }, userId);
+      // Giving an old order its first date is not a delay.
+      expect(purchaseOrder.rescheduleCount).toBe(0);
+
+      const later = addDays(tomorrow, 2);
+      await service.reschedule(
+        'id',
+        { expectedOn: later, reason: ' ฝนตก ' },
+        userId,
+      );
+      expect(purchaseOrder.rescheduleCount).toBe(1);
+      expect(auditLogsService.log).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          action: 'PURCHASE_RESCHEDULED',
+          before: { code: 'PO-1', expectedOn: tomorrow },
+          after: { code: 'PO-1', expectedOn: later },
+          remark: 'ฝนตก',
+        }),
+      );
+    });
+
+    it('leaves finished orders alone', async () => {
+      purchaseOrderModel.findById.mockResolvedValue(
+        order({ status: 'RECEIVED' }),
+      );
+      await expect(
+        service.reschedule('id', { expectedOn: tomorrow }, userId),
+      ).rejects.toThrow('จบแล้ว');
+    });
   });
 
   describe('create', () => {

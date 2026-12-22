@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { addDays, businessDate } from '../common/utils/business-date.util';
 import {
   IngredientsService,
   type PurchasingChange,
@@ -218,11 +219,24 @@ export class ProcurementService {
         ),
       ),
     );
+    const leadTimes = new Map(
+      (
+        (await this.ingredientsService.findAll()) as Array<WithId<Ingredient>>
+      ).map((row) => [row._id.toString(), row.leadTimeDays ?? 1]),
+    );
+    const today = businessDate();
     const orders: PurchaseOrder[] = [];
     for (const [supplierId, items] of groups) {
       const created = (await this.purchasingService.create(
         {
           supplierId,
+          // One truck: the order arrives when its slowest item does.
+          expectedOn: addDays(
+            today,
+            Math.max(
+              ...items.map((item) => leadTimes.get(item.ingredientId) ?? 1),
+            ),
+          ),
           items: items.map(
             ({ ingredientId, orderedQuantity, unitId, unitCost }) => ({
               ingredientId,
