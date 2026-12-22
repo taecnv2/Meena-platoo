@@ -12,6 +12,7 @@ export const MOVEMENT_TYPES = [
   'ADJUSTMENT_OUT',
   'WASTE',
   'AUTO_DEDUCTION',
+  'AUTO_DEDUCTION_CANCEL',
   'PRODUCTION_IN',
   'PRODUCTION_OUT',
   'UNIT_CHANGE_IN',
@@ -25,6 +26,7 @@ export const IN_MOVEMENT_TYPES: MovementType[] = [
   'TRANSFER_IN',
   'ADJUSTMENT_IN',
   'PRODUCTION_IN',
+  'AUTO_DEDUCTION_CANCEL',
   'UNIT_CHANGE_IN',
 ];
 export const OUT_MOVEMENT_TYPES: MovementType[] = [
@@ -49,6 +51,7 @@ export const REFERENCE_TYPES = [
   'PRODUCTION',
   'IMPORT',
   'UNIT_CHANGE',
+  'SALES',
 ] as const;
 export type ReferenceType = (typeof REFERENCE_TYPES)[number];
 
@@ -61,6 +64,26 @@ export const STOCK_OUT_REASONS = [
   'OTHER',
 ] as const;
 export type StockOutReason = (typeof STOCK_OUT_REASONS)[number];
+
+/** The dated part of a movement: which expiry dates came in or were taken. */
+@Schema({ _id: false })
+export class MovementLot {
+  /** 'YYYY-MM-DD' */
+  @Prop({ required: true })
+  expiresOn!: string;
+
+  /** 'YYYY-MM-DD' */
+  @Prop({ required: true })
+  receivedOn!: string;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Supplier', default: null })
+  supplierId!: Types.ObjectId | null;
+
+  @Prop({ required: true, min: 0 })
+  quantity!: number;
+}
+
+export const MovementLotSchema = SchemaFactory.createForClass(MovementLot);
 
 /**
  * Append-only audit trail (plan.md §23). No update/delete route is ever exposed on this
@@ -140,6 +163,10 @@ export class StockMovement {
 
   @Prop({ type: String, default: null })
   invoiceNo!: string | null;
+
+  /** Expiry dates behind `quantity`, for ingredients that track them; may cover only part of it. */
+  @Prop({ type: [MovementLotSchema], default: undefined })
+  lots?: MovementLot[];
 }
 
 export const StockMovementSchema = SchemaFactory.createForClass(StockMovement);

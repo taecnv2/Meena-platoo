@@ -1,12 +1,14 @@
 import { Controller, Get, Query, StreamableFile } from '@nestjs/common';
 import type { Types } from 'mongoose';
 import { RequirePermission } from '../common/decorators/require-permission.decorator';
+import { ZoneScope } from '../common/decorators/zone-scope.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import type { RequestUser } from '../common/types/authenticated-request';
 import { ExportService, type ExportFormat } from '../export/export.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { Ingredient } from '../ingredients/schemas/ingredient.schema';
+import { UsersService } from '../users/users.service';
 import { ZonesService } from '../zones/zones.service';
 import { Zone } from '../zones/schemas/zone.schema';
 import { buildStockMovementExportColumns } from './stock-movement-export.columns';
@@ -27,10 +29,12 @@ export class StockMovementsController {
     private readonly stockMovementsService: StockMovementsService,
     private readonly ingredientsService: IngredientsService,
     private readonly zonesService: ZonesService,
+    private readonly usersService: UsersService,
     private readonly exportService: ExportService,
   ) {}
 
   @RequirePermission(PERMISSION_CODES.INVENTORY_READ)
+  @ZoneScope({ source: 'query', field: 'zoneId', optional: true })
   @Get()
   findAll(
     @CurrentUser() user: RequestUser,
@@ -39,6 +43,7 @@ export class StockMovementsController {
     @Query('movementType') movementType?: string,
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
+    @Query('limit') limit?: string,
   ): Promise<StockMovement[]> {
     return this.stockMovementsService.findAll({
       ingredientId,
@@ -47,10 +52,12 @@ export class StockMovementsController {
       movementType: resolveMovementType(movementType),
       dateFrom,
       dateTo,
+      limit: resolveLimit(limit),
     });
   }
 
   @RequirePermission(PERMISSION_CODES.INVENTORY_EXPORT)
+  @ZoneScope({ source: 'query', field: 'zoneId', optional: true })
   @Get('export')
   async export(
     @Query('format') format: ExportFormat,
@@ -61,7 +68,7 @@ export class StockMovementsController {
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
   ): Promise<StreamableFile> {
-    const [rows, ingredients, zones] = await Promise.all([
+    const [rows, ingredients, zones, userNames] = await Promise.all([
       this.stockMovementsService.findAll({
         ingredientId,
         zoneId,
@@ -69,9 +76,12 @@ export class StockMovementsController {
         movementType: resolveMovementType(movementType),
         dateFrom,
         dateTo,
+        // Same ceiling as the other exports: a file must hold everything the filter matches.
+        limit: 100000,
       }),
       this.ingredientsService.findAll(),
       this.zonesService.findAll(),
+      this.usersService.findNames(),
     ]);
     const ingredientMap = new Map(
       (ingredients as Array<WithId<Ingredient>>).map((i) => [
@@ -82,7 +92,11 @@ export class StockMovementsController {
     const zoneMap = new Map(
       (zones as Array<WithId<Zone>>).map((z) => [z._id.toString(), z.name]),
     );
-    const columns = buildStockMovementExportColumns(ingredientMap, zoneMap);
+    const columns = buildStockMovementExportColumns(
+      ingredientMap,
+      zoneMap,
+      new Map(userNames.map((u) => [u._id, u.name])),
+    );
     const buffer = await this.exportService.toFile(
       format,
       rows as Array<StockMovement & { createdAt: Date }>,
@@ -102,6 +116,14 @@ export class StockMovementsController {
     );
     return this.exportService.streamableFile(buffer, 'stock-movements', format);
   }
+}
+
+const DEFAULT_LIMIT = 200;
+const MAX_LIMIT = 5000;
+
+function resolveLimit(limit?: string): number {
+  const value = Math.trunc(Number(limit));
+  return value > 0 ? Math.min(value, MAX_LIMIT) : DEFAULT_LIMIT;
 }
 
 function resolveMovementType(movementType?: string): MovementType | undefined {

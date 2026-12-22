@@ -17,6 +17,8 @@ import { PERMISSIONS, type PermissionCode } from '@/constants/permissions'
 import { MOVEMENT_TYPE_LABEL } from '@/constants/labels'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { cn } from '@/utils/cn'
+import { IngredientLink } from '@/components/DetailLink'
+import { MoneySection } from '@/pages/dashboard/MoneySection'
 import type { DashboardInsights, MovementType } from '@/types/entities'
 
 const REFRESH_MS = 60_000
@@ -31,6 +33,7 @@ const MOVEMENT_BADGE: Partial<Record<MovementType, BadgeColor>> = {
   TRANSFER_OUT: 'info',
   STOCK_OUT: 'warning',
   AUTO_DEDUCTION: 'warning',
+  AUTO_DEDUCTION_CANCEL: 'success',
   PRODUCTION_OUT: 'warning',
   ADJUSTMENT_OUT: 'warning',
   WASTE: 'danger',
@@ -207,6 +210,8 @@ export function DashboardPage() {
               }
             />
           </section>
+
+          <MoneySection />
 
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <TrendCard insights={insights} days={trendDays} onDaysChange={setTrendDays} failure={insightsFailed ? insightsError : null} />
@@ -396,7 +401,7 @@ function LowStockCard({
           {insights.lowStockItems.map((item) => (
             <li key={item.ingredientId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
               <div className="flex min-w-40 flex-1 flex-col">
-                <span className="font-semibold text-text-primary">{item.name}</span>
+                <IngredientLink id={item.ingredientId}>{item.name}</IngredientLink>
                 <span className="num text-xs text-text-secondary">{item.code}</span>
               </div>
               <div className="num w-36 text-right">
@@ -409,7 +414,7 @@ function LowStockCard({
                 <span className={cn('block h-2 rounded-full', levelColor(item.ratio))} style={{ width: `${Math.max(3, Math.min(100, item.ratio * 100))}%` }} />
               </span>
               {canOrder ? (
-                <Link to="/purchasing/new" className="w-16 text-right font-semibold text-primary hover:underline">
+                <Link to={`/purchasing/new?ingredientId=${item.ingredientId}`} className="w-16 text-right font-semibold text-primary hover:underline">
                   สั่งซื้อ
                 </Link>
               ) : null}

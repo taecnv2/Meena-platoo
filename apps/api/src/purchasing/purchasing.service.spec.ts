@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
+import { addDays, businessDate } from '../common/utils/business-date.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -21,13 +22,16 @@ describe('PurchasingService', () => {
     findByIdWithUnit: jest.Mock;
     resolveQuantity: jest.Mock;
   };
-  let inventoryService: { withTransaction: jest.Mock; increment: jest.Mock };
+  let inventoryService: { withTransaction: jest.Mock; receive: jest.Mock };
   let zonesService: {
     getWarehouseZoneId: jest.Mock;
     assertCanReceive: jest.Mock;
   };
   let auditLogsService: { log: jest.Mock };
-  let notificationsService: { create: jest.Mock };
+  let notificationsService: {
+    create: jest.Mock;
+    notifyByPermission: jest.Mock;
+  };
 
   const ingredientId = new Types.ObjectId().toString();
   const supplierId = new Types.ObjectId().toString();
@@ -69,14 +73,17 @@ describe('PurchasingService', () => {
       withTransaction: jest.fn((fn: (session: unknown) => Promise<unknown>) =>
         fn({}),
       ),
-      increment: jest.fn().mockResolvedValue(undefined),
+      receive: jest.fn().mockResolvedValue(undefined),
     };
     zonesService = {
       getWarehouseZoneId: jest.fn().mockResolvedValue(warehouseZoneId),
       assertCanReceive: jest.fn().mockResolvedValue({}),
     };
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
-    notificationsService = { create: jest.fn().mockResolvedValue(undefined) };
+    notificationsService = {
+      create: jest.fn().mockResolvedValue(undefined),
+      notifyByPermission: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -94,6 +101,67 @@ describe('PurchasingService', () => {
     }).compile();
 
     service = module.get(PurchasingService);
+  });
+
+  describe('delivery date', () => {
+    const order = (overrides: object) => ({
+      code: 'PO-1',
+      status: 'APPROVED',
+      expectedOn: null as string | null,
+      rescheduleCount: 0,
+      save: jest.fn().mockResolvedValue(undefined),
+      toObject() {
+        return { ...this };
+      },
+      ...overrides,
+    });
+    const tomorrow = addDays(businessDate(), 1);
+
+    it('refuses a day that has passed or is over a year away', async () => {
+      const items = [{ ingredientId, orderedQuantity: 1, unitCost: 1 }];
+      for (const days of [-1, 366]) {
+        await expect(
+          service.create(
+            { supplierId, items, expectedOn: addDays(businessDate(), days) },
+            userId,
+          ),
+        ).rejects.toThrow('วันนัดส่ง');
+      }
+      expect(purchaseOrderModel.create).not.toHaveBeenCalled();
+    });
+
+    it('records who moved it and counts only real moves', async () => {
+      const purchaseOrder = order({});
+      purchaseOrderModel.findById.mockResolvedValue(purchaseOrder);
+      await service.reschedule('id', { expectedOn: tomorrow }, userId);
+      // Giving an old order its first date is not a delay.
+      expect(purchaseOrder.rescheduleCount).toBe(0);
+
+      const later = addDays(tomorrow, 2);
+      await service.reschedule(
+        'id',
+        { expectedOn: later, reason: ' ฝนตก ' },
+        userId,
+      );
+      expect(purchaseOrder.rescheduleCount).toBe(1);
+      expect(auditLogsService.log).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          action: 'PURCHASE_RESCHEDULED',
+          before: { code: 'PO-1', expectedOn: tomorrow },
+          after: { code: 'PO-1', expectedOn: later },
+          remark: 'ฝนตก',
+        }),
+      );
+    });
+
+    it('leaves finished orders alone', async () => {
+      purchaseOrderModel.findById.mockResolvedValue(
+        order({ status: 'RECEIVED' }),
+      );
+      await expect(
+        service.reschedule('id', { expectedOn: tomorrow }, userId),
+      ).rejects.toThrow('จบแล้ว');
+    });
   });
 
   describe('create', () => {
@@ -176,7 +244,7 @@ describe('PurchasingService', () => {
       purchaseOrderModel.findById.mockResolvedValue(
         mutableDoc({ status: 'PENDING' }),
       );
-      await expect(service.submit('po-1')).rejects.toThrow(
+      await expect(service.submit('po-1', userId)).rejects.toThrow(
         'ใบสั่งซื้อนี้ไม่อยู่ในสถานะร่าง',
       );
     });
@@ -215,7 +283,7 @@ describe('PurchasingService', () => {
     it('moves a DRAFT PO to PENDING on submit', async () => {
       const doc = mutableDoc({ status: 'DRAFT' });
       purchaseOrderModel.findById.mockResolvedValue(doc);
-      await service.submit('po-1');
+      await service.submit('po-1', userId);
       expect(doc.status).toBe('PENDING');
       expect(doc.save).toHaveBeenCalled();
     });
@@ -290,7 +358,7 @@ describe('PurchasingService', () => {
           zoneIds: [],
         }),
       ).rejects.toThrow('คุณไม่มีสิทธิ์เข้าถึงโซนนี้');
-      expect(inventoryService.increment).not.toHaveBeenCalled();
+      expect(inventoryService.receive).not.toHaveBeenCalled();
     });
 
     it('accumulates receivedQuantity across two partial receives and reaches RECEIVED on the second', async () => {
@@ -324,8 +392,8 @@ describe('PurchasingService', () => {
       await service.receive('po-1', { items: [{ ingredientId }] }, userId);
       expect(items[0].receivedQuantity).toBe(10);
       expect(doc.status).toBe('RECEIVED');
-      expect(inventoryService.increment).toHaveBeenCalledTimes(2);
-      expect(inventoryService.increment).toHaveBeenLastCalledWith(
+      expect(inventoryService.receive).toHaveBeenCalledTimes(2);
+      expect(inventoryService.receive).toHaveBeenLastCalledWith(
         expect.objectContaining({
           ingredientId,
           zoneId: warehouseZoneId,
@@ -336,6 +404,42 @@ describe('PurchasingService', () => {
         }),
         expect.anything(),
       );
+    });
+
+    it('uses the billed price and closes the order when the rest will not come', async () => {
+      const doc: Record<string, unknown> = {
+        status: 'APPROVED',
+        supplierId: new Types.ObjectId(supplierId),
+        deliveryZoneId: new Types.ObjectId(warehouseZoneId),
+        items: [
+          {
+            ingredientId,
+            orderedQuantity: 10,
+            receivedQuantity: 0,
+            unit: 'kg',
+            unitCost: 42,
+          },
+        ],
+        save: jest.fn().mockResolvedValue(undefined),
+      };
+      doc.toObject = jest.fn(() => ({ status: doc.status, items: doc.items }));
+      purchaseOrderModel.findById.mockResolvedValue(doc);
+
+      await service.receive(
+        'po-1',
+        {
+          items: [{ ingredientId, quantity: 6, unitCost: 45 }],
+          closeShortage: true,
+        },
+        userId,
+      );
+
+      expect(inventoryService.receive).toHaveBeenCalledWith(
+        expect.objectContaining({ quantity: 6, unitCost: 45 }),
+        expect.anything(),
+      );
+      expect(doc.status).toBe('RECEIVED');
+      expect(doc.shortageClosedAt).toBeInstanceOf(Date);
     });
 
     it('rejects a receive quantity exceeding the remaining amount', async () => {

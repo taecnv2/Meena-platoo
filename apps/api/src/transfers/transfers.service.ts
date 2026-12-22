@@ -81,9 +81,7 @@ export class TransfersService {
     userId: string,
   ): Promise<Transfer> {
     if (dto.fromZoneId === dto.toZoneId) {
-      throw new BadRequestException(
-        'โซนต้นทางและปลายทางต้องไม่ใช่โซนเดียวกัน',
-      );
+      throw new BadRequestException('โซนต้นทางและปลายทางต้องไม่ใช่โซนเดียวกัน');
     }
     return this.executeTransfer({
       fromZoneId: dto.fromZoneId,
@@ -144,7 +142,7 @@ export class TransfersService {
         const referenceId = transferDoc._id.toString();
 
         for (const item of resolvedItems) {
-          await this.inventoryService.decrement(
+          const taken = await this.inventoryService.decrement(
             {
               ingredientId: item.ingredientId,
               zoneId: input.fromZoneId,
@@ -167,6 +165,8 @@ export class TransfersService {
               zoneId: input.toZoneId,
               quantity: item.quantity,
               unit: item.unit,
+              // The goods keep their expiry dates in the new zone.
+              lots: taken.lots ?? [],
               movementType: 'TRANSFER_IN',
               referenceType: 'TRANSFER',
               referenceId,

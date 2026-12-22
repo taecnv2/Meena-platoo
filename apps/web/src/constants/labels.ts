@@ -55,10 +55,24 @@ export const PURCHASE_ORDER_STATUS_COLOR: Record<PurchaseOrderStatus, 'success' 
   CANCELLED: 'gray',
 }
 
+/** An order closed without its missing items is finished, but must not claim everything arrived. */
+export const purchaseOrderBadgeLabel = (order: { status: PurchaseOrderStatus; shortageClosedAt?: string | null }): string =>
+  order.shortageClosedAt ? 'ปิดยอด (รับไม่ครบ)' : PURCHASE_ORDER_STATUS_LABEL[order.status]
+
 export const STOCK_COUNT_STATUS_LABEL: Record<StockCountStatus, string> = {
   PENDING_APPROVAL: 'รออนุมัติ',
   APPROVED: 'อนุมัติแล้ว',
   CANCELLED: 'ยกเลิก',
+  REJECTED: 'ไม่อนุมัติ',
+  RECOUNT_REQUESTED: 'ขอให้นับใหม่',
+}
+
+export const STOCK_COUNT_STATUS_COLOR: Record<StockCountStatus, 'success' | 'warning' | 'danger' | 'info' | 'gray'> = {
+  PENDING_APPROVAL: 'warning',
+  APPROVED: 'success',
+  CANCELLED: 'gray',
+  REJECTED: 'danger',
+  RECOUNT_REQUESTED: 'info',
 }
 
 export const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {
@@ -75,7 +89,8 @@ export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
   ADJUSTMENT_IN: 'ปรับเพิ่ม',
   ADJUSTMENT_OUT: 'ปรับลด',
   WASTE: 'ของเสีย',
-  AUTO_DEDUCTION: 'หักอัตโนมัติ',
+  AUTO_DEDUCTION: 'ตัดตามยอดขาย',
+  AUTO_DEDUCTION_CANCEL: 'คืนจากยกเลิกยอดขาย',
   PRODUCTION_IN: 'ได้จากแปรรูป',
   PRODUCTION_OUT: 'ใช้แปรรูป',
   UNIT_CHANGE_IN: 'เปลี่ยนหน่วยหลัก (เพิ่ม)',
@@ -174,10 +189,32 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   PRODUCTION_CREATED: 'บันทึกการแปรรูป/แบ่ง Portion',
   DATA_EXPORTED: 'ส่งออกข้อมูล',
   SUPPLIER_DELETED: 'ลบ Supplier',
+  INGREDIENT_BASE_UNIT_CHANGED: 'เปลี่ยนหน่วยหลักของวัตถุดิบ',
+  REQUISITION_REVERSED: 'ยกเลิกใบเบิกและคืนของ',
+  PURCHASE_SHORTAGE_CLOSED: 'ปิดยอดส่วนที่ขาดของใบสั่งซื้อ',
+  STOCK_EXPIRY_SET: 'ใส่วันหมดอายุให้ของในสต๊อก',
+  STOCK_EXPIRY_CHANGED: 'แก้วันหมดอายุ',
+  STOCK_SETTINGS_UPDATED: 'แก้เกณฑ์เตือนราคาและวันหมดอายุ',
+  STOCK_COUNT_APPROVED: 'อนุมัติผลตรวจนับ',
+  STOCK_COUNT_REJECTED: 'ไม่อนุมัติผลตรวจนับ / ขอนับใหม่',
+  RECIPE_CREATED: 'สร้างสูตรอาหาร',
+  RECIPE_UPDATED: 'แก้ไขสูตรอาหาร',
+  SALES_RECORDED: 'บันทึกยอดขายและตัดสต๊อก',
+  SALES_CANCELLED: 'ยกเลิกยอดขายและคืนของ',
+  BARCODE_LINKED: 'จับคู่บาร์โค้ด',
+  BARCODE_REMOVED: 'ลบบาร์โค้ด',
+  LINE_SETTINGS_UPDATED: 'แก้การส่งสรุปเข้า LINE',
+  PURCHASE_RESCHEDULED: 'เลื่อนวันนัดส่งของใบสั่งซื้อ',
+  USER_STATUS_CHANGED: 'เปิดหรือปิดบัญชีผู้ใช้',
 }
 
 /** Thai names for audit-log entity types (the API stores the model name). */
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
+  StockSettings: 'เกณฑ์การแจ้งเตือน',
+  Recipe: 'สูตรอาหาร',
+  SalesDay: 'ยอดขาย',
+  LineSettings: 'สรุปเข้า LINE',
+  LineRecipient: 'ผู้รับสรุปใน LINE',
   User: 'ผู้ใช้งาน',
   Role: 'บทบาท',
   Zone: 'โซน',
@@ -201,12 +238,15 @@ export const PERMISSION_MODULE_LABEL: Record<string, string> = {
   DASHBOARD: 'ภาพรวม',
   INGREDIENT: 'วัตถุดิบ',
   INVENTORY: 'สต๊อกสินค้า',
+  LINE: 'สรุปเข้า LINE',
   PERMISSION: 'สิทธิ์การใช้งาน',
   PRODUCTION: 'แปรรูป / แบ่ง Portion',
   PURCHASING: 'จัดซื้อ',
+  RECIPE: 'สูตรอาหาร',
   REPORTS: 'รายงาน',
   REQUISITION: 'ใบเบิกสินค้า',
   ROLE: 'บทบาท',
+  SALES: 'ยอดขาย',
   STOCK_COUNT: 'ตรวจนับสต๊อก',
   SUPPLIER: 'Supplier',
   TRANSFER: 'โอนสินค้า',

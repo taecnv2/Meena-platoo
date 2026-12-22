@@ -14,7 +14,7 @@ import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { WASTE_REASON_LABEL } from '@/constants/labels'
-import { formatCurrency, formatNumber } from '@/utils/format'
+import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { WasteReportIngredientRow, WasteReportReasonRow, WasteReportZoneRow } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
@@ -37,19 +37,19 @@ export function WasteReportPage() {
 
   const reasonColumns: Array<DataTableColumn<WasteReportReasonRow>> = [
     { key: 'reason', header: 'สาเหตุ', render: (row) => WASTE_REASON_LABEL[row.reason] ?? row.reason },
-    { key: 'quantity', header: 'จำนวน', render: (row) => formatNumber(row.quantity) },
+    { key: 'count', header: 'จำนวนครั้ง', render: (row) => `${formatNumber(row.count)} ครั้ง` },
     { key: 'value', header: 'มูลค่า', render: (row) => formatCurrency(row.value) },
   ]
 
   const zoneColumns: Array<DataTableColumn<WasteReportZoneRow>> = [
     { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
-    { key: 'quantity', header: 'จำนวน', render: (row) => formatNumber(row.quantity) },
+    { key: 'count', header: 'จำนวนครั้ง', render: (row) => `${formatNumber(row.count)} ครั้ง` },
     { key: 'value', header: 'มูลค่า', render: (row) => formatCurrency(row.value) },
   ]
 
   const ingredientColumns: Array<DataTableColumn<WasteReportIngredientRow>> = [
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => row.ingredientName },
-    { key: 'quantity', header: 'จำนวน', render: (row) => formatNumber(row.quantity) },
+    { key: 'quantity', header: 'จำนวน', render: (row) => formatQuantity(row.quantity, row.unit) },
     { key: 'value', header: 'มูลค่า', render: (row) => formatCurrency(row.value) },
   ]
 
@@ -91,7 +91,7 @@ export function WasteReportPage() {
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="จำนวนรายการของเสีย" value={`${formatNumber(data.totals.numberOfRecords)} รายการ`} icon={Trash2} />
-            <StatCard label="ปริมาณของเสียรวม" value={formatNumber(data.totals.totalQuantity)} icon={ListChecks} />
+            <StatCard label="วัตถุดิบที่เสีย" value={`${formatNumber(data.totals.ingredientCount)} ชนิด`} icon={ListChecks} />
             <StatCard label="มูลค่าของเสียรวม" value={formatCurrency(data.totals.totalValue)} icon={Wallet} tone="danger" />
             <StatCard label="รออนุมัติ" value={`${formatNumber(data.totals.pendingCount)} รายการ`} icon={Clock} tone="warning" />
           </div>

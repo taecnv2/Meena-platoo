@@ -65,6 +65,15 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   HELP_AI_MODEL?: string;
+
+  /** Optional: a LINE Official Account's Messaging API channel; both are needed to send summaries. */
+  @IsOptional()
+  @IsString()
+  LINE_CHANNEL_ACCESS_TOKEN?: string;
+
+  @IsOptional()
+  @IsString()
+  LINE_CHANNEL_SECRET?: string;
 }
 
 export function validate(

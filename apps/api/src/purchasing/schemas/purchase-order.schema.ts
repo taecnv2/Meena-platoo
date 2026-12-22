@@ -101,6 +101,25 @@ export class PurchaseOrder {
   @Prop({ type: Date, default: null })
   completedAt!: Date | null;
 
+  /** 'YYYY-MM-DD' the supplier should deliver by; null on orders from before this was recorded. */
+  @Prop({ type: String, default: null, index: true })
+  expectedOn!: string | null;
+
+  /** How many times the delivery date was moved. */
+  @Prop({ default: 0, min: 0 })
+  rescheduleCount!: number;
+
+  /** Last time goods came in. Closing a shortage later does not change it. */
+  @Prop({ type: Date, default: null })
+  lastReceivedAt!: Date | null;
+
+  /** Set when the missing part was written off: the order is done although not everything came. */
+  @Prop({ type: Date, default: null })
+  shortageClosedAt!: Date | null;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User', default: null })
+  shortageClosedBy!: Types.ObjectId | null;
+
   @Prop({ type: String, default: null })
   remark!: string | null;
 }

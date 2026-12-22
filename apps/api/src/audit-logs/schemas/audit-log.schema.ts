@@ -24,8 +24,57 @@ export const AUDIT_ACTIONS = [
   'SUPPLIER_DELETED',
   'INGREDIENT_BASE_UNIT_CHANGED',
   'REQUISITION_REVERSED',
+  'PURCHASE_SHORTAGE_CLOSED',
+  'STOCK_EXPIRY_SET',
+  'STOCK_EXPIRY_CHANGED',
+  'STOCK_SETTINGS_UPDATED',
+  'STOCK_COUNT_APPROVED',
+  'STOCK_COUNT_REJECTED',
+  'RECIPE_CREATED',
+  'RECIPE_UPDATED',
+  'SALES_RECORDED',
+  'SALES_CANCELLED',
+  'BARCODE_LINKED',
+  'BARCODE_REMOVED',
+  'LINE_SETTINGS_UPDATED',
+  'PURCHASE_RESCHEDULED',
+  'USER_STATUS_CHANGED',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+/** Quick filters on the audit page. */
+export const AUDIT_GROUPS = {
+  PRICE: [
+    'INGREDIENT_UPDATED',
+    'RECIPE_CREATED',
+    'RECIPE_UPDATED',
+    'STOCK_SETTINGS_UPDATED',
+  ],
+  STOCK: [
+    'STOCK_ADJUSTED',
+    'STOCK_EXPIRY_SET',
+    'STOCK_EXPIRY_CHANGED',
+    'STOCK_COUNT_APPROVED',
+    'STOCK_COUNT_REJECTED',
+    'INGREDIENT_BASE_UNIT_CHANGED',
+    'PURCHASE_RECEIVED',
+    'WASTE_CREATED',
+    'TRANSFER_COMPLETED',
+    'REQUISITION_REVERSED',
+    'PRODUCTION_CREATED',
+    'INGREDIENTS_IMPORTED',
+    'SALES_RECORDED',
+    'SALES_CANCELLED',
+  ],
+  USERS: [
+    'USER_CREATED',
+    'USER_UPDATED',
+    'USER_STATUS_CHANGED',
+    'ROLE_CHANGED',
+    'PERMISSION_CHANGED',
+  ],
+} as const satisfies Record<string, readonly AuditAction[]>;
+export type AuditGroup = keyof typeof AUDIT_GROUPS;
 
 /**
  * Append-only audit trail (plan.md §35). Written by AuditLogService.log(), called from

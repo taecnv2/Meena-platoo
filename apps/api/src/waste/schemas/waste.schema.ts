@@ -56,6 +56,10 @@ export class Waste {
   @Prop({ type: String, enum: WASTE_REASONS, required: true })
   reason!: WasteReason;
 
+  /** Take this lot first on approval; null = expired goods first, then undated. */
+  @Prop({ type: MongooseSchema.Types.ObjectId, default: null, index: true })
+  stockLotId!: Types.ObjectId | null;
+
   /** Ingredient defaultCost snapshotted at report time, used for pre-approval value estimates. */
   @Prop({ required: true, min: 0 })
   unitCost!: number;
@@ -85,6 +89,10 @@ export class Waste {
 
   @Prop({ type: String, default: null })
   remark!: string | null;
+
+  /** A photo was sent with the report (WastePhoto); the photo itself expires after 180 days. */
+  @Prop({ default: false })
+  hasPhoto!: boolean;
 }
 
 export const WasteSchema = SchemaFactory.createForClass(Waste);

@@ -45,7 +45,7 @@ const setNativeSelectValue = (select: HTMLSelectElement, value: string) => {
  * and `reset` all behave exactly as with the plain Select.
  */
 export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectProps>(
-  ({ label, error, options, placeholder = 'เลือก', className, id, disabled, value, ...props }, ref) => {
+  ({ label, error, options, placeholder = 'เลือก', className, id, disabled, value, 'aria-label': ariaLabel, ...props }, ref) => {
     const selectRef = useRef<HTMLSelectElement>(null)
     useImperativeHandle(ref, () => selectRef.current as HTMLSelectElement)
 
@@ -129,12 +129,13 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
             id={inputId}
             type="text"
             role="combobox"
+            aria-label={ariaLabel}
             aria-expanded={isOpen}
             aria-controls={listId}
             aria-autocomplete="list"
             autoComplete="off"
             disabled={disabled}
-            placeholder={selectedOption ? selectedOption.label : `${placeholder} (พิมพ์เพื่อค้นหา)`}
+            placeholder={selectedOption ? selectedOption.label : placeholder.includes('พิมพ์') ? placeholder : `${placeholder} (พิมพ์เพื่อค้นหา)`}
             value={isOpen ? query : (selectedOption?.label ?? '')}
             onFocus={open}
             onClick={() => (isOpen ? undefined : open())}

@@ -36,6 +36,7 @@ import {
 } from '../transfers/schemas/transfer.schema';
 import { Unit, UnitDocument } from '../units/schemas/unit.schema';
 import { Waste, WasteDocument } from '../waste/schemas/waste.schema';
+import { StockLotsService } from './stock-lots.service';
 import { ZonesService } from '../zones/zones.service';
 import { BaseUnitChangeDto } from './dto/base-unit-change.dto';
 import { InventoryService, type MovementInput } from './inventory.service';
@@ -120,6 +121,7 @@ export class BaseUnitChangeService {
     private readonly inventoryService: InventoryService,
     private readonly zonesService: ZonesService,
     private readonly auditLogsService: AuditLogsService,
+    private readonly stockLotsService: StockLotsService,
   ) {}
 
   async change(
@@ -154,6 +156,7 @@ export class BaseUnitChangeService {
         after,
         session,
       );
+      await this.stockLotsService.scale(plan.ingredient.id, factor, session);
       // Re-read inside the transaction so a movement posted since the preview is converted too.
       const balances = await this.zoneStockModel
         .find({ ingredientId: plan.ingredient.id, quantity: { $gt: 0 } })

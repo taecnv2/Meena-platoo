@@ -23,6 +23,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { TransfersModule } from './transfers/transfers.module';
 import { RequisitionsModule } from './requisitions/requisitions.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
+import { ProcurementModule } from './procurement/procurement.module';
 import { StockCountsModule } from './stock-counts/stock-counts.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { WasteModule } from './waste/waste.module';
@@ -32,6 +33,11 @@ import { ReportsModule } from './reports/reports.module';
 import { ProductionModule } from './production/production.module';
 import { ImportsModule } from './imports/imports.module';
 import { ExportModule } from './export/export.module';
+import { BarcodesModule } from './barcodes/barcodes.module';
+import { LineModule } from './line/line.module';
+import { RecipesModule } from './recipes/recipes.module';
+import { SalesModule } from './sales/sales.module';
+import { InsightsModule } from './insights/insights.module';
 import { HelpModule } from './help/help.module';
 
 @Module({
@@ -56,6 +62,7 @@ import { HelpModule } from './help/help.module';
     TransfersModule,
     RequisitionsModule,
     PurchasingModule,
+    ProcurementModule,
     StockCountsModule,
     DashboardModule,
     WasteModule,
@@ -66,6 +73,11 @@ import { HelpModule } from './help/help.module';
     ImportsModule,
     ExportModule,
     HelpModule,
+    RecipesModule,
+    SalesModule,
+    BarcodesModule,
+    LineModule,
+    InsightsModule,
   ],
   controllers: [AppController],
   providers: [

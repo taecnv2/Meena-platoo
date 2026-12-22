@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  Patch,
   Post,
   Query,
   StreamableFile,
@@ -26,9 +28,21 @@ import {
 } from './base-unit-change.service';
 import { AdjustmentDto } from './dto/adjustment.dto';
 import { BaseUnitChangeDto } from './dto/base-unit-change.dto';
+import { BulkStockInDto, BulkStockOutDto } from './dto/bulk-stock.dto';
 import { StockInDto } from './dto/stock-in.dto';
 import { StockOutDto } from './dto/stock-out.dto';
+import {
+  StockOverviewService,
+  type StockOverview,
+} from './stock-overview.service';
+import { DateStockDto, SetLotExpiryDto } from './dto/stock-lot.dto';
 import { InventoryService } from './inventory.service';
+import {
+  StockExpiryService,
+  type ExpiryOverview,
+} from './stock-expiry.service';
+import { StockLotsService } from './stock-lots.service';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { ZoneStock } from './schemas/zone-stock.schema';
 import { buildZoneStockExportColumns } from './zone-stock-export.columns';
 
@@ -45,9 +59,82 @@ export class InventoryController {
     private readonly unitsService: UnitsService,
     private readonly exportService: ExportService,
     private readonly baseUnitChangeService: BaseUnitChangeService,
+    private readonly stockOverviewService: StockOverviewService,
+    private readonly stockExpiryService: StockExpiryService,
+    private readonly stockLotsService: StockLotsService,
+    private readonly auditLogsService: AuditLogsService,
   ) {}
 
+  /** One row per ingredient (empty ones included): quantity by zone, status, days left, last price. */
   @RequirePermission(PERMISSION_CODES.INVENTORY_READ)
+  @Get('overview')
+  getOverview(@CurrentUser() user: RequestUser): Promise<StockOverview> {
+    return this.stockOverviewService.getOverview(
+      user.isSuperScope ? undefined : user.zoneIds,
+    );
+  }
+
+  /** Dated stock, soonest expiry first, plus tracked stock that still has no date. */
+  @RequirePermission(PERMISSION_CODES.INVENTORY_READ)
+  @Get('lots')
+  getLots(@CurrentUser() user: RequestUser): Promise<ExpiryOverview> {
+    return this.stockExpiryService.getOverview(
+      user.isSuperScope ? undefined : user.zoneIds,
+    );
+  }
+
+  @RequirePermission(PERMISSION_CODES.INVENTORY_ADJUST)
+  @ZoneScope({ source: 'body', field: 'zoneId' })
+  @Post('lots')
+  async dateStock(
+    @Body() dto: DateStockDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<{ success: true }> {
+    await this.inventoryService.dateUndatedStock(dto);
+    await this.auditLogsService.log({
+      userId: user.id,
+      action: 'STOCK_EXPIRY_SET',
+      entity: 'Ingredient',
+      entityId: dto.ingredientId,
+      after: { ...dto },
+    });
+    return { success: true };
+  }
+
+  @RequirePermission(PERMISSION_CODES.INVENTORY_ADJUST)
+  @ZoneScope({
+    source: 'entity',
+    field: 'zoneId',
+    lookupService: StockLotsService,
+  })
+  @Patch('lots/:id')
+  async setLotExpiry(
+    @Param('id') id: string,
+    @Body() dto: SetLotExpiryDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<{ success: true }> {
+    const { before, lot } = await this.stockLotsService.setExpiry(
+      id,
+      dto.expiresOn,
+    );
+    await this.auditLogsService.log({
+      userId: user.id,
+      action: 'STOCK_EXPIRY_CHANGED',
+      entity: 'Ingredient',
+      entityId: lot.ingredientId.toString(),
+      before: { zoneId: lot.zoneId, expiresOn: before },
+      after: {
+        zoneId: lot.zoneId,
+        expiresOn: dto.expiresOn,
+        quantity: lot.quantity,
+        reason: dto.reason,
+      },
+    });
+    return { success: true };
+  }
+
+  @RequirePermission(PERMISSION_CODES.INVENTORY_READ)
+  @ZoneScope({ source: 'query', field: 'zoneId', optional: true })
   @Get('balances')
   findBalances(
     @CurrentUser() user: RequestUser,
@@ -62,6 +149,7 @@ export class InventoryController {
   }
 
   @RequirePermission(PERMISSION_CODES.INVENTORY_EXPORT)
+  @ZoneScope({ source: 'query', field: 'zoneId', optional: true })
   @Get('balances/export')
   async exportBalances(
     @Query('format') format: ExportFormat,
@@ -126,6 +214,26 @@ export class InventoryController {
     @CurrentUser() user: RequestUser,
   ): Promise<StockMovement> {
     return this.inventoryService.stockOut(dto, user.id);
+  }
+
+  @RequirePermission(PERMISSION_CODES.INVENTORY_CREATE)
+  @ZoneScope({ source: 'body', field: 'zoneId' })
+  @Post('stock-in/bulk')
+  stockInBulk(
+    @Body() dto: BulkStockInDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<StockMovement[]> {
+    return this.inventoryService.stockInBulk(dto, user.id);
+  }
+
+  @RequirePermission(PERMISSION_CODES.INVENTORY_CREATE)
+  @ZoneScope({ source: 'body', field: 'zoneId' })
+  @Post('stock-out/bulk')
+  stockOutBulk(
+    @Body() dto: BulkStockOutDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<StockMovement[]> {
+    return this.inventoryService.stockOutBulk(dto, user.id);
   }
 
   @RequirePermission(PERMISSION_CODES.INVENTORY_ADJUST)

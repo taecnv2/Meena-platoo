@@ -10,7 +10,10 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import type { AppConfig } from './config/configuration';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // LINE signs the exact bytes of its webhook calls.
+    rawBody: true,
+  });
   // Spreadsheet imports post a few thousand rows of JSON at once.
   app.useBodyParser('json', { limit: '5mb' });
   const configService = app.get(ConfigService<AppConfig, true>);

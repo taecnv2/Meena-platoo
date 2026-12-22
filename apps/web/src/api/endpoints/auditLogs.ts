@@ -1,10 +1,13 @@
 import { axiosClient } from '../axiosClient'
 import type { AuditAction, AuditLog } from '@/types/entities'
 
+export type AuditGroup = 'PRICE' | 'STOCK' | 'USERS'
+
 export interface AuditLogsFilter {
   userId?: string
   entity?: string
   action?: AuditAction
+  group?: AuditGroup
   dateFrom?: string
   dateTo?: string
 }

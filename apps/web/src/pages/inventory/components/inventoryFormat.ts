@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { z } from 'zod'
-import { STOCK_OUT_REASON_LABEL } from '@/constants/labels'
-import { STOCK_OUT_REASONS, type Ingredient, type StockMovement, type StockOutReason, type Unit } from '@/types/entities'
+import { STOCK_OUT_REASON_LABEL, WASTE_REASON_LABEL } from '@/constants/labels'
+import type { Ingredient, StockMovement, Unit } from '@/types/entities'
 import { formatNumber, formatQuantity } from '@/utils/format'
 import { getBaseUnit, getUnitOptions, type UnitOption } from '@/utils/units'
 
@@ -44,12 +44,11 @@ export function formatInputQuantity(
   return formatQuantity(row.inputQuantity, unitNameByCode.get(row.inputUnit) ?? row.inputUnit)
 }
 
-/** Thai label for a stock-out reason; free-text reasons (adjustments, waste) are shown as-is. */
+const REASON_LABEL: Record<string, string> = { ...WASTE_REASON_LABEL, ...STOCK_OUT_REASON_LABEL }
+
+/** Thai label for a stock-out or waste reason; free text (adjustments) is shown as-is. */
 export function formatMovementReason(reason: string | null | undefined): string | null {
-  if (!reason) {
-    return null
-  }
-  return (STOCK_OUT_REASONS as readonly string[]).includes(reason) ? STOCK_OUT_REASON_LABEL[reason as StockOutReason] : reason
+  return reason ? (REASON_LABEL[reason] ?? reason) : null
 }
 
 /** Local-date "2026-11-01" for export file names (toISOString would roll back a day before 07:00 in Thailand). */

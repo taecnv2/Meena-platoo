@@ -21,11 +21,20 @@ export async function exportToExcel<T>(fileName: string, columns: Array<ExcelCol
 /** Reads the first sheet of an .xlsx file, or a .csv file, into rows of cells. */
 export async function readSpreadsheet(file: File): Promise<SheetCell[][]> {
   if (file.name.toLowerCase().endsWith('.csv')) {
-    return parseCsv(await file.text())
+    return parseCsv(decodeText(await file.arrayBuffer()))
   }
   const { readSheet } = await import('read-excel-file/browser')
   const rows = await readSheet(file)
   return rows.map((row) => row.map((cell) => (cell === undefined ? null : (cell as SheetCell))))
+}
+
+/** UTF-8, or the Thai Windows encoding that older tills and Excel for Windows still write. */
+function decodeText(buffer: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+  } catch {
+    return new TextDecoder('windows-874').decode(buffer)
+  }
 }
 
 /** Minimal RFC 4180 CSV parser (quoted fields, escaped quotes, CRLF), tolerant of a UTF-8 BOM. Blank lines stay as empty rows. */

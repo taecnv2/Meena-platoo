@@ -1,68 +1,78 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Wallet } from 'lucide-react'
-import { reportsApi } from '@/api/endpoints/reports'
-import { zonesApi } from '@/api/endpoints/zones'
-import { StatCard } from '@/components/StatCard'
-import { Select } from '@/components/Select'
-import { Card, CardBody, CardHeader } from '@/components/Card'
-import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { reportsApi, type CostBreakdown, type CostBreakdownRow, type CostGroup } from '@/api/endpoints/reports'
+import { Badge } from '@/components/Badge'
+import { ChipGroup } from '@/components/ChipGroup'
+import { DataTable } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
+import { IngredientLink } from '@/components/DetailLink'
+import { ErrorState } from '@/components/ErrorState'
 import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
-import { ErrorState } from '@/components/ErrorState'
-import { usePermission } from '@/hooks/usePermission'
-import { PERMISSIONS } from '@/constants/permissions'
-import { MOVEMENT_TYPE_LABEL } from '@/constants/labels'
-import { formatCurrency } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
-import type { CostReportIngredientRow, CostReportZoneRow, MovementType } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
+import { SectionCard } from '@/components/SectionCard'
+import { Select } from '@/components/Select'
+import { StatusTile } from '@/components/StatusTile'
+import { PERMISSIONS } from '@/constants/permissions'
+import { useZones } from '@/hooks/useMasterData'
+import { usePermission } from '@/hooks/usePermission'
+import { formatPeriod } from '@/utils/calendarDate'
+import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { formatCurrency } from '@/utils/format'
+import { DailyCostCard } from './components/DailyCostCard'
+
+/** Checked for colour-blind separation as a set; each group keeps its colour whatever its size. */
+const GROUPS: Record<CostGroup, { label: string; color: string }> = {
+  USED: { label: 'ใช้ทำอาหารและขาย', color: '#2563eb' },
+  STAFF_MEAL: { label: 'อาหารพนักงาน', color: '#0f766e' },
+  WASTE: { label: 'ของเสีย', color: '#c2410c' },
+  SHORTAGE: { label: 'ปรับลดและนับขาด', color: '#475569' },
+}
+
+const TABS = [
+  { value: 'byCategory', label: 'ตามหมวดหมู่' },
+  { value: 'byIngredient', label: 'วัตถุดิบที่ใช้มากสุด' },
+  { value: 'byZone', label: 'ตามโซน' },
+] as const
+type Tab = (typeof TABS)[number]['value']
+
+/** A cost going up by this much is worth a look. */
+const NOTABLE_RISE_PERCENT = 5
+
+const formatPercent = (value: number | null) => (value === null ? '-' : `${value.toFixed(1)}%`)
+const formatChange = (value: number | null) => (value === null ? 'ไม่มีช่วงก่อน' : `${value > 0 ? '+' : ''}${value.toFixed(1)}%`)
 
 export function CostReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
+  const { zones } = useZones()
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const [zoneFilter, setZoneFilter] = useState('')
+  const [tab, setTab] = useState<Tab>('byCategory')
 
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data, isLoading, error: loadError, refetch } = useQuery({
-    queryKey: ['reports', 'cost', dateRange.dateFrom, dateRange.dateTo, zoneFilter],
-    queryFn: () =>
-      reportsApi.cost({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-        zoneId: zoneFilter || undefined,
-      }),
+  const filter = {
+    dateFrom: dateRange.dateFrom ?? undefined,
+    dateTo: dateRange.dateTo ?? undefined,
+    zoneId: zoneFilter || undefined,
+  }
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['reports', 'cost-breakdown', filter],
+    queryFn: () => reportsApi.costBreakdown(filter),
   })
-
-  const ingredientColumns: Array<DataTableColumn<CostReportIngredientRow>> = [
-    { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => row.ingredientName },
-    { key: 'cost', header: 'ต้นทุนที่ใช้ไป', render: (row) => formatCurrency(row.cost) },
-  ]
-
-  const zoneColumns: Array<DataTableColumn<CostReportZoneRow>> = [
-    { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
-    { key: 'cost', header: 'ต้นทุนที่ใช้ไป', render: (row) => formatCurrency(row.cost) },
-  ]
+  // The daily figures cover the same days as the totals, also when the filter has no dates.
+  const dailyFilter = data ? { dateFrom: data.current.from, dateTo: data.current.to, zoneId: filter.zoneId } : null
+  const { data: daily } = useQuery({
+    queryKey: ['reports', 'cost', dailyFilter],
+    queryFn: () => reportsApi.cost(dailyFilter ?? undefined),
+    enabled: Boolean(dailyFilter),
+  })
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานต้นทุน" description="
-            ต้นทุนวัตถุดิบที่ใช้ไป (เบิกใช้ + ของเสีย + ปรับปรุงสต๊อกออก) แยกตามวัตถุดิบและโซน
-          " />
-        {canExport ? (
-          <ExportButton
-            onExport={(format) =>
-              reportsApi.exportCost(format, {
-                dateFrom: dateRange.dateFrom ?? undefined,
-                dateTo: dateRange.dateTo ?? undefined,
-                zoneId: zoneFilter || undefined,
-              })
-            }
-          />
-        ) : null}
-      </div>
+      <PageHeader
+        title="รายงานต้นทุน"
+        description="แยกของที่ใช้จริง ของเสีย และของที่นับขาด พร้อมเทียบช่วงก่อน"
+        actions={canExport ? <ExportButton onExport={(format) => reportsApi.exportCost(format, filter)} /> : undefined}
+      />
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
@@ -77,64 +87,99 @@ export function CostReportPage() {
         </div>
       </div>
 
-      {loadError && !data ? (
-        <ErrorState error={loadError} onRetry={() => void refetch()} />
+      {error && !data ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isLoading || !data ? (
         <LoadingState />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="ต้นทุนรวม" value={formatCurrency(data.totalCost)} icon={Wallet} tone="danger" />
-            {data.byMovementType.map((row) => (
-              <StatCard
-                key={row.movementType}
-                label={MOVEMENT_TYPE_LABEL[row.movementType as MovementType] ?? row.movementType}
-                value={formatCurrency(row.cost)}
-              />
-            ))}
-          </div>
+          <Totals data={data} />
+          <GroupBar data={data} />
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <span className="font-medium text-text-primary">ต้นทุนตามวัตถุดิบ</span>
-              </CardHeader>
-              <CardBody>
-                <DataTable columns={ingredientColumns} rows={data.byIngredient} rowKey={(row) => row.ingredientId} emptyMessage="ไม่มีข้อมูล" />
-              </CardBody>
-            </Card>
+          <ChipGroup label="แยกต้นทุน" options={TABS} value={tab} onChange={setTab} />
+          <DataTable
+            rows={data[tab]}
+            rowKey={(row) => row.id}
+            emptyMessage="ไม่มีต้นทุนในช่วงนี้"
+            columns={[
+              {
+                key: 'name',
+                header: tab === 'byZone' ? 'โซน' : tab === 'byIngredient' ? 'วัตถุดิบ' : 'หมวดหมู่',
+                render: (row: CostBreakdownRow) =>
+                  tab === 'byIngredient' ? <IngredientLink id={row.id}>{row.name}</IngredientLink> : <span className="font-medium">{row.name}</span>,
+              },
+              { key: 'cost', header: 'ต้นทุน', className: 'num', render: (row) => <b>{formatCurrency(row.cost)}</b> },
+              { key: 'percent', header: 'สัดส่วน', className: 'num', render: (row) => formatPercent(row.percent) },
+              { key: 'previous', header: 'ช่วงก่อน', className: 'num', render: (row) => formatCurrency(row.previousCost) },
+              {
+                key: 'change',
+                header: 'เปลี่ยนไป',
+                render: (row) => (
+                  <Badge color={(row.changePercent ?? 0) >= NOTABLE_RISE_PERCENT ? 'warning' : 'gray'}>{formatChange(row.changePercent)}</Badge>
+                ),
+              },
+            ]}
+          />
 
-            <Card>
-              <CardHeader>
-                <span className="font-medium text-text-primary">ต้นทุนตามโซน</span>
-              </CardHeader>
-              <CardBody>
-                <DataTable columns={zoneColumns} rows={data.byZone} rowKey={(row) => row.zoneId} emptyMessage="ไม่มีข้อมูล" />
-              </CardBody>
-            </Card>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <span className="font-medium text-text-primary">แนวโน้มต้นทุนรายวัน</span>
-            </CardHeader>
-            <CardBody>
-              {data.trend.length === 0 ? (
-                <p className="text-sm text-text-secondary">ไม่มีข้อมูล</p>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  {data.trend.map((point) => (
-                    <div key={point.date} className="flex items-center justify-between text-sm">
-                      <span className="text-text-secondary">{point.date}</span>
-                      <span className="font-medium text-text-primary">{formatCurrency(point.cost)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardBody>
-          </Card>
+          {daily ? <DailyCostCard trend={daily.trend} /> : null}
         </>
       )}
     </div>
+  )
+}
+
+function Totals({ data }: { data: CostBreakdown }) {
+  const { total, groups } = data
+  const lost = groups.filter((row) => row.group === 'WASTE' || row.group === 'SHORTAGE').reduce((sum, row) => sum + row.cost, 0)
+  const difference = total.cost - total.previousCost
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatusTile label="ต้นทุนรวม" value={formatCurrency(total.cost)} hint={formatPeriod(data.current.from, data.current.to)} />
+      <StatusTile label="ช่วงก่อน" value={formatCurrency(total.previousCost)} hint={formatPeriod(data.previous.from, data.previous.to)} />
+      <StatusTile
+        label="เปลี่ยนไป"
+        value={total.changePercent === null ? '-' : formatChange(total.changePercent)}
+        hint={total.changePercent === null ? 'ช่วงก่อนไม่มีต้นทุน' : `${difference >= 0 ? 'เพิ่ม' : 'ลด'} ${formatCurrency(Math.abs(difference))}`}
+        tone={(total.changePercent ?? 0) >= NOTABLE_RISE_PERCENT ? 'warning' : 'default'}
+      />
+      <StatusTile label="หายโดยไม่ได้ขาย" value={formatCurrency(lost)} hint="ของเสีย ปรับลด และนับขาด" tone={lost > 0 ? 'danger' : 'default'} />
+    </div>
+  )
+}
+
+function GroupBar({ data }: { data: CostBreakdown }) {
+  const shown = data.groups.filter((row) => row.cost > 0)
+  return (
+    <SectionCard title="เงินหายไปกับอะไร">
+      {shown.length > 0 ? (
+        <div className="flex h-7 gap-0.5 overflow-hidden rounded-md" aria-hidden>
+          {shown.map((row) => (
+            <span
+              key={row.group}
+              title={`${GROUPS[row.group].label} ${formatCurrency(row.cost)}`}
+              className="h-full min-w-1 rounded-sm"
+              style={{ flexGrow: row.cost, flexBasis: 0, backgroundColor: GROUPS[row.group].color }}
+            />
+          ))}
+        </div>
+      ) : null}
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {data.groups.map((row) => (
+          <div key={row.group} className="flex gap-2.5">
+            <span className="mt-1.5 size-3 shrink-0 rounded-sm" style={{ backgroundColor: GROUPS[row.group].color }} aria-hidden />
+            <div className="min-w-0">
+              <dt className="text-sm text-text-primary">
+                {GROUPS[row.group].label} {formatPercent(row.percent)}
+              </dt>
+              <dd className="num text-lg font-bold text-text-primary">{formatCurrency(row.cost)}</dd>
+              <dd className="text-xs text-text-secondary">
+                ช่วงก่อน {formatCurrency(row.previousCost)}
+                {row.changePercent === null ? '' : ` (${formatChange(row.changePercent)})`}
+              </dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+    </SectionCard>
   )
 }

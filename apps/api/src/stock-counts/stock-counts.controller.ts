@@ -20,6 +20,7 @@ import { Ingredient } from '../ingredients/schemas/ingredient.schema';
 import { ZonesService } from '../zones/zones.service';
 import { Zone } from '../zones/schemas/zone.schema';
 import { CreateStockCountDto } from './dto/create-stock-count.dto';
+import { RejectStockCountDto } from './dto/reject-stock-count.dto';
 import { buildStockCountExportColumns } from './stock-count-export.columns';
 import { StockCount } from './schemas/stock-count.schema';
 import { StockCountsService } from './stock-counts.service';
@@ -27,6 +28,33 @@ import { StockCountsService } from './stock-counts.service';
 /** `findAll()` return types drop `_id` from their declared signature even though `.lean()`
  * results always carry it -- see the same pattern in reports.service.ts. */
 type WithId<T> = T & { _id: Types.ObjectId };
+
+type VisibleStockCount = Omit<StockCount, 'items'> & {
+  items: Array<
+    Omit<StockCount['items'][number], 'expectedQuantity' | 'difference'> & {
+      expectedQuantity: number | null;
+      difference: number | null;
+    }
+  >;
+};
+
+/**
+ * Whoever counts must not see what the system expects, or they will copy it instead of counting.
+ * Only people who approve counts get those numbers.
+ */
+function hideExpected(count: StockCount, user: RequestUser): VisibleStockCount {
+  if (user.permissions.includes(PERMISSION_CODES.STOCK_COUNT_APPROVE)) {
+    return count;
+  }
+  return {
+    ...count,
+    items: count.items.map((item) => ({
+      ...item,
+      expectedQuantity: null,
+      difference: null,
+    })),
+  };
+}
 
 @Controller('stock-counts')
 export class StockCountsController {
@@ -39,10 +67,13 @@ export class StockCountsController {
 
   @RequirePermission(PERMISSION_CODES.STOCK_COUNT_READ)
   @Get()
-  findAll(@CurrentUser() user: RequestUser): Promise<StockCount[]> {
-    return this.stockCountsService.findAll({
+  async findAll(
+    @CurrentUser() user: RequestUser,
+  ): Promise<VisibleStockCount[]> {
+    const counts = await this.stockCountsService.findAll({
       zoneIds: user.isSuperScope ? undefined : user.zoneIds,
     });
+    return counts.map((count) => hideExpected(count, user));
   }
 
   @RequirePermission(PERMISSION_CODES.STOCK_COUNT_EXPORT)
@@ -81,20 +112,42 @@ export class StockCountsController {
     return this.exportService.streamableFile(buffer, 'stock-counts', format);
   }
 
+  /** Declared before ':id'. The list to count, without quantities. */
+  @RequirePermission(PERMISSION_CODES.STOCK_COUNT_CREATE)
+  @ZoneScope({ source: 'query', field: 'zoneId' })
+  @Get('sheet')
+  getSheet(
+    @Query('zoneId') zoneId: string,
+    @Query('recountOf') recountOf?: string,
+  ): Promise<{ ingredientIds: string[] }> {
+    return this.stockCountsService.getSheet(zoneId, recountOf);
+  }
+
   @RequirePermission(PERMISSION_CODES.STOCK_COUNT_READ)
+  @ZoneScope({
+    source: 'entity',
+    field: 'zoneId',
+    lookupService: StockCountsService,
+  })
   @Get(':id')
-  findById(@Param('id') id: string): Promise<StockCount> {
-    return this.stockCountsService.findById(id);
+  async findById(
+    @Param('id') id: string,
+    @CurrentUser() user: RequestUser,
+  ): Promise<VisibleStockCount> {
+    return hideExpected(await this.stockCountsService.findById(id), user);
   }
 
   @RequirePermission(PERMISSION_CODES.STOCK_COUNT_CREATE)
   @ZoneScope({ source: 'body', field: 'zoneId' })
   @Post()
-  create(
+  async create(
     @Body() dto: CreateStockCountDto,
     @CurrentUser() user: RequestUser,
-  ): Promise<StockCount> {
-    return this.stockCountsService.create(dto, user.id);
+  ): Promise<VisibleStockCount> {
+    return hideExpected(
+      await this.stockCountsService.create(dto, user.id),
+      user,
+    );
   }
 
   @RequirePermission(PERMISSION_CODES.STOCK_COUNT_APPROVE)
@@ -109,5 +162,21 @@ export class StockCountsController {
     @CurrentUser() user: RequestUser,
   ): Promise<StockCount> {
     return this.stockCountsService.approve(id, user.id);
+  }
+
+  /** Same people who may approve may turn it down or send it back to be counted again. */
+  @RequirePermission(PERMISSION_CODES.STOCK_COUNT_APPROVE)
+  @ZoneScope({
+    source: 'entity',
+    field: 'zoneId',
+    lookupService: StockCountsService,
+  })
+  @Patch(':id/reject')
+  reject(
+    @Param('id') id: string,
+    @Body() dto: RejectStockCountDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<StockCount> {
+    return this.stockCountsService.reject(id, dto, user.id);
   }
 }

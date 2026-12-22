@@ -2,22 +2,32 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, QueryFilter, Model } from 'mongoose';
+import { ClientSession, Connection, QueryFilter, Model, Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
 import {
+  type MovementLot,
   type MovementType,
   type ReferenceType,
   StockMovement,
 } from '../stock-movements/schemas/stock-movement.schema';
 import { StockMovementsService } from '../stock-movements/stock-movements.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PERMISSION_CODES } from '../common/constants/permissions';
+import { resolveStockStatus } from '../common/utils/stock-status.util';
 import { ZonesService } from '../zones/zones.service';
+import { movingAverageCost } from './average-cost.util';
 import { AdjustmentDto } from './dto/adjustment.dto';
+import { BulkStockInDto, BulkStockOutDto } from './dto/bulk-stock.dto';
 import { StockInDto } from './dto/stock-in.dto';
 import { StockOutDto } from './dto/stock-out.dto';
+import { PriceAlertsService, type Receipt } from './price-alerts.service';
+import { ExpiredStockException, StockLotsService } from './stock-lots.service';
+import { businessDate } from '../common/utils/business-date.util';
 import { ZoneStock, ZoneStockDocument } from './schemas/zone-stock.schema';
 
 export interface MovementInput {
@@ -37,6 +47,12 @@ export interface MovementInput {
   weight?: number | null;
   supplierId?: string | null;
   invoiceNo?: string | null;
+  /** Goods coming in: when they expire (see StockLotsService). */
+  expiresOn?: string | null;
+  /** Dates carried over from the zone the goods left. */
+  lots?: MovementLot[];
+  /** Waste: take this lot first. */
+  preferredLotId?: string | null;
 }
 
 export interface BalanceFilter {
@@ -47,6 +63,16 @@ export interface BalanceFilter {
 
 @Injectable()
 export class InventoryService {
+  private readonly logger = new Logger(InventoryService.name);
+  /** Net base-unit change per ingredient for each open transaction, to spot items running low. */
+  private readonly pendingChanges = new WeakMap<
+    ClientSession,
+    Map<string, number>
+  >();
+
+  /** Purchases of each open transaction, to compare prices once it is committed. */
+  private readonly pendingReceipts = new WeakMap<ClientSession, Receipt[]>();
+
   constructor(
     @InjectModel(ZoneStock.name)
     private readonly zoneStockModel: Model<ZoneStockDocument>,
@@ -55,6 +81,9 @@ export class InventoryService {
     private readonly ingredientsService: IngredientsService,
     private readonly zonesService: ZonesService,
     private readonly auditLogsService: AuditLogsService,
+    private readonly notificationsService: NotificationsService,
+    private readonly stockLotsService: StockLotsService,
+    private readonly priceAlertsService: PriceAlertsService,
   ) {}
 
   findBalances(filter: BalanceFilter): Promise<ZoneStock[]> {
@@ -68,6 +97,23 @@ export class InventoryService {
       query.zoneId = { $in: filter.zoneIds };
     }
     return this.zoneStockModel.find(query).lean();
+  }
+
+  /** What may really be used or handed over from a zone: on hand minus expired goods. */
+  async getUsableQuantities(zoneId: string): Promise<Map<string, number>> {
+    const [balances, expired] = await Promise.all([
+      this.findBalances({ zoneId }),
+      this.stockLotsService.getExpired(zoneId),
+    ]);
+    return new Map(
+      balances.map((balance) => {
+        const id = balance.ingredientId.toString();
+        return [
+          id,
+          Math.max(0, roundQuantity(balance.quantity - (expired.get(id) ?? 0))),
+        ];
+      }),
+    );
   }
 
   /** Used by StockCountsService to snapshot "expected" quantities when a count is created. */
@@ -87,67 +133,147 @@ export class InventoryService {
   }
 
   async stockIn(dto: StockInDto, userId: string): Promise<StockMovement> {
+    const [movement] = await this.stockInBulk(
+      {
+        zoneId: dto.zoneId,
+        supplierId: dto.supplierId,
+        invoiceNo: dto.invoiceNo,
+        items: [
+          {
+            ingredientId: dto.ingredientId,
+            quantity: dto.quantity,
+            unitId: dto.unitId,
+            unitCost: dto.unitCost,
+            weight: dto.weight,
+            remark: dto.remark,
+            expiresOn: dto.expiresOn,
+          },
+        ],
+      },
+      userId,
+    );
+    return movement;
+  }
+
+  /** Receives a whole delivery in one transaction and re-averages each ingredient's cost. */
+  async stockInBulk(
+    dto: BulkStockInDto,
+    userId: string,
+  ): Promise<StockMovement[]> {
     await this.zonesService.assertCanReceive(dto.zoneId);
-    const resolved = await this.ingredientsService.resolveQuantity(
-      dto.ingredientId,
-      dto.quantity,
-      dto.unitId,
+    assertNotExpired(dto.items);
+    const lines = await Promise.all(
+      dto.items.map(async (item) => ({
+        item,
+        resolved: await this.ingredientsService.resolveQuantity(
+          item.ingredientId,
+          item.quantity,
+          item.unitId,
+        ),
+      })),
     );
-    const unitCost =
-      dto.unitCost !== undefined
-        ? dto.unitCost / resolved.factor
-        : resolved.ingredient.defaultCost;
-    return this.withTransaction((session) =>
-      this.increment(
-        {
-          ingredientId: dto.ingredientId,
-          zoneId: dto.zoneId,
-          quantity: resolved.baseQuantity,
-          unit: resolved.baseUnit,
-          movementType: 'STOCK_IN',
-          referenceType: 'STOCK_IN',
-          referenceId: null,
-          unitCost,
-          performedBy: userId,
-          remark: dto.remark ?? null,
-          inputQuantity: resolved.inputQuantity,
-          inputUnit: resolved.inputUnit,
-          weight: dto.weight ?? null,
-          supplierId: dto.supplierId ?? null,
-          invoiceNo: dto.invoiceNo?.trim() || null,
-        },
-        session,
-      ),
-    );
+    return this.withTransaction(async (session) => {
+      const movements: StockMovement[] = [];
+      for (const { item, resolved } of lines) {
+        movements.push(
+          await this.receive(
+            {
+              ingredientId: item.ingredientId,
+              zoneId: dto.zoneId,
+              quantity: resolved.baseQuantity,
+              unit: resolved.baseUnit,
+              movementType: 'STOCK_IN',
+              referenceType: 'STOCK_IN',
+              referenceId: null,
+              unitCost:
+                item.unitCost !== undefined
+                  ? item.unitCost / resolved.factor
+                  : resolved.ingredient.defaultCost,
+              performedBy: userId,
+              remark: item.remark ?? null,
+              inputQuantity: resolved.inputQuantity,
+              inputUnit: resolved.inputUnit,
+              weight: item.weight ?? null,
+              supplierId: dto.supplierId ?? null,
+              invoiceNo: dto.invoiceNo?.trim() || null,
+              expiresOn: item.expiresOn ?? null,
+            },
+            session,
+          ),
+        );
+      }
+      return movements;
+    });
   }
 
   async stockOut(dto: StockOutDto, userId: string): Promise<StockMovement> {
-    const resolved = await this.ingredientsService.resolveQuantity(
-      dto.ingredientId,
-      dto.quantity,
-      dto.unitId,
+    const { ingredientId, quantity, unitId, weight, remark } = dto;
+    const [movement] = await this.stockOutBulk(
+      {
+        zoneId: dto.zoneId,
+        reason: dto.reason,
+        items: [{ ingredientId, quantity, unitId, weight, remark }],
+      },
+      userId,
     );
-    return this.withTransaction((session) =>
-      this.decrement(
-        {
-          ingredientId: dto.ingredientId,
-          zoneId: dto.zoneId,
-          quantity: resolved.baseQuantity,
-          unit: resolved.baseUnit,
-          movementType: 'STOCK_OUT',
-          referenceType: 'STOCK_OUT',
-          referenceId: null,
-          unitCost: resolved.ingredient.defaultCost,
-          performedBy: userId,
-          reason: dto.reason ?? 'KITCHEN_USE',
-          remark: dto.remark ?? null,
-          inputQuantity: resolved.inputQuantity,
-          inputUnit: resolved.inputUnit,
-          weight: dto.weight ?? null,
-        },
-        session,
-      ),
+    return movement;
+  }
+
+  /** Issues many items in one transaction: if any line is short, nothing is deducted. */
+  async stockOutBulk(
+    dto: BulkStockOutDto,
+    userId: string,
+  ): Promise<StockMovement[]> {
+    const lines = await Promise.all(
+      dto.items.map(async (item) => ({
+        item,
+        resolved: await this.ingredientsService.resolveQuantity(
+          item.ingredientId,
+          item.quantity,
+          item.unitId,
+        ),
+      })),
     );
+    return this.withTransaction(async (session) => {
+      const movements: StockMovement[] = [];
+      for (const { item, resolved } of lines) {
+        try {
+          movements.push(
+            await this.decrement(
+              {
+                ingredientId: item.ingredientId,
+                zoneId: dto.zoneId,
+                quantity: resolved.baseQuantity,
+                unit: resolved.baseUnit,
+                movementType: 'STOCK_OUT',
+                referenceType: 'STOCK_OUT',
+                referenceId: null,
+                unitCost: resolved.ingredient.defaultCost,
+                performedBy: userId,
+                reason: dto.reason ?? 'KITCHEN_USE',
+                remark: item.remark ?? null,
+                inputQuantity: resolved.inputQuantity,
+                inputUnit: resolved.inputUnit,
+                weight: item.weight ?? null,
+              },
+              session,
+            ),
+          );
+        } catch (error) {
+          if (
+            error instanceof ConflictException &&
+            !(error instanceof ExpiredStockException) &&
+            lines.length > 1
+          ) {
+            throw new ConflictException(
+              `สต๊อก "${resolved.ingredient.name}" ไม่เพียงพอ ยังไม่ได้ตัดสต๊อกรายการใดเลย`,
+            );
+          }
+          throw error;
+        }
+      }
+      return movements;
+    });
   }
 
   async adjust(dto: AdjustmentDto, userId: string): Promise<StockMovement> {
@@ -173,20 +299,39 @@ export class InventoryService {
       inputQuantity: resolved.inputQuantity,
       inputUnit: resolved.inputUnit,
     };
-    const movement = await this.withTransaction((session) =>
-      dto.quantityDelta > 0
-        ? this.increment({ ...base, movementType: 'ADJUSTMENT_IN' }, session)
-        : this.decrement({ ...base, movementType: 'ADJUSTMENT_OUT' }, session),
+    const { movement, quantityAfter } = await this.withTransaction(
+      async (session) => {
+        const recorded = await (dto.quantityDelta > 0
+          ? this.increment({ ...base, movementType: 'ADJUSTMENT_IN' }, session)
+          : this.decrement(
+              { ...base, movementType: 'ADJUSTMENT_OUT' },
+              session,
+            ));
+        const balance = await this.zoneStockModel
+          .findOne({ ingredientId: dto.ingredientId, zoneId: dto.zoneId })
+          .session(session)
+          .lean();
+        return {
+          movement: recorded,
+          quantityAfter: roundQuantity(balance?.quantity ?? 0),
+        };
+      },
     );
+    const delta = Math.sign(dto.quantityDelta) * resolved.baseQuantity;
     await this.auditLogsService.log({
       userId,
       action: 'STOCK_ADJUSTED',
       entity: 'ZoneStock',
       entityId: dto.ingredientId,
+      before: {
+        zoneId: dto.zoneId,
+        quantity: roundQuantity(quantityAfter - delta),
+        unit: resolved.baseUnit,
+      },
       after: {
         zoneId: dto.zoneId,
-        quantityDelta: dto.quantityDelta,
-        unit: resolved.inputUnit,
+        quantity: quantityAfter,
+        unit: resolved.baseUnit,
         reason: dto.reason,
       },
     });
@@ -235,6 +380,49 @@ export class InventoryService {
       : this.decrement(movement, session);
   }
 
+  /**
+   * Goods bought in: increments stock and moves the ingredient's standard cost to the weighted
+   * average of what was on hand and what just arrived, so stock value follows real prices.
+   */
+  async receive(
+    input: MovementInput,
+    session: ClientSession,
+  ): Promise<StockMovement> {
+    const [currentCost, onHandQuantity] = [
+      await this.ingredientsService.getCost(input.ingredientId, session),
+      await this.sumQuantity(input.ingredientId, session),
+    ];
+    const cost = movingAverageCost({
+      onHandQuantity,
+      currentCost,
+      receivedQuantity: input.quantity,
+      receivedCost: input.unitCost,
+    });
+    if (cost !== currentCost) {
+      await this.ingredientsService.setCost(input.ingredientId, cost, session);
+    }
+    const movement = await this.increment(input, session);
+    this.pendingReceipts.get(session)?.push({
+      movementId: String((movement as { _id?: unknown })._id),
+      ingredientId: input.ingredientId,
+      supplierId: input.supplierId ?? null,
+      unit: input.unit,
+      unitCost: input.unitCost,
+    });
+    return movement;
+  }
+
+  private async sumQuantity(
+    ingredientId: string,
+    session?: ClientSession,
+  ): Promise<number> {
+    const rows = await this.zoneStockModel
+      .find({ ingredientId })
+      .session(session ?? null)
+      .lean();
+    return rows.reduce((sum, row) => sum + row.quantity, 0);
+  }
+
   /** Atomic primitive: always increases stock, upserts the ZoneStock row. Requires a session. */
   async increment(
     input: MovementInput,
@@ -245,8 +433,10 @@ export class InventoryService {
       { $inc: { quantity: input.quantity } },
       { upsert: true, returnDocument: 'after', session },
     );
+    const lots = await this.stockLotsService.add(input, session);
+    this.trackChange(input, input.quantity, session);
     return this.stockMovementsService.record(
-      { ...input, totalCost: round2(input.unitCost * input.quantity) },
+      { ...input, lots, totalCost: round2(input.unitCost * input.quantity) },
       session,
     );
   }
@@ -272,8 +462,14 @@ export class InventoryService {
     if (!updated) {
       throw new ConflictException('สต๊อกไม่เพียงพอ');
     }
+    const lots = await this.stockLotsService.take(
+      input,
+      roundQuantity(updated.quantity + input.quantity),
+      session,
+    );
+    this.trackChange(input, -input.quantity, session);
     return this.stockMovementsService.record(
-      { ...input, totalCost: round2(input.unitCost * input.quantity) },
+      { ...input, lots, totalCost: round2(input.unitCost * input.quantity) },
       session,
     );
   }
@@ -286,13 +482,140 @@ export class InventoryService {
     try {
       let result: T | undefined;
       await session.withTransaction(async () => {
+        // Fresh on every attempt: MongoDB may run the callback again after a write conflict.
+        this.pendingChanges.set(session, new Map());
+        this.pendingReceipts.set(session, []);
         result = await fn(session);
       });
+      const changes = this.pendingChanges.get(session);
+      if (changes) {
+        // After commit and not awaited: an alert must never slow down or fail the stock change.
+        void this.notifyStockRunningLow(changes);
+      }
+      const receipts = this.pendingReceipts.get(session);
+      if (receipts?.length) {
+        void this.priceAlertsService.check(receipts);
+      }
       return result as T;
     } finally {
       await session.endSession();
     }
   }
+
+  /** Puts an expiry date on stock that has none (goods from before tracking was switched on). */
+  async dateUndatedStock(input: {
+    ingredientId: string;
+    zoneId: string;
+    quantity: number;
+    expiresOn: string;
+  }): Promise<void> {
+    const rule = await this.ingredientsService.getExpiryRule(
+      input.ingredientId,
+    );
+    if (!rule.trackExpiry) {
+      throw new BadRequestException(
+        'วัตถุดิบนี้ไม่ได้เปิดใช้วันหมดอายุ เปิดได้ที่หน้าตั้งค่าการสั่งซื้อ',
+      );
+    }
+    await this.withTransaction(async (session) => {
+      // Writing the row (updatedAt) makes stock movements of the same item wait for this.
+      const stock = await this.zoneStockModel.findOneAndUpdate(
+        { ingredientId: input.ingredientId, zoneId: input.zoneId },
+        { $set: { updatedAt: new Date() } },
+        { returnDocument: 'after', session },
+      );
+      await this.stockLotsService.dateUndated(
+        input,
+        stock?.quantity ?? 0,
+        session,
+      );
+    });
+  }
+
+  private trackChange(
+    input: MovementInput,
+    delta: number,
+    session: ClientSession,
+  ): void {
+    // A base-unit change rewrites the number, not the amount of goods.
+    if (input.movementType.startsWith('UNIT_CHANGE')) {
+      return;
+    }
+    const changes = this.pendingChanges.get(session);
+    changes?.set(
+      input.ingredientId,
+      (changes.get(input.ingredientId) ?? 0) + delta,
+    );
+  }
+
+  /** Tells the people who restock when this change pushed an item to its minimum or to zero. */
+  private async notifyStockRunningLow(
+    changes: Map<string, number>,
+  ): Promise<void> {
+    try {
+      const reduced = [...changes].filter(([, delta]) => delta < 0);
+      const low: string[] = [];
+      const out: string[] = [];
+      for (const [ingredientId, delta] of reduced) {
+        const [ingredient, after] = await Promise.all([
+          this.ingredientsService.findById(ingredientId),
+          this.sumQuantity(ingredientId),
+        ]);
+        const total = roundQuantity(after);
+        const status = resolveStockStatus(total, ingredient.minimumStock);
+        const previous = resolveStockStatus(
+          roundQuantity(total - delta),
+          ingredient.minimumStock,
+        );
+        if (status === previous || status === 'NORMAL') {
+          continue;
+        }
+        (status === 'OUT_OF_STOCK' ? out : low).push(ingredient.name);
+      }
+      if (low.length + out.length === 0) {
+        return;
+      }
+      const parts = [
+        out.length > 0 ? `หมดแล้ว: ${summarizeNames(out)}` : null,
+        low.length > 0 ? `ใกล้หมด: ${summarizeNames(low)}` : null,
+      ].filter(Boolean);
+      await this.notificationsService.notifyByPermission({
+        permissions: [
+          PERMISSION_CODES.PURCHASING_CREATE,
+          PERMISSION_CODES.INVENTORY_CREATE,
+        ],
+        type: 'STOCK_LOW',
+        title: out.length > 0 ? 'มีของหมดสต๊อก' : 'มีของใกล้หมด',
+        message: parts.join(' · '),
+        entity: 'Ingredient',
+        entityId:
+          reduced.length === 1 && Types.ObjectId.isValid(reduced[0][0])
+            ? reduced[0][0]
+            : null,
+      });
+    } catch (error) {
+      this.logger.error(
+        'Failed to send the low-stock notification',
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+}
+
+/** Goods that are already past their date must not be taken in as usable stock. */
+export function assertNotExpired(items: Array<{ expiresOn?: string }>): void {
+  const today = businessDate();
+  if (items.some((item) => item.expiresOn && item.expiresOn < today)) {
+    throw new BadRequestException('มีรายการที่วันหมดอายุผ่านไปแล้ว');
+  }
+}
+
+const NAMES_IN_MESSAGE = 5;
+
+function summarizeNames(names: string[]): string {
+  const rest = names.length - NAMES_IN_MESSAGE;
+  const shown = names.slice(0, NAMES_IN_MESSAGE).join(', ');
+  return rest > 0 ? `${shown} และอีก ${rest} รายการ` : shown;
 }
 
 function round2(value: number): number {

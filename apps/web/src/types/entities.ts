@@ -95,6 +95,13 @@ export interface Ingredient {
   tags?: string[]
   /** Third-party owner of consignment stock (e.g. "ไวน์พี่มี่"); null/undefined = restaurant-owned. */
   consignmentOwner?: string | null
+  /** Who it is normally bought from; null = whoever it was last bought from. */
+  preferredSupplierId?: string | null
+  /** Days between ordering and delivery (default 1). */
+  leadTimeDays?: number
+  /** Fresh goods that carry an expiry date from receipt on. */
+  trackExpiry?: boolean
+  shelfLifeDays?: number | null
 }
 
 export interface ZoneStock {
@@ -103,6 +110,63 @@ export interface ZoneStock {
   zoneId: string
   quantity: number
   updatedAt: string
+}
+
+/** One ingredient on the balance page. Quantities are in the base unit. */
+export interface StockOverviewRow {
+  ingredientId: string
+  /** Zones the user can see that hold it. */
+  zones: Array<{ zoneId: string; quantity: number }>
+  quantity: number
+  value: number
+  /** Judged on the whole restaurant's total. */
+  status: StockStatus
+  daysLeft: number | null
+  averageDailyUsage: number
+  suggestedMinimum: number | null
+  isIdle: boolean
+  /** False when it was never received into any zone. */
+  isStocked: boolean
+  lastPurchaseCost: number | null
+}
+
+export interface StockOverview {
+  usageDays: number
+  isWholeRestaurant: boolean
+  rows: StockOverviewRow[]
+}
+
+/** Part of the stock with a known expiry date. Dates are 'YYYY-MM-DD'. */
+export interface ExpiryLot {
+  id: string
+  ingredientId: string
+  zoneId: string
+  supplierId: string | null
+  receivedOn: string
+  expiresOn: string
+  /** Base unit. */
+  quantity: number
+  value: number
+  /** Negative once expired. */
+  daysLeft: number
+  status: 'EXPIRED' | 'EXPIRING' | 'OK'
+  /** Likely left over when it expires; null without usage history. */
+  atRiskQuantity: number | null
+  atRiskValue: number | null
+  isWastePending: boolean
+}
+
+export interface UndatedStock {
+  ingredientId: string
+  zoneId: string
+  quantity: number
+}
+
+export interface ExpiryOverview {
+  today: string
+  warningDays: number
+  lots: ExpiryLot[]
+  undated: UndatedStock[]
 }
 
 export const MOVEMENT_TYPES = [
@@ -114,12 +178,23 @@ export const MOVEMENT_TYPES = [
   'ADJUSTMENT_OUT',
   'WASTE',
   'AUTO_DEDUCTION',
+  'AUTO_DEDUCTION_CANCEL',
   'PRODUCTION_IN',
   'PRODUCTION_OUT',
   'UNIT_CHANGE_IN',
   'UNIT_CHANGE_OUT',
 ] as const
 export type MovementType = (typeof MOVEMENT_TYPES)[number]
+
+/** Movements that add stock; every other type takes it away. */
+export const IN_MOVEMENT_TYPES: readonly MovementType[] = [
+  'STOCK_IN',
+  'TRANSFER_IN',
+  'ADJUSTMENT_IN',
+  'AUTO_DEDUCTION_CANCEL',
+  'PRODUCTION_IN',
+  'UNIT_CHANGE_IN',
+]
 
 export const STOCK_OUT_REASONS = ['KITCHEN_USE', 'SALE', 'STAFF_MEAL', 'COMPLIMENTARY', 'OTHER'] as const
 export type StockOutReason = (typeof STOCK_OUT_REASONS)[number]
@@ -211,14 +286,31 @@ export interface Requisition {
   createdAt: string
 }
 
-export const STOCK_COUNT_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'CANCELLED'] as const
+/** A saved request list a zone reuses. `quantity` is in `unitId` (null = base unit). */
+export interface RequisitionTemplate {
+  _id: string
+  name: string
+  toZoneId: string
+  fromZoneId: string
+  items: Array<{ ingredientId: string; quantity: number; unitId: string | null }>
+}
+
+export interface RequisitionAvailability {
+  ingredientId: string
+  available: number
+  requesterQuantity: number
+  reserved: number
+}
+
+export const STOCK_COUNT_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'CANCELLED', 'REJECTED', 'RECOUNT_REQUESTED'] as const
 export type StockCountStatus = (typeof STOCK_COUNT_STATUSES)[number]
 
+/** `expectedQuantity`/`difference` are null for people who count but don't approve (blind count). */
 export interface StockCountItem {
   ingredientId: string
-  expectedQuantity: number
+  expectedQuantity: number | null
   actualQuantity: number
-  difference: number
+  difference: number | null
   unit: string
 }
 
@@ -231,6 +323,10 @@ export interface StockCount {
   countedBy: string
   approvedBy: string | null
   approvedAt: string | null
+  rejectedBy?: string | null
+  rejectedAt?: string | null
+  rejectionReason?: string | null
+  recountOf?: string | null
   createdAt: string
 }
 
@@ -343,6 +439,13 @@ export interface PurchaseOrder {
   cancelledBy: string | null
   approvedAt: string | null
   completedAt: string | null
+  /** Set when the undelivered part was written off. */
+  shortageClosedAt?: string | null
+  /** 'YYYY-MM-DD' the goods are due; null on orders from before due dates existed. */
+  expectedOn?: string | null
+  rescheduleCount?: number
+  /** Latest delivery. */
+  lastReceivedAt?: string | null
   remark: string | null
   createdAt: string
 }
@@ -377,6 +480,7 @@ export interface Waste {
   rejectedBy: string | null
   rejectionReason: string | null
   remark: string | null
+  hasPhoto?: boolean
   createdAt: string
 }
 
@@ -396,6 +500,23 @@ export const AUDIT_ACTIONS = [
   'PRODUCTION_CREATED',
   'DATA_EXPORTED',
   'SUPPLIER_DELETED',
+  'INGREDIENT_BASE_UNIT_CHANGED',
+  'REQUISITION_REVERSED',
+  'PURCHASE_SHORTAGE_CLOSED',
+  'STOCK_EXPIRY_SET',
+  'STOCK_EXPIRY_CHANGED',
+  'STOCK_SETTINGS_UPDATED',
+  'STOCK_COUNT_APPROVED',
+  'STOCK_COUNT_REJECTED',
+  'RECIPE_CREATED',
+  'RECIPE_UPDATED',
+  'SALES_RECORDED',
+  'SALES_CANCELLED',
+  'BARCODE_LINKED',
+  'BARCODE_REMOVED',
+  'LINE_SETTINGS_UPDATED',
+  'PURCHASE_RESCHEDULED',
+  'USER_STATUS_CHANGED',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
@@ -419,6 +540,19 @@ export const NOTIFICATION_TYPES = [
   'PURCHASE_REJECTED',
   'WASTE_APPROVED',
   'WASTE_REJECTED',
+  'REQUISITION_PENDING',
+  'REQUISITION_READY',
+  'PURCHASE_PENDING',
+  'WASTE_PENDING',
+  'STOCK_COUNT_PENDING',
+  'STOCK_COUNT_APPROVED',
+  'STOCK_COUNT_REJECTED',
+  'STOCK_COUNT_RECOUNT',
+  'STOCK_LOW',
+  'STOCK_EXPIRING',
+  'REORDER_DUE',
+  'PRICE_UP',
+  'SALES_SHORTAGE',
 ] as const
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
 
@@ -437,9 +571,9 @@ export interface AppNotification {
 export interface ZoneReportRow {
   zoneId: string
   zoneName: string
-  stockQuantity: number
+  /** Different ingredients in stock (quantities in mixed units are never summed). */
+  itemCount: number
   stockValue: number
-  usageQuantity: number
   usageValue: number
   transfersIn: number
   transfersOut: number
@@ -450,6 +584,7 @@ export interface ZoneReportRow {
 export interface RequisitionReportIngredientRow {
   ingredientId: string
   ingredientName: string
+  unit: string
   quantity: number
   value: number
 }
@@ -539,6 +674,7 @@ export interface PurchaseReportSupplierRow {
 export interface PurchaseReportIngredientRow {
   ingredientId: string
   ingredientName: string
+  unit: string
   quantity: number
   value: number
 }
@@ -556,20 +692,21 @@ export interface PurchaseReport {
 
 export interface WasteReportReasonRow {
   reason: WasteReason
-  quantity: number
+  count: number
   value: number
 }
 
 export interface WasteReportZoneRow {
   zoneId: string
   zoneName: string
-  quantity: number
+  count: number
   value: number
 }
 
 export interface WasteReportIngredientRow {
   ingredientId: string
   ingredientName: string
+  unit: string
   quantity: number
   value: number
 }
@@ -577,7 +714,7 @@ export interface WasteReportIngredientRow {
 export interface WasteReport {
   totals: {
     numberOfRecords: number
-    totalQuantity: number
+    ingredientCount: number
     totalValue: number
     pendingCount: number
   }
@@ -666,8 +803,8 @@ export interface SupplierStatementLine {
   date: string
   ingredientCode: string
   ingredientName: string
-  quantity: number
   unit: string
+  quantity: number
   unitCost: number
   amount: number
   invoiceNo: string | null

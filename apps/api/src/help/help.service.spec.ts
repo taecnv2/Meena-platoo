@@ -76,6 +76,17 @@ describe('searchArticles', () => {
     ['ของเหลือเท่าไหร่', 'stock-balance'],
     ['หาเมนูไม่เจอ', 'search-menu'],
     ['ดูแดชบอร์ดภาพรวมร้าน', 'dashboard'],
+    ['ดูของใกล้หมดอายุที่ไหน', 'expiry'],
+    ['วันนี้ต้องสั่งอะไรบ้าง', 'reorder'],
+    ['เทียบราคาเจ้าไหนถูกสุด', 'price-compare'],
+    ['ปลาเก็บได้กี่วันตั้งตรงไหน', 'order-setup'],
+    ['ใส่สูตรอาหารตรงไหน', 'recipes'],
+    ['นำเข้ายอดขายจากเครื่อง pos', 'sales-import'],
+    ['ยกเลิกยอดขายยังไง', 'sales-cancel'],
+    ['เมนูไหนกำไรดีสุด', 'menu-profit'],
+    ['ของหายไปไหน ใช้เกินสูตรไหม', 'usage-variance'],
+    ['สแกนบาร์โค้ดยังไง', 'scan-barcode'],
+    ['ส่งสรุปเข้าไลน์', 'line-summary'],
   ])('"%s" → %s', (question, expectedId) => {
     const [best] = searchArticles(question, HELP_ARTICLES);
     expect(best?.article.id).toBe(expectedId);

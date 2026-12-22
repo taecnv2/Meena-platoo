@@ -95,7 +95,7 @@ describe('ReportsService', () => {
       const normalId = new Types.ObjectId();
 
       zoneStockModel.aggregate.mockResolvedValueOnce([
-        { _id: lowStockId, quantity: 4, value: 40 },
+        { _id: lowStockId, quantity: 5, value: 40 },
         { _id: normalId, quantity: 10, value: 100 },
         // outOfStockId has no ZoneStock row at all -> defaults to 0
       ]);
@@ -166,7 +166,9 @@ describe('ReportsService', () => {
         .mockResolvedValueOnce([{ total: 600 }]) // received total (partial receive vs. ordered)
         .mockResolvedValueOnce([{ _id: '2026-08-20', value: 600 }]); // trend
       ingredientModel.find.mockReturnValueOnce(
-        queryMock([{ _id: ingredientId, name: 'ปลาทู' }]),
+        queryMock([
+          { _id: ingredientId, name: 'ปลาทู', baseUnitId: { name: 'ตัว' } },
+        ]),
       );
       supplierModel.find.mockReturnValueOnce(
         queryMock([{ _id: supplierId, name: 'ตลาดไท' }]),
@@ -188,6 +190,7 @@ describe('ReportsService', () => {
       expect(report.byIngredient[0]).toEqual({
         ingredientId: ingredientId.toString(),
         ingredientName: 'ปลาทู',
+        unit: 'ตัว',
         quantity: 20,
         value: 1000,
       });
@@ -236,9 +239,15 @@ describe('ReportsService', () => {
         capturedWastePipeline = pipeline;
         return Promise.resolve([
           {
-            totals: [{ numberOfRecords: 3, totalQuantity: 6, totalValue: 180 }],
-            byReason: [{ _id: 'SPOILED', quantity: 6, value: 180 }],
-            byZone: [{ _id: zoneId, quantity: 6, value: 180 }],
+            totals: [
+              {
+                numberOfRecords: 3,
+                ingredientIds: [ingredientId],
+                totalValue: 180,
+              },
+            ],
+            byReason: [{ _id: 'SPOILED', count: 3, value: 180 }],
+            byZone: [{ _id: zoneId, count: 3, value: 180 }],
             byIngredient: [{ _id: ingredientId, quantity: 6, value: 180 }],
             trend: [{ _id: '2026-08-20', value: 180 }],
           },
@@ -260,19 +269,19 @@ describe('ReportsService', () => {
 
       expect(report.totals).toEqual({
         numberOfRecords: 3,
-        totalQuantity: 6,
+        ingredientCount: 1,
         totalValue: 180,
         pendingCount: 4,
       });
       expect(report.byReason[0]).toEqual({
         reason: 'SPOILED',
-        quantity: 6,
+        count: 3,
         value: 180,
       });
       expect(report.byZone[0]).toEqual({
         zoneId: zoneId.toString(),
         zoneName: 'Kitchen',
-        quantity: 6,
+        count: 3,
         value: 180,
       });
 
@@ -307,7 +316,9 @@ describe('ReportsService', () => {
         },
       );
       ingredientModel.find.mockReturnValueOnce(
-        queryMock([{ _id: ingredientId, name: 'ปลาทู' }]),
+        queryMock([
+          { _id: ingredientId, name: 'ปลาทู', baseUnitId: { name: 'ตัว' } },
+        ]),
       );
       zoneModel.find.mockReturnValueOnce(
         queryMock([{ _id: zoneId, name: 'Kitchen' }]),
@@ -327,6 +338,8 @@ describe('ReportsService', () => {
       }>;
       expect(match.$match.movementType.$in).toEqual([
         'STOCK_OUT',
+        'AUTO_DEDUCTION',
+        'AUTO_DEDUCTION_CANCEL',
         'WASTE',
         'ADJUSTMENT_OUT',
       ]);
@@ -343,10 +356,10 @@ describe('ReportsService', () => {
         ]),
       );
       zoneStockModel.aggregate.mockResolvedValueOnce([
-        { _id: zoneId, quantity: 10, value: 100 },
+        { _id: zoneId, itemCount: 4, value: 100 },
       ]);
       stockMovementModel.aggregate
-        .mockResolvedValueOnce([{ _id: zoneId, quantity: 2, value: 20 }]) // usage
+        .mockResolvedValueOnce([{ _id: zoneId, value: 20 }]) // usage
         .mockResolvedValueOnce([{ _id: zoneId, count: 1 }]) // transfersIn
         .mockResolvedValueOnce([]); // transfersOut
       requisitionModel.aggregate.mockResolvedValueOnce([
@@ -358,14 +371,14 @@ describe('ReportsService', () => {
       expect(rows).toHaveLength(2);
       const kitchenRow = rows.find((r) => r.zoneId === zoneId.toString());
       expect(kitchenRow).toMatchObject({
-        stockQuantity: 10,
+        itemCount: 4,
         stockValue: 100,
         transfersIn: 1,
         requisitionCount: 1,
       });
       const emptyRow = rows.find((r) => r.zoneId === emptyZoneId.toString());
       expect(emptyRow).toMatchObject({
-        stockQuantity: 0,
+        itemCount: 0,
         transfersIn: 0,
         requisitionCount: 0,
       });
@@ -390,7 +403,9 @@ describe('ReportsService', () => {
         },
       ]);
       ingredientModel.find.mockReturnValueOnce(
-        queryMock([{ _id: ingredientId, name: 'ปลาทู' }]),
+        queryMock([
+          { _id: ingredientId, name: 'ปลาทู', baseUnitId: { name: 'ตัว' } },
+        ]),
       );
       zoneModel.find.mockReturnValueOnce(
         queryMock([{ _id: zoneId, name: 'Kitchen' }]),
@@ -404,6 +419,7 @@ describe('ReportsService', () => {
       expect(report.topRequestedIngredients[0]).toEqual({
         ingredientId: ingredientId.toString(),
         ingredientName: 'ปลาทู',
+        unit: 'ตัว',
         quantity: 10,
         value: 400,
       });

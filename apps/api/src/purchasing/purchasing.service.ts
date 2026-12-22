@@ -8,23 +8,60 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
+import {
+  addDays,
+  businessDate,
+  firstOfMonth,
+  startOfBusinessDate,
+} from '../common/utils/business-date.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
-import { InventoryService } from '../inventory/inventory.service';
+import {
+  assertNotExpired,
+  InventoryService,
+} from '../inventory/inventory.service';
+import { PERMISSION_CODES } from '../common/constants/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ZonesService } from '../zones/zones.service';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto';
 import { ReceivePurchaseOrderDto } from './dto/receive-purchase-order.dto';
 import { RejectPurchaseOrderDto } from './dto/reject-purchase-order.dto';
+import { ReschedulePurchaseOrderDto } from './dto/reschedule-purchase-order.dto';
+import { orderProgress } from './order-progress.util';
 import {
   PurchaseOrder,
   PurchaseOrderDocument,
   PurchaseOrderStatus,
 } from './schemas/purchase-order.schema';
 
+/** WAITING: approved, not everything delivered. OVERDUE: the same, past the delivery date. */
+export const PURCHASE_ORDER_VIEWS = ['WAITING', 'OVERDUE'] as const;
+export type PurchaseOrderView = (typeof PURCHASE_ORDER_VIEWS)[number];
+
+const WAITING_STATUSES: PurchaseOrderStatus[] = [
+  'APPROVED',
+  'PARTIALLY_RECEIVED',
+];
+
+export interface PurchaseOrderTotals {
+  count: number;
+  value: number;
+}
+
+export interface PurchasingSummary {
+  today: string;
+  /** Submitted this month and not refused or cancelled. */
+  orderedThisMonth: PurchaseOrderTotals;
+  /** `value` is only the part that has not come yet. */
+  incoming: PurchaseOrderTotals;
+  overdue: PurchaseOrderTotals;
+  pending: PurchaseOrderTotals;
+}
+
 export interface FindPurchaseOrdersFilter {
   status?: PurchaseOrderStatus;
+  view?: PurchaseOrderView;
   supplierId?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -50,6 +87,12 @@ export class PurchasingService {
     if (filter.status) {
       query.status = filter.status;
     }
+    if (filter.view) {
+      query.status = { $in: WAITING_STATUSES };
+    }
+    if (filter.view === 'OVERDUE') {
+      query.expectedOn = { $ne: null, $lt: businessDate() };
+    }
     if (filter.supplierId) {
       query.supplierId = filter.supplierId;
     }
@@ -64,6 +107,39 @@ export class PurchasingService {
       .lean();
   }
 
+  /** The figures above the order list; not affected by its filters. */
+  async getSummary(): Promise<PurchasingSummary> {
+    const today = businessDate();
+    const since = startOfBusinessDate(firstOfMonth(today));
+    const [thisMonth, open] = await Promise.all([
+      this.purchaseOrderModel
+        .find({
+          createdAt: { $gte: since },
+          status: { $nin: ['DRAFT', 'REJECTED', 'CANCELLED'] },
+        })
+        .select('items')
+        .lean(),
+      this.purchaseOrderModel
+        .find({ status: { $in: ['PENDING', ...WAITING_STATUSES] } })
+        .select('items status expectedOn')
+        .lean(),
+    ]);
+    const waiting = open.filter((order) => order.status !== 'PENDING');
+    return {
+      today,
+      orderedThisMonth: total(thisMonth, 'orderedValue'),
+      incoming: total(waiting, 'outstandingValue'),
+      overdue: total(
+        waiting.filter((order) => order.expectedOn && order.expectedOn < today),
+        'outstandingValue',
+      ),
+      pending: total(
+        open.filter((order) => order.status === 'PENDING'),
+        'orderedValue',
+      ),
+    };
+  }
+
   async findById(id: string): Promise<PurchaseOrder> {
     const purchaseOrder = await this.purchaseOrderModel.findById(id).lean();
     if (!purchaseOrder) {
@@ -76,6 +152,9 @@ export class PurchasingService {
     dto: CreatePurchaseOrderDto,
     userId: string,
   ): Promise<PurchaseOrder> {
+    if (dto.expectedOn) {
+      assertDeliverable(dto.expectedOn);
+    }
     const warehouseZoneId = await this.zonesService.getWarehouseZoneId();
     const items = await Promise.all(
       dto.items.map(async (item) => {
@@ -106,6 +185,7 @@ export class PurchasingService {
           items,
           deliveryZoneId: warehouseZoneId,
           createdBy: userId,
+          expectedOn: dto.expectedOn ?? null,
           remark: dto.remark ?? null,
         });
         return created.toObject();
@@ -120,14 +200,24 @@ export class PurchasingService {
     );
   }
 
-  async submit(id: string): Promise<PurchaseOrder> {
+  async submit(id: string, userId: string): Promise<PurchaseOrder> {
     const purchaseOrder = await this.getMutableOrThrow(id);
     if (purchaseOrder.status !== 'DRAFT') {
       throw new BadRequestException('ใบสั่งซื้อนี้ไม่อยู่ในสถานะร่าง');
     }
     purchaseOrder.status = 'PENDING';
     await purchaseOrder.save();
-    return purchaseOrder.toObject();
+    const submitted = purchaseOrder.toObject();
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.PURCHASING_APPROVE],
+      exceptUserId: userId,
+      type: 'PURCHASE_PENDING',
+      title: 'มีใบสั่งซื้อรออนุมัติ',
+      message: `ใบสั่งซื้อ ${submitted.code} มี ${submitted.items.length} รายการ`,
+      entity: 'PurchaseOrder',
+      entityId: submitted._id.toString(),
+    });
+    return submitted;
   }
 
   async approve(id: string, userId: string): Promise<PurchaseOrder> {
@@ -176,6 +266,40 @@ export class PurchasingService {
     return rejected;
   }
 
+  /** The supplier asked for another day (or an old order never had one). */
+  async reschedule(
+    id: string,
+    dto: ReschedulePurchaseOrderDto,
+    userId: string,
+  ): Promise<PurchaseOrder> {
+    const purchaseOrder = await this.getMutableOrThrow(id);
+    if (['RECEIVED', 'REJECTED', 'CANCELLED'].includes(purchaseOrder.status)) {
+      throw new BadRequestException(
+        'ใบสั่งซื้อนี้จบแล้ว จึงเปลี่ยนวันนัดส่งไม่ได้',
+      );
+    }
+    assertDeliverable(dto.expectedOn);
+    const before = purchaseOrder.expectedOn ?? null;
+    if (before === dto.expectedOn) {
+      return purchaseOrder.toObject();
+    }
+    purchaseOrder.expectedOn = dto.expectedOn;
+    if (before) {
+      purchaseOrder.rescheduleCount = (purchaseOrder.rescheduleCount ?? 0) + 1;
+    }
+    await purchaseOrder.save();
+    await this.auditLogsService.log({
+      userId,
+      action: 'PURCHASE_RESCHEDULED',
+      entity: 'PurchaseOrder',
+      entityId: id,
+      before: { code: purchaseOrder.code, expectedOn: before },
+      after: { code: purchaseOrder.code, expectedOn: dto.expectedOn },
+      remark: dto.reason?.trim() || null,
+    });
+    return purchaseOrder.toObject();
+  }
+
   async cancel(id: string, userId: string): Promise<PurchaseOrder> {
     const purchaseOrder = await this.getMutableOrThrow(id);
     if (!['DRAFT', 'PENDING'].includes(purchaseOrder.status)) {
@@ -214,7 +338,9 @@ export class PurchasingService {
       unit: string;
       unitCost: number;
       conversionFactor: number;
+      expiresOn: string | null;
     }> = [];
+    assertNotExpired(dto.items);
     for (const receiveItem of dto.items) {
       const item = purchaseOrder.items.find(
         (i) => i.ingredientId.toString() === receiveItem.ingredientId,
@@ -222,7 +348,9 @@ export class PurchasingService {
       if (!item) {
         throw new BadRequestException('พบวัตถุดิบที่ไม่อยู่ในใบสั่งซื้อนี้');
       }
-      const remaining = item.orderedQuantity - item.receivedQuantity;
+      const remaining = roundQuantity(
+        item.orderedQuantity - item.receivedQuantity,
+      );
       const quantity = receiveItem.quantity ?? remaining;
       if (quantity <= 0 || quantity > remaining) {
         throw new BadRequestException(
@@ -233,8 +361,9 @@ export class PurchasingService {
         ingredientId: item.ingredientId.toString(),
         quantity,
         unit: item.unit,
-        unitCost: item.unitCost,
+        unitCost: receiveItem.unitCost ?? item.unitCost,
         conversionFactor: item.conversionFactor ?? 1,
+        expiresOn: receiveItem.expiresOn ?? null,
       });
     }
 
@@ -259,7 +388,7 @@ export class PurchasingService {
     const invoiceNo = dto.invoiceNo?.trim() || null;
     await this.inventoryService.withTransaction(async (session) => {
       for (const item of receivedItems) {
-        await this.inventoryService.increment(
+        await this.inventoryService.receive(
           {
             ingredientId: item.ingredientId,
             zoneId,
@@ -274,6 +403,7 @@ export class PurchasingService {
             inputUnit: item.unit,
             supplierId,
             invoiceNo,
+            expiresOn: item.expiresOn,
           },
           session,
         );
@@ -285,16 +415,24 @@ export class PurchasingService {
         (i) => i.ingredientId.toString() === receivedItem.ingredientId,
       );
       if (item) {
-        item.receivedQuantity += receivedItem.quantity;
+        item.receivedQuantity = roundQuantity(
+          item.receivedQuantity + receivedItem.quantity,
+        );
       }
     });
 
     const allReceived = purchaseOrder.items.every(
       (item) => item.receivedQuantity >= item.orderedQuantity,
     );
-    purchaseOrder.status = allReceived ? 'RECEIVED' : 'PARTIALLY_RECEIVED';
-    if (allReceived) {
+    const isDone = allReceived || Boolean(dto.closeShortage);
+    purchaseOrder.lastReceivedAt = new Date();
+    purchaseOrder.status = isDone ? 'RECEIVED' : 'PARTIALLY_RECEIVED';
+    if (isDone) {
       purchaseOrder.completedAt = new Date();
+    }
+    if (isDone && !allReceived) {
+      purchaseOrder.shortageClosedAt = new Date();
+      purchaseOrder.shortageClosedBy = new Types.ObjectId(userId);
     }
     await purchaseOrder.save();
     const received = purchaseOrder.toObject();
@@ -306,6 +444,31 @@ export class PurchasingService {
       after: { status: received.status, zoneId, invoiceNo, receivedItems },
     });
     return received;
+  }
+
+  /** The supplier won't send the rest: finish a partly received order without moving stock. */
+  async closeShortage(id: string, userId: string): Promise<PurchaseOrder> {
+    const purchaseOrder = await this.getMutableOrThrow(id);
+    if (purchaseOrder.status !== 'PARTIALLY_RECEIVED') {
+      throw new BadRequestException(
+        'ปิดยอดส่วนที่ขาดได้เฉพาะใบสั่งซื้อที่รับสินค้าบางส่วนแล้ว',
+      );
+    }
+    const now = new Date();
+    purchaseOrder.status = 'RECEIVED';
+    purchaseOrder.completedAt = now;
+    purchaseOrder.shortageClosedAt = now;
+    purchaseOrder.shortageClosedBy = new Types.ObjectId(userId);
+    await purchaseOrder.save();
+    await this.auditLogsService.log({
+      userId,
+      action: 'PURCHASE_SHORTAGE_CLOSED',
+      entity: 'PurchaseOrder',
+      entityId: id,
+      before: { status: 'PARTIALLY_RECEIVED' },
+      after: { status: 'RECEIVED' },
+    });
+    return purchaseOrder.toObject();
   }
 
   private async getMutableOrThrow(id: string): Promise<PurchaseOrderDocument> {
@@ -323,6 +486,30 @@ export class PurchasingService {
     });
     return `PO-${year}-${String(count + 1).padStart(4, '0')}`;
   }
+}
+
+/** A date far ahead is a typing slip (wrong year), not a delivery. */
+const MAX_DELIVERY_DAYS = 365;
+
+function assertDeliverable(expectedOn: string): void {
+  const today = businessDate();
+  if (expectedOn < today) {
+    throw new BadRequestException('วันนัดส่งต้องเป็นวันนี้หรือหลังจากนี้');
+  }
+  if (expectedOn > addDays(today, MAX_DELIVERY_DAYS)) {
+    throw new BadRequestException('วันนัดส่งต้องไม่เกิน 1 ปีจากวันนี้');
+  }
+}
+
+function total(
+  orders: Array<Pick<PurchaseOrder, 'items'>>,
+  field: 'orderedValue' | 'outstandingValue',
+): PurchaseOrderTotals {
+  const value = orders.reduce(
+    (sum, order) => sum + orderProgress(order.items)[field],
+    0,
+  );
+  return { count: orders.length, value: Math.round(value * 100) / 100 };
 }
 
 function isDuplicateKeyError(error: unknown): boolean {

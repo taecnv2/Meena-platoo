@@ -23,6 +23,14 @@ export const PERMISSIONS = {
   INGREDIENTS_CREATE: 'ingredients.create',
   INGREDIENTS_UPDATE: 'ingredients.update',
   INGREDIENTS_IMPORT: 'ingredients.import',
+  INGREDIENTS_BARCODE: 'ingredients.barcode',
+
+  RECIPES_READ: 'recipes.read',
+  RECIPES_UPDATE: 'recipes.update',
+
+  SALES_READ: 'sales.read',
+  SALES_CREATE: 'sales.create',
+  SALES_CANCEL: 'sales.cancel',
 
   INVENTORY_READ: 'inventory.read',
   INVENTORY_CREATE: 'inventory.create',
@@ -69,6 +77,8 @@ export const PERMISSIONS = {
   ROLES_UPDATE: 'roles.update',
 
   PERMISSIONS_READ: 'permissions.read',
+
+  LINE_MANAGE: 'line.manage',
 
   ZONES_EXPORT: 'zones.export',
   CATEGORIES_EXPORT: 'categories.export',

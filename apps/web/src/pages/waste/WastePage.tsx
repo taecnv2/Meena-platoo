@@ -1,51 +1,46 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Controller, useForm, useWatch } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { Camera, Plus } from 'lucide-react'
 import { wasteApi } from '@/api/endpoints/waste'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
-import { Button } from '@/components/Button'
-import { Input } from '@/components/Input'
-import { Select } from '@/components/Select'
-import { SearchableSelect } from '@/components/SearchableSelect'
-import { UnitSelect } from '@/components/UnitSelect'
 import { Badge } from '@/components/Badge'
-import { Card, CardBody } from '@/components/Card'
-import { Modal } from '@/components/Modal'
+import { Button } from '@/components/Button'
+import { CompactTable } from '@/components/CompactTable'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
-import { useToast } from '@/components/Toast'
-import { usePermission } from '@/hooks/usePermission'
-import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
-import { PERMISSIONS } from '@/constants/permissions'
-import { WASTE_REASON_LABEL, WASTE_STATUS_COLOR, WASTE_STATUS_LABEL } from '@/constants/labels'
-import { formatDateTime, formatQuantity } from '@/utils/format'
-import type { DateRangeValue } from '@/utils/dateRange'
-import { WASTE_REASONS, WASTE_STATUSES, type Waste, type WasteStatus } from '@/types/entities'
+import { IngredientLink } from '@/components/DetailLink'
+import { Input } from '@/components/Input'
+import { LinkButton } from '@/components/LinkButton'
+import { Modal } from '@/components/Modal'
 import { PageHeader } from '@/components/PageHeader'
-
-const formSchema = z.object({
-  zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
-  ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
-  quantity: z.coerce.number().positive('กรุณากรอกจำนวนที่มากกว่า 0'),
-  unitId: z.string().optional(),
-  reason: z.enum(WASTE_REASONS),
-  remark: z.string().optional(),
-})
-type FormValues = z.infer<typeof formSchema>
+import { SectionCard } from '@/components/SectionCard'
+import { Select } from '@/components/Select'
+import { StatusTile } from '@/components/StatusTile'
+import { useToast } from '@/components/Toast'
+import { WASTE_REASON_LABEL, WASTE_STATUS_COLOR, WASTE_STATUS_LABEL } from '@/constants/labels'
+import { PERMISSIONS } from '@/constants/permissions'
+import { useIngredientNames, useZones } from '@/hooks/useMasterData'
+import { usePermission } from '@/hooks/usePermission'
+import { useUserNames } from '@/hooks/useUserNames'
+import { WASTE_STATUSES, type Waste, type WasteStatus } from '@/types/entities'
+import { formatShortDateTime } from '@/utils/calendarDate'
+import { cn } from '@/utils/cn'
+import type { DateRangeValue } from '@/utils/dateRange'
+import { formatCurrency, formatNumber } from '@/utils/format'
+import { WasteDetail, WastePicture } from './components/WasteDetail'
 
 export function WastePage() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const canCreate = usePermission(PERMISSIONS.WASTE_CREATE)
   const canApprove = usePermission(PERMISSIONS.WASTE_APPROVE)
-  const accessibleZoneIds = useAccessibleZoneIds()
+  const { nameOf, quantityOf } = useIngredientNames()
+  const { nameOf: zoneName } = useZones()
+  const userNames = useUserNames()
 
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<Waste | null>(null)
   const [statusFilter, setStatusFilter] = useState<WasteStatus | ''>('')
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
   const [approvingId, setApprovingId] = useState<string | null>(null)
@@ -53,9 +48,11 @@ export function WastePage() {
   const [rejectionReason, setRejectionReason] = useState('')
   const [isMutating, setIsMutating] = useState(false)
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { data: review } = useQuery({ queryKey: ['waste', 'review'], queryFn: wasteApi.review })
+  const { data: pending } = useQuery({
+    queryKey: ['waste', 'pending'],
+    queryFn: () => wasteApi.list({ status: 'PENDING_APPROVAL' }),
+  })
   const { data: wasteRecords, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['waste', statusFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
@@ -66,35 +63,11 @@ export function WastePage() {
       }),
   })
 
-  const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const unitNameByCode = useMemo(() => new Map((units ?? []).map((u) => [u.code, u.name])), [units])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
-  const accessibleZones = (zones ?? []).filter((z) => !accessibleZoneIds || accessibleZoneIds.includes(z._id))
-
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { unitId: '' } })
-  const watchedIngredientId = useWatch({ control, name: 'ingredientId' })
-  const watchedQuantity = useWatch({ control, name: 'quantity' })
-  const ingredientField = register('ingredientId')
-
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['waste'] })
-
-  const onSubmit = async (values: FormValues) => {
-    try {
-      const waste = await wasteApi.create({ ...values, unitId: values.unitId || undefined })
-      toast.show('success', `บันทึกของเสีย ${waste.code} สำเร็จ รอการอนุมัติ`)
-      reset({ zoneId: values.zoneId, ingredientId: '', quantity: 0, unitId: '', reason: values.reason, remark: '' })
-      await invalidate()
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    }
-  }
+  const selected = pending?.find((row) => row._id === selectedId) ?? pending?.[0]
+  const valueOf = (row: Waste) => row.quantity * row.unitCost
+  // An approval takes stock out, so balances and the overview change with it.
+  const invalidate = () =>
+    Promise.all(['waste', 'inventory', 'dashboard', 'insights'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
 
   const handleApprove = async () => {
     if (!approvingId) return
@@ -128,112 +101,167 @@ export function WastePage() {
   }
 
   const columns: Array<DataTableColumn<Waste>> = [
-    { key: 'code', header: 'เลขที่', render: (row) => row.code },
-    { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
-    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
-    { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientById.get(row.ingredientId)?.name ?? '-' },
-    { key: 'quantity', header: 'จำนวน', render: (row) => formatQuantity(row.quantity, unitNameByCode.get(row.unit) ?? row.unit) },
-    { key: 'reason', header: 'สาเหตุ', render: (row) => WASTE_REASON_LABEL[row.reason] },
-    { key: 'remark', header: 'หมายเหตุ', render: (row) => row.remark },
+    {
+      key: 'code',
+      header: 'เลขที่',
+      render: (row) => (
+        <span className="flex flex-col">
+          <span className="num font-medium">{row.code}</span>
+          <span className="text-xs text-text-secondary">{formatShortDateTime(row.createdAt)}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'ingredient',
+      header: 'วัตถุดิบ',
+      render: (row) => (
+        <span className="flex flex-col">
+          <IngredientLink id={row.ingredientId}>{nameOf(row.ingredientId)}</IngredientLink>
+          <span className="text-xs text-text-secondary">{zoneName(row.zoneId)}</span>
+        </span>
+      ),
+    },
+    { key: 'quantity', header: 'จำนวน', className: 'num', render: (row) => quantityOf(row.ingredientId, row.quantity) },
+    { key: 'value', header: 'มูลค่า', className: 'num', render: (row) => (row.unitCost > 0 ? formatCurrency(valueOf(row)) : '-') },
+    {
+      key: 'reason',
+      header: 'สาเหตุ',
+      render: (row) => (
+        <span className="flex flex-col">
+          {WASTE_REASON_LABEL[row.reason]}
+          {row.remark ? <span className="text-xs text-text-secondary">{row.remark}</span> : null}
+        </span>
+      ),
+    },
+    { key: 'by', header: 'แจ้งโดย', render: (row) => userNames.get(row.reportedBy) ?? '-' },
     {
       key: 'status',
       header: 'สถานะ',
-      render: (row) => <Badge color={WASTE_STATUS_COLOR[row.status]}>{WASTE_STATUS_LABEL[row.status]}</Badge>,
+      render: (row) => (
+        <span className="inline-flex flex-col items-end gap-1 sm:items-start">
+          <Badge color={WASTE_STATUS_COLOR[row.status]}>{WASTE_STATUS_LABEL[row.status]}</Badge>
+          {row.rejectionReason ? <span className="text-xs text-text-secondary">{row.rejectionReason}</span> : null}
+        </span>
+      ),
     },
     {
-      key: 'actions',
+      key: 'photo',
       header: '',
       render: (row) =>
-        canApprove && row.status === 'PENDING_APPROVAL' ? (
-          <div className="flex gap-2">
-            <Button size="sm" onClick={() => setApprovingId(row._id)}>
-              อนุมัติ
-            </Button>
-            <Button size="sm" variant="danger" onClick={() => setRejectingId(row._id)}>
-              ปฏิเสธ
-            </Button>
-          </div>
+        row.hasPhoto ? (
+          <Button size="sm" variant="secondary" onClick={() => setViewing(row)}>
+            <Camera className="size-4" /> ดูรูป
+          </Button>
         ) : null,
     },
   ]
 
-  const approvingWaste = wasteRecords?.find((w) => w._id === approvingId)
+  const approvingWaste = pending?.find((w) => w._id === approvingId)
+  const repeated = review?.mostRepeated
+
+  const detail = selected ? (
+    <WasteDetail
+      key={selected._id}
+      waste={selected}
+      review={review?.pending.items.find((item) => item.wasteId === selected._id)}
+      canApprove={canApprove}
+      onApprove={() => setApprovingId(selected._id)}
+      onReject={() => setRejectingId(selected._id)}
+    />
+  ) : null
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="ของเสีย" description="บันทึกและอนุมัติของเสียในแต่ละโซน" />
+      <PageHeader
+        title="ของเสีย"
+        description="เห็นรูป มูลค่า และคนแจ้ง ก่อนอนุมัติ"
+        actions={
+          canCreate ? (
+            <LinkButton to="/waste/new">
+              <Plus className="size-4" /> แจ้งของเสีย
+            </LinkButton>
+          ) : undefined
+        }
+      />
 
-      {canCreate ? (
-        <Card className="max-w-2xl">
-          <CardBody>
-            <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Select
-                  label="โซน"
-                  placeholder="เลือกโซน"
-                  options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
-                  error={errors.zoneId?.message}
-                  {...register('zoneId')}
-                />
-                <SearchableSelect
-                  label="วัตถุดิบ"
-                  placeholder="เลือกวัตถุดิบ"
-                  options={(ingredients ?? []).map((i) => ({ value: i._id, label: `${i.name} (${i.code})` }))}
-                  error={errors.ingredientId?.message}
-                  {...ingredientField}
-                  onChange={(event) => {
-                    void ingredientField.onChange(event)
-                    // A new ingredient has different units: start again from its base unit.
-                    setValue('unitId', ingredientById.get(event.target.value)?.baseUnitId ?? '')
-                  }}
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    label="จำนวน"
-                    type="number"
-                    step="any"
-                    min="0"
-                    inputMode="decimal"
-                    error={errors.quantity?.message}
-                    {...register('quantity')}
-                  />
-                  <Controller
-                    control={control}
-                    name="unitId"
-                    render={({ field }) => (
-                      <UnitSelect
-                        id="waste-unitId"
-                        ingredient={ingredientById.get(watchedIngredientId ?? '')}
-                        units={units}
-                        quantity={Number(watchedQuantity) || 0}
-                        ref={field.ref}
-                        name={field.name}
-                        value={field.value ?? ''}
-                        onChange={field.onChange}
-                        onBlur={field.onBlur}
-                      />
-                    )}
-                  />
-                </div>
-                <Select
-                  label="สาเหตุ"
-                  placeholder="เลือกสาเหตุ"
-                  options={WASTE_REASONS.map((reason) => ({ value: reason, label: WASTE_REASON_LABEL[reason] }))}
-                  error={errors.reason?.message}
-                  {...register('reason')}
-                />
-              </div>
-              <Input label="หมายเหตุ (ถ้ามี)" {...register('remark')} />
-              <Button type="submit" isLoading={isSubmitting} className="self-start">
-                บันทึกของเสีย
-              </Button>
-            </form>
-          </CardBody>
-        </Card>
+      {review ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatusTile
+            label="รออนุมัติ"
+            value={`${formatNumber(review.pending.count)} รายการ`}
+            hint={`รวม ${formatCurrency(review.pending.value)}`}
+            tone={review.pending.count > 0 ? 'warning' : 'default'}
+          />
+          <StatusTile
+            label="ของเสียเดือนนี้"
+            value={formatCurrency(review.thisMonth.value)}
+            hint={`เดือนก่อนทั้งเดือน ${formatCurrency(review.lastMonth.value)}`}
+          />
+          <StatusTile
+            label="เทียบกับยอดที่ใช้"
+            value={review.percentOfUsage === null ? '-' : `${formatNumber(review.percentOfUsage)}%`}
+            hint="ของต้นทุนที่ใช้ไปทั้งหมดเดือนนี้"
+          />
+          <StatusTile
+            label="เสียบ่อยสุด"
+            value={repeated ? nameOf(repeated.ingredientId) : '-'}
+            hint={repeated ? `${zoneName(repeated.zoneId)} ${formatNumber(repeated.count)} ครั้ง ใน 7 วัน` : 'ไม่มีของที่เสียซ้ำใน 7 วัน'}
+          />
+        </div>
       ) : null}
 
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className="flex flex-col gap-2.5">
+            <h2 className="px-1 text-base font-bold text-text-primary">รออนุมัติ</h2>
+            {pending && pending.length === 0 ? (
+              <p className="glass rounded-2xl px-4 py-6 text-center text-sm text-text-secondary">ไม่มีรายการรออนุมัติ</p>
+            ) : null}
+            {(pending ?? []).map((row) => (
+              <div key={row._id} className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  aria-pressed={row._id === selected?._id}
+                  onClick={() => setSelectedId(row._id)}
+                  className={cn(
+                    'glass flex min-h-16 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors hover:bg-white',
+                    row._id === selected?._id && 'ring-2 ring-primary',
+                  )}
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-semibold text-text-primary">{nameOf(row.ingredientId)}</span>
+                    <span className="text-sm text-text-secondary">
+                      {quantityOf(row.ingredientId, row.quantity)} · {zoneName(row.zoneId)}
+                    </span>
+                  </span>
+                  <span className="num shrink-0 font-bold text-red-700">{row.unitCost > 0 ? formatCurrency(valueOf(row)) : '-'}</span>
+                </button>
+                {/* On a phone the details open right under the row that was tapped. */}
+                {row._id === selected?._id ? <div className="xl:hidden">{detail}</div> : null}
+              </div>
+            ))}
+          </section>
+
+          {review ? (
+            <SectionCard title="ของเสียเดือนนี้แยกตามสาเหตุ" subtitle={`รวม ${formatCurrency(review.thisMonth.value)} เฉพาะที่อนุมัติแล้ว`}>
+              <CompactTable
+                rows={review.byReason}
+                rowKey={(row) => row.reason}
+                emptyMessage="ยังไม่มีของเสียที่อนุมัติในเดือนนี้"
+                columns={[
+                  { key: 'reason', header: 'สาเหตุ', render: (row) => <span className="font-medium">{WASTE_REASON_LABEL[row.reason]}</span> },
+                  { key: 'count', header: 'ครั้ง', isNumber: true, render: (row) => formatNumber(row.count) },
+                  { key: 'value', header: 'มูลค่า', isNumber: true, render: (row) => <b>{formatCurrency(row.value)}</b> },
+                ]}
+              />
+            </SectionCard>
+          ) : null}
+        </div>
+        <div className="hidden xl:block">{detail}</div>
+      </div>
+
       <div className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-text-primary">รายการของเสีย</h2>
+        <h2 className="px-1 text-base font-bold text-text-primary">รายการทั้งหมด</h2>
         <div className="flex flex-wrap items-end gap-4">
           <div className="max-w-xs">
             <Select
@@ -258,6 +286,10 @@ export function WastePage() {
         onConfirm={() => void handleApprove()}
         onCancel={() => setApprovingId(null)}
       />
+
+      <Modal isOpen={Boolean(viewing)} onClose={() => setViewing(null)} title={viewing ? `${nameOf(viewing.ingredientId)} ${viewing.code}` : ''}>
+        {viewing ? <WastePicture waste={viewing} name={nameOf(viewing.ingredientId)} /> : null}
+      </Modal>
 
       <Modal isOpen={Boolean(rejectingId)} onClose={() => setRejectingId(null)} title="ปฏิเสธของเสีย">
         <div className="flex flex-col gap-4">

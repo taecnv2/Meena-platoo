@@ -8,6 +8,7 @@ import { HelpChat } from '@/features/help/HelpChat'
 import { openHelpChat } from '@/features/help/openHelpChat'
 import { useAuth } from '@/features/auth/AuthContext'
 import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, findNavItemForPath, hasNavPermission } from '@/constants/nav'
+import { usePendingCounts } from '@/hooks/usePendingCounts'
 import { PERMISSIONS } from '@/constants/permissions'
 import { cn } from '@/utils/cn'
 
@@ -41,6 +42,7 @@ function UserInitial({ username }: { username?: string }) {
 function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () => void; onOpenSearch: () => void }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const pendingCounts = usePendingCounts()
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(readCollapsedGroups)
 
   const toggleGroup = (label: string) => {
@@ -118,7 +120,15 @@ function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () => void;
                     {items.map((item) => (
                       <NavLink key={item.path} to={item.path} end className={navLinkClass} onClick={onNavigate}>
                         <item.icon className="size-4 shrink-0" />
-                        {item.label}
+                        <span className="flex-1">{item.label}</span>
+                        {pendingCounts[item.path] > 0 ? (
+                          <span
+                            className="num rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
+                            aria-label={`รออนุมัติ ${pendingCounts[item.path]} รายการ`}
+                          >
+                            {pendingCounts[item.path]}
+                          </span>
+                        ) : null}
                       </NavLink>
                     ))}
                   </div>
@@ -250,7 +260,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col gap-4 print:block">
-        <header className="glass mx-3 mt-3 flex min-h-16 shrink-0 items-center justify-between gap-3 rounded-2xl px-3 sm:px-5 lg:m-0 print:hidden">
+        <header className="glass relative z-30 mx-3 mt-3 flex min-h-16 shrink-0 items-center justify-between gap-3 rounded-2xl px-3 sm:px-5 lg:m-0 print:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"

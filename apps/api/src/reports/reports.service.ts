@@ -16,6 +16,7 @@ import {
 } from '../requisitions/schemas/requisition.schema';
 import {
   IN_MOVEMENT_TYPES,
+  type MovementType,
   OUT_MOVEMENT_TYPES,
   StockMovement,
   StockMovementDocument,
@@ -29,6 +30,7 @@ import {
   ZoneStockDocument,
 } from '../inventory/schemas/zone-stock.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
+import { resolveStockStatus } from '../common/utils/stock-status.util';
 import { Waste, WasteDocument } from '../waste/schemas/waste.schema';
 import { Zone, ZoneDocument } from '../zones/schemas/zone.schema';
 
@@ -61,9 +63,9 @@ interface DateRange {
 export interface ZoneReportRow {
   zoneId: string;
   zoneName: string;
-  stockQuantity: number;
+  /** Different ingredients in stock. Quantities are never summed: ขวด + กก. means nothing. */
+  itemCount: number;
   stockValue: number;
-  usageQuantity: number;
   usageValue: number;
   transfersIn: number;
   transfersOut: number;
@@ -106,6 +108,8 @@ export interface PurchaseReportSupplierRow {
 export interface PurchaseReportIngredientRow {
   ingredientId: string;
   ingredientName: string;
+  /** Thai base-unit name for `quantity`. */
+  unit: string;
   quantity: number;
   value: number;
 }
@@ -123,20 +127,22 @@ export interface PurchaseReport {
 
 export interface WasteReportReasonRow {
   reason: string;
-  quantity: number;
+  count: number;
   value: number;
 }
 
 export interface WasteReportZoneRow {
   zoneId: string;
   zoneName: string;
-  quantity: number;
+  count: number;
   value: number;
 }
 
 export interface WasteReportIngredientRow {
   ingredientId: string;
   ingredientName: string;
+  /** Thai base-unit name for `quantity`. */
+  unit: string;
   quantity: number;
   value: number;
 }
@@ -144,7 +150,7 @@ export interface WasteReportIngredientRow {
 export interface WasteReport {
   totals: {
     numberOfRecords: number;
-    totalQuantity: number;
+    ingredientCount: number;
     totalValue: number;
     pendingCount: number;
   };
@@ -173,6 +179,25 @@ export interface CostReport {
   byMovementType: Array<{ movementType: string; cost: number }>;
   trend: Array<{ date: string; cost: number }>;
 }
+
+/** Goods used or sold; a cancelled sales day is subtracted again (SIGNED_USAGE_COST). */
+const USAGE_MOVEMENT_TYPES: MovementType[] = [
+  'STOCK_OUT',
+  'AUTO_DEDUCTION',
+  'AUTO_DEDUCTION_CANCEL',
+];
+const COST_MOVEMENT_TYPES: MovementType[] = [
+  ...USAGE_MOVEMENT_TYPES,
+  'WASTE',
+  'ADJUSTMENT_OUT',
+];
+const IS_CANCEL = { $eq: ['$movementType', 'AUTO_DEDUCTION_CANCEL'] };
+const SIGNED_USAGE_COST = {
+  $cond: [IS_CANCEL, { $multiply: ['$totalCost', -1] }, '$totalCost'],
+};
+const USAGE_TYPE_LABEL = {
+  $cond: [IS_CANCEL, 'AUTO_DEDUCTION', '$movementType'],
+};
 
 @Injectable()
 export class ReportsService {
@@ -215,7 +240,7 @@ export class ReportsService {
     ] = await Promise.all([
       this.zoneStockModel.aggregate<{
         _id: Types.ObjectId;
-        quantity: number;
+        itemCount: number;
         value: number;
       }>([
         {
@@ -230,7 +255,7 @@ export class ReportsService {
         {
           $group: {
             _id: '$zoneId',
-            quantity: { $sum: '$quantity' },
+            itemCount: { $sum: { $cond: [{ $gt: ['$quantity', 0] }, 1, 0] } },
             value: {
               $sum: { $multiply: ['$quantity', '$ingredient.defaultCost'] },
             },
@@ -239,20 +264,18 @@ export class ReportsService {
       ]),
       this.stockMovementModel.aggregate<{
         _id: Types.ObjectId;
-        quantity: number;
         value: number;
       }>([
         {
           $match: {
-            movementType: 'STOCK_OUT',
+            movementType: { $in: USAGE_MOVEMENT_TYPES },
             createdAt: { $gte: range.from, $lte: range.to },
           },
         },
         {
           $group: {
             _id: '$zoneId',
-            quantity: { $sum: '$quantity' },
-            value: { $sum: '$totalCost' },
+            value: { $sum: SIGNED_USAGE_COST },
           },
         },
       ]),
@@ -314,9 +337,8 @@ export class ReportsService {
       return {
         zoneId: id,
         zoneName: zone.name,
-        stockQuantity: round2(stock?.quantity ?? 0),
+        itemCount: stock?.itemCount ?? 0,
         stockValue: round2(stock?.value ?? 0),
-        usageQuantity: round2(usage?.quantity ?? 0),
         usageValue: round2(usage?.value ?? 0),
         transfersIn: transfersInMap.get(id) ?? 0,
         transfersOut: transfersOutMap.get(id) ?? 0,
@@ -444,12 +466,15 @@ export class ReportsService {
     ]);
 
     const [ingredients, zones, users] = await Promise.all([
-      this.ingredientModel.find().select('name').lean(),
+      this.findIngredientsWithUnit(),
       this.zoneModel.find().select('name').lean(),
       this.userModel.find().select('username').lean(),
     ]);
     const ingredientNames = new Map(
       ingredients.map((i) => [i._id.toString(), i.name]),
+    );
+    const unitNames = new Map(
+      ingredients.map((i) => [i._id.toString(), i.baseUnitId?.name ?? '-']),
     );
     const zoneNames = new Map(zones.map((z) => [z._id.toString(), z.name]));
     const userNames = new Map(users.map((u) => [u._id.toString(), u.username]));
@@ -474,6 +499,7 @@ export class ReportsService {
       topRequestedIngredients: facetResult.byIngredient.map((row) => ({
         ingredientId: row._id.toString(),
         ingredientName: ingredientNames.get(row._id.toString()) ?? '-',
+        unit: unitNames.get(row._id.toString()) ?? '-',
         quantity: round2(row.quantity),
         value: round2(row.value),
       })),
@@ -601,12 +627,10 @@ export class ReportsService {
       const movementIn = movementInMap.get(id);
       const movementOut = movementOutMap.get(id);
       const totalQuantity = round2(stock?.quantity ?? 0);
-      const stockStatus: InventoryReportRow['stockStatus'] =
-        totalQuantity <= 0
-          ? 'OUT_OF_STOCK'
-          : totalQuantity < ingredient.minimumStock
-            ? 'LOW_STOCK'
-            : 'NORMAL';
+      const stockStatus = resolveStockStatus(
+        totalQuantity,
+        ingredient.minimumStock,
+      );
       return {
         ingredientId: id,
         ingredientName: ingredient.name,
@@ -758,12 +782,15 @@ export class ReportsService {
           },
           { $sort: { _id: 1 } },
         ]),
-        this.ingredientModel.find().select('name').lean(),
+        this.findIngredientsWithUnit(),
         this.supplierModel.find().select('name').lean(),
       ]);
 
     const ingredientNames = new Map(
       ingredients.map((i) => [i._id.toString(), i.name]),
+    );
+    const unitNames = new Map(
+      ingredients.map((i) => [i._id.toString(), i.baseUnitId?.name ?? '-']),
     );
     const supplierNames = new Map(
       suppliers.map((s) => [s._id.toString(), s.name]),
@@ -788,6 +815,7 @@ export class ReportsService {
       byIngredient: facetResult.byIngredient.map((row) => ({
         ingredientId: row._id.toString(),
         ingredientName: ingredientNames.get(row._id.toString()) ?? '-',
+        unit: unitNames.get(row._id.toString()) ?? '-',
         quantity: round2(row.quantity),
         value: round2(row.value),
       })),
@@ -823,13 +851,13 @@ export class ReportsService {
         this.wasteModel.aggregate<{
           totals: Array<{
             numberOfRecords: number;
-            totalQuantity: number;
+            ingredientIds: Types.ObjectId[];
             totalValue: number;
           }>;
-          byReason: Array<{ _id: string; quantity: number; value: number }>;
+          byReason: Array<{ _id: string; count: number; value: number }>;
           byZone: Array<{
             _id: Types.ObjectId;
-            quantity: number;
+            count: number;
             value: number;
           }>;
           byIngredient: Array<{
@@ -847,7 +875,7 @@ export class ReportsService {
                   $group: {
                     _id: null,
                     numberOfRecords: { $sum: 1 },
-                    totalQuantity: { $sum: '$quantity' },
+                    ingredientIds: { $addToSet: '$ingredientId' },
                     totalValue: {
                       $sum: { $multiply: ['$quantity', '$unitCost'] },
                     },
@@ -858,7 +886,7 @@ export class ReportsService {
                 {
                   $group: {
                     _id: '$reason',
-                    quantity: { $sum: '$quantity' },
+                    count: { $sum: 1 },
                     value: { $sum: { $multiply: ['$quantity', '$unitCost'] } },
                   },
                 },
@@ -867,7 +895,7 @@ export class ReportsService {
                 {
                   $group: {
                     _id: '$zoneId',
-                    quantity: { $sum: '$quantity' },
+                    count: { $sum: 1 },
                     value: { $sum: { $multiply: ['$quantity', '$unitCost'] } },
                   },
                 },
@@ -898,7 +926,7 @@ export class ReportsService {
           },
         ]),
         this.wasteModel.countDocuments(pendingMatch),
-        this.ingredientModel.find().select('name').lean(),
+        this.findIngredientsWithUnit(),
         this.zoneModel.find().select('name').lean(),
       ],
     );
@@ -906,34 +934,38 @@ export class ReportsService {
     const ingredientNames = new Map(
       ingredients.map((i) => [i._id.toString(), i.name]),
     );
+    const unitNames = new Map(
+      ingredients.map((i) => [i._id.toString(), i.baseUnitId?.name ?? '-']),
+    );
     const zoneNames = new Map(zones.map((z) => [z._id.toString(), z.name]));
     const totals = facetResult.totals[0] ?? {
       numberOfRecords: 0,
-      totalQuantity: 0,
+      ingredientIds: [],
       totalValue: 0,
     };
 
     return {
       totals: {
         numberOfRecords: totals.numberOfRecords,
-        totalQuantity: round2(totals.totalQuantity),
+        ingredientCount: totals.ingredientIds.length,
         totalValue: round2(totals.totalValue),
         pendingCount,
       },
       byReason: facetResult.byReason.map((row) => ({
         reason: row._id,
-        quantity: round2(row.quantity),
+        count: row.count,
         value: round2(row.value),
       })),
       byZone: facetResult.byZone.map((row) => ({
         zoneId: row._id.toString(),
         zoneName: zoneNames.get(row._id.toString()) ?? '-',
-        quantity: round2(row.quantity),
+        count: row.count,
         value: round2(row.value),
       })),
       byIngredient: facetResult.byIngredient.map((row) => ({
         ingredientId: row._id.toString(),
         ingredientName: ingredientNames.get(row._id.toString()) ?? '-',
+        unit: unitNames.get(row._id.toString()) ?? '-',
         quantity: round2(row.quantity),
         value: round2(row.value),
       })),
@@ -951,7 +983,7 @@ export class ReportsService {
   ): Promise<CostReport> {
     const range = this.resolveActivityRange(dateFrom, dateTo);
     const match: Record<string, unknown> = {
-      movementType: { $in: ['STOCK_OUT', 'WASTE', 'ADJUSTMENT_OUT'] },
+      movementType: { $in: COST_MOVEMENT_TYPES },
       createdAt: { $gte: range.from, $lte: range.to },
     };
     if (zoneId) {
@@ -969,20 +1001,28 @@ export class ReportsService {
         { $match: match },
         {
           $facet: {
-            total: [{ $group: { _id: null, total: { $sum: '$totalCost' } } }],
+            total: [
+              { $group: { _id: null, total: { $sum: SIGNED_USAGE_COST } } },
+            ],
             byIngredient: [
               {
-                $group: { _id: '$ingredientId', cost: { $sum: '$totalCost' } },
+                $group: {
+                  _id: '$ingredientId',
+                  cost: { $sum: SIGNED_USAGE_COST },
+                },
               },
               { $sort: { cost: -1 } },
               { $limit: 10 },
             ],
             byZone: [
-              { $group: { _id: '$zoneId', cost: { $sum: '$totalCost' } } },
+              { $group: { _id: '$zoneId', cost: { $sum: SIGNED_USAGE_COST } } },
             ],
             byMovementType: [
               {
-                $group: { _id: '$movementType', cost: { $sum: '$totalCost' } },
+                $group: {
+                  _id: USAGE_TYPE_LABEL,
+                  cost: { $sum: SIGNED_USAGE_COST },
+                },
               },
             ],
             trend: [
@@ -991,7 +1031,7 @@ export class ReportsService {
                   _id: {
                     $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
                   },
-                  cost: { $sum: '$totalCost' },
+                  cost: { $sum: SIGNED_USAGE_COST },
                 },
               },
               { $sort: { _id: 1 } },
@@ -999,7 +1039,7 @@ export class ReportsService {
           },
         },
       ]),
-      this.ingredientModel.find().select('name').lean(),
+      this.findIngredientsWithUnit(),
       this.zoneModel.find().select('name').lean(),
     ]);
 
@@ -1111,8 +1151,8 @@ export class ReportsService {
             { $group: { _id: null, total: { $sum: '$totalCost' } } },
           ],
           stockUsage: [
-            { $match: { movementType: 'STOCK_OUT' } },
-            { $group: { _id: null, total: { $sum: '$totalCost' } } },
+            { $match: { movementType: { $in: USAGE_MOVEMENT_TYPES } } },
+            { $group: { _id: null, total: { $sum: SIGNED_USAGE_COST } } },
           ],
           waste: [
             { $match: { movementType: 'WASTE' } },
@@ -1133,10 +1173,10 @@ export class ReportsService {
           cost: [
             {
               $match: {
-                movementType: { $in: ['STOCK_OUT', 'WASTE', 'ADJUSTMENT_OUT'] },
+                movementType: { $in: COST_MOVEMENT_TYPES },
               },
             },
-            { $group: { _id: null, total: { $sum: '$totalCost' } } },
+            { $group: { _id: null, total: { $sum: SIGNED_USAGE_COST } } },
           ],
           // Net change in stock value during the period (all IN types add, all OUT types
           // subtract). Deliberately built only from movements' own totalCost snapshots --
@@ -1201,6 +1241,15 @@ export class ReportsService {
       },
     ]);
     return result?.total ?? 0;
+  }
+
+  /** Names plus base units: a per-ingredient quantity means nothing without its unit. */
+  private findIngredientsWithUnit() {
+    return this.ingredientModel
+      .find()
+      .select('name baseUnitId')
+      .populate<{ baseUnitId: { name: string } | null }>('baseUnitId', 'name')
+      .lean();
   }
 
   private resolveActivityRange(dateFrom?: string, dateTo?: string): DateRange {

@@ -1,10 +1,10 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Plus, Trash2 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { purchasingApi } from '@/api/endpoints/purchasing'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { suppliersApi } from '@/api/endpoints/suppliers'
@@ -18,10 +18,15 @@ import { UnitSelect } from '@/components/UnitSelect'
 import { Card, CardBody } from '@/components/Card'
 import { useToast } from '@/components/Toast'
 import { formatCurrency } from '@/utils/format'
+import { today } from '@/utils/calendarDate'
 import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   supplierId: z.string().min(1, 'กรุณาเลือก Supplier'),
+  expectedOn: z
+    .string()
+    .optional()
+    .refine((value) => !value || value >= today(), 'เลือกวันนี้หรือวันหลังจากนี้'),
   remark: z.string().optional(),
   items: z
     .array(
@@ -42,6 +47,7 @@ const EMPTY_ITEM = { ingredientId: '', unitId: '', orderedQuantity: '' as unknow
 export function CreatePurchaseOrderPage() {
   const toast = useToast()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
 
   const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
@@ -57,10 +63,29 @@ export function CreatePurchaseOrderPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { supplierId: '', remark: '', items: [EMPTY_ITEM] },
+    defaultValues: { supplierId: '', expectedOn: '', remark: '', items: [EMPTY_ITEM] },
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
   const watchedItems = useWatch({ control, name: 'items' })
+
+  // Links from an ingredient or supplier page name what to order. The selects can only hold a
+  // value once their options are there, so this waits for both lists.
+  const isPrefilled = useRef(false)
+  useEffect(() => {
+    if (isPrefilled.current || !suppliers || !ingredients) {
+      return
+    }
+    isPrefilled.current = true
+    const supplierId = params.get('supplierId')
+    if (supplierId && suppliers.some((row) => row._id === supplierId)) {
+      setValue('supplierId', supplierId)
+    }
+    const ingredient = ingredientById.get(params.get('ingredientId') ?? '')
+    if (ingredient) {
+      setValue('items.0.ingredientId', ingredient._id)
+      setValue('items.0.unitId', ingredient.baseUnitId)
+    }
+  }, [suppliers, ingredients, ingredientById, params, setValue])
 
   const lineTotal = (index: number) => {
     const item = watchedItems?.[index]
@@ -72,6 +97,7 @@ export function CreatePurchaseOrderPage() {
     try {
       const purchaseOrder = await purchasingApi.create({
         supplierId: values.supplierId,
+        expectedOn: values.expectedOn || undefined,
         remark: values.remark,
         items: values.items.map((item) => ({
           ingredientId: item.ingredientId,
@@ -100,6 +126,14 @@ export function CreatePurchaseOrderPage() {
               options={(suppliers ?? []).map((s) => ({ value: s._id, label: s.name }))}
               error={errors.supplierId?.message}
               {...register('supplierId')}
+            />
+            <Input
+              label="วันนัดส่ง (ถ้ารู้)"
+              type="date"
+              min={today()}
+              hint="ใช้ดูว่าใบไหนเลยนัด และ Supplier ส่งตรงเวลาไหม"
+              error={errors.expectedOn?.message}
+              {...register('expectedOn')}
             />
 
             <div className="flex flex-col gap-3">

@@ -66,6 +66,22 @@ export class Ingredient {
   @Prop({ type: String, default: null, index: true })
   consignmentOwner!: string | null;
 
+  /** Who it is normally bought from; null = whoever it was last bought from. */
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Supplier', default: null })
+  preferredSupplierId!: Types.ObjectId | null;
+
+  /** Days between ordering and delivery. */
+  @Prop({ default: 1, min: 0 })
+  leadTimeDays!: number;
+
+  /** Fresh goods: record an expiry date on receipt and use the soonest first. */
+  @Prop({ default: false })
+  trackExpiry!: boolean;
+
+  /** Default days until expiry, counted from receipt. */
+  @Prop({ type: Number, default: null, min: 0 })
+  shelfLifeDays!: number | null;
+
   @Prop({ enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE', index: true })
   status!: 'ACTIVE' | 'INACTIVE';
 }

@@ -29,7 +29,17 @@ export class CreateWasteDto {
   @IsEnum(WASTE_REASONS)
   reason!: WasteReason;
 
+  /** The dated lot being thrown away, when reported from the expiry page. */
+  @IsOptional()
+  @IsMongoId()
+  stockLotId?: string;
+
   @IsOptional()
   @IsString()
   remark?: string;
+
+  /** The picture as a data URL; parseWastePhoto checks its size and content. */
+  @IsOptional()
+  @IsString()
+  photo?: string;
 }

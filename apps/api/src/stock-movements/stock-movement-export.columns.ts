@@ -17,7 +17,8 @@ const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
   ADJUSTMENT_IN: 'ปรับเพิ่ม',
   ADJUSTMENT_OUT: 'ปรับลด',
   WASTE: 'ของเสีย',
-  AUTO_DEDUCTION: 'หักอัตโนมัติ',
+  AUTO_DEDUCTION: 'ตัดตามยอดขาย',
+  AUTO_DEDUCTION_CANCEL: 'คืนจากยกเลิกยอดขาย',
   PRODUCTION_IN: 'ได้จากแปรรูป',
   PRODUCTION_OUT: 'ใช้แปรรูป',
   UNIT_CHANGE_IN: 'เปลี่ยนหน่วยหลัก (เพิ่ม)',
@@ -45,6 +46,7 @@ type MovementWithTimestamp = StockMovement & { createdAt: Date };
 export function buildStockMovementExportColumns(
   ingredientMap: Map<string, string>,
   zoneMap: Map<string, string>,
+  userMap: Map<string, string>,
 ): Array<ExportColumn<MovementWithTimestamp>> {
   return [
     {
@@ -88,6 +90,11 @@ export function buildStockMovementExportColumns(
       key: 'reason',
       header: 'เหตุผล/หมายเหตุ',
       value: (row) => reasonLabel(row.reason) ?? row.remark ?? '-',
+    },
+    {
+      key: 'performedBy',
+      header: 'ผู้ทำรายการ',
+      value: (row) => userMap.get(row.performedBy.toString()) ?? '-',
     },
   ];
 }

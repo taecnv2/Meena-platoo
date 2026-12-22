@@ -5,11 +5,10 @@ import { purchasingApi } from '@/api/endpoints/purchasing'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { suppliersApi } from '@/api/endpoints/suppliers'
 import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
-import { Select } from '@/components/Select'
+import { LinkButton } from '@/components/LinkButton'
 import { Badge } from '@/components/Badge'
 import { Card, CardBody, CardHeader } from '@/components/Card'
 import { Modal } from '@/components/Modal'
@@ -18,11 +17,13 @@ import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
 import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
-import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { PERMISSIONS } from '@/constants/permissions'
-import { WAREHOUSE_ZONE_CODE } from '@/constants/zones'
-import { PURCHASE_ORDER_STATUS_COLOR, PURCHASE_ORDER_STATUS_LABEL } from '@/constants/labels'
+import { PURCHASE_ORDER_STATUS_COLOR, purchaseOrderBadgeLabel } from '@/constants/labels'
 import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
+import { useUserNames } from '@/hooks/useUserNames'
+import { SupplierLink, IngredientLink } from '@/components/DetailLink'
+import { RescheduleModal } from './components/RescheduleModal'
+import { describeDueDate, orderTotal } from './components/orderFigures'
 import type { PurchaseOrderItem } from '@/types/entities'
 
 export function PurchaseOrderDetailPage() {
@@ -31,6 +32,7 @@ export function PurchaseOrderDetailPage() {
   const queryClient = useQueryClient()
   const toast = useToast()
 
+  const userNames = useUserNames()
   const canCreate = usePermission(PERMISSIONS.PURCHASING_CREATE)
   const canApprove = usePermission(PERMISSIONS.PURCHASING_APPROVE)
   const canReceive = usePermission(PERMISSIONS.PURCHASING_RECEIVE)
@@ -39,10 +41,9 @@ export function PurchaseOrderDetailPage() {
   const [rejectionReason, setRejectionReason] = useState('')
   const [isConfirmingSubmit, setIsConfirmingSubmit] = useState(false)
   const [isConfirmingApprove, setIsConfirmingApprove] = useState(false)
-  const [isReceiving, setIsReceiving] = useState(false)
-  const [receiveZoneId, setReceiveZoneId] = useState('')
-  const [invoiceNo, setInvoiceNo] = useState('')
+  const [isClosingShortage, setIsClosingShortage] = useState(false)
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
+  const [isRescheduling, setIsRescheduling] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
 
   const { data: purchaseOrder, isLoading, error: loadError, refetch } = useQuery({
@@ -53,25 +54,11 @@ export function PurchaseOrderDetailPage() {
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const accessibleZoneIds = useAccessibleZoneIds()
 
   const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
   const supplierMap = useMemo(() => new Map((suppliers ?? []).map((s) => [s._id, s.name])), [suppliers])
   const unitById = useMemo(() => new Map((units ?? []).map((u) => [u._id, u])), [units])
   const unitByCode = useMemo(() => new Map((units ?? []).map((u) => [u.code, u])), [units])
-
-  // Supplier goods may only land in the WAREHOUSE or a zone flagged allowReceiving that this user can access.
-  const receivingZones = useMemo(
-    () =>
-      (zones ?? []).filter(
-        (zone) =>
-          zone.status === 'ACTIVE' &&
-          (zone.code === WAREHOUSE_ZONE_CODE || zone.allowReceiving) &&
-          (!accessibleZoneIds || accessibleZoneIds.includes(zone._id)),
-      ),
-    [zones, accessibleZoneIds],
-  )
 
   /** Display name of the unit a PO line was ordered in (ลัง, กก. ...), falling back to the stored code. */
   const lineUnitName = (item: PurchaseOrderItem) =>
@@ -89,7 +76,7 @@ export function PurchaseOrderDetailPage() {
   const invalidate = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['purchasing'] }),
-      queryClient.invalidateQueries({ queryKey: ['inventory', 'balances'] }),
+      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
     ])
 
   const handleSubmitOrder = async () => {
@@ -138,37 +125,14 @@ export function PurchaseOrderDetailPage() {
     }
   }
 
-  // Default to the PO's delivery zone (WAREHOUSE) when the user may receive there, else the first allowed zone.
-  const defaultReceiveZoneId = receivingZones.some((zone) => zone._id === purchaseOrder?.deliveryZoneId)
-    ? (purchaseOrder?.deliveryZoneId ?? '')
-    : (receivingZones[0]?._id ?? '')
-  const selectedReceiveZoneId = receivingZones.some((zone) => zone._id === receiveZoneId) ? receiveZoneId : defaultReceiveZoneId
-
-  const openReceive = () => {
-    setReceiveZoneId('')
-    setInvoiceNo('')
-    setIsReceiving(true)
-  }
-
-  const handleReceive = async () => {
-    if (!purchaseOrder || !selectedReceiveZoneId) return
-    const items = purchaseOrder.items
-      .filter((item) => item.receivedQuantity < item.orderedQuantity)
-      .map((item) => ({ ingredientId: item.ingredientId }))
-    if (items.length === 0) {
-      toast.show('info', 'ไม่มีรายการที่ต้องรับเพิ่ม')
-      return
-    }
+  const handleCloseShortage = async () => {
+    if (!purchaseOrder) return
     setIsMutating(true)
     try {
-      await purchasingApi.receive(purchaseOrder._id, {
-        items,
-        zoneId: selectedReceiveZoneId,
-        invoiceNo: invoiceNo.trim() || undefined,
-      })
-      toast.show('success', 'รับสินค้าตามใบสั่งซื้อสำเร็จ')
+      await purchasingApi.closeShortage(purchaseOrder._id)
+      toast.show('success', 'ปิดยอดส่วนที่ขาดแล้ว ใบสั่งซื้อเสร็จสมบูรณ์')
       await invalidate()
-      setIsReceiving(false)
+      setIsClosingShortage(false)
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     } finally {
@@ -211,10 +175,15 @@ export function PurchaseOrderDetailPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-text-primary">{purchaseOrder.code}</h1>
-            <Badge color={PURCHASE_ORDER_STATUS_COLOR[purchaseOrder.status]}>{PURCHASE_ORDER_STATUS_LABEL[purchaseOrder.status]}</Badge>
+            <Badge color={PURCHASE_ORDER_STATUS_COLOR[purchaseOrder.status]}>{purchaseOrderBadgeLabel(purchaseOrder)}</Badge>
           </div>
           <p className="text-sm text-text-secondary">
-            {supplierMap.get(purchaseOrder.supplierId) ?? '-'} · {formatDateTime(purchaseOrder.createdAt)}
+            <SupplierLink id={purchaseOrder.supplierId}>{supplierMap.get(purchaseOrder.supplierId) ?? '-'}</SupplierLink> ·{' '}
+            {describeDueDate(purchaseOrder)} · {formatCurrency(orderTotal(purchaseOrder))}
+          </p>
+          <p className="text-sm text-text-secondary">
+            สั่งโดย {userNames.get(purchaseOrder.createdBy) ?? '-'} {formatDateTime(purchaseOrder.createdAt)}
+            {purchaseOrder.approvedBy ? ` · อนุมัติโดย ${userNames.get(purchaseOrder.approvedBy) ?? '-'}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -230,7 +199,17 @@ export function PurchaseOrderDetailPage() {
             </Button>
           ) : null}
           {canReceive && ['APPROVED', 'PARTIALLY_RECEIVED'].includes(purchaseOrder.status) ? (
-            <Button onClick={openReceive}>รับสินค้า</Button>
+            <LinkButton to={`/purchasing/${purchaseOrder._id}/receive`}>รับสินค้า</LinkButton>
+          ) : null}
+          {canReceive && purchaseOrder.status === 'PARTIALLY_RECEIVED' ? (
+            <Button variant="secondary" onClick={() => setIsClosingShortage(true)}>
+              ปิดยอดส่วนที่ขาด
+            </Button>
+          ) : null}
+          {canCreate && !['RECEIVED', 'REJECTED', 'CANCELLED'].includes(purchaseOrder.status) ? (
+            <Button variant="secondary" onClick={() => setIsRescheduling(true)}>
+              {purchaseOrder.expectedOn ? 'เลื่อนวันนัดส่ง' : 'ตั้งวันนัดส่ง'}
+            </Button>
           ) : null}
           {canCreate && ['DRAFT', 'PENDING'].includes(purchaseOrder.status) ? (
             <Button variant="danger" onClick={() => setIsConfirmingCancel(true)}>
@@ -246,6 +225,14 @@ export function PurchaseOrderDetailPage() {
       {purchaseOrder.status === 'REJECTED' && purchaseOrder.rejectionReason ? (
         <Card>
           <CardBody className="text-sm text-danger">เหตุผลที่ปฏิเสธ: {purchaseOrder.rejectionReason}</CardBody>
+        </Card>
+      ) : null}
+
+      {purchaseOrder.shortageClosedAt ? (
+        <Card>
+          <CardBody className="text-sm text-text-secondary">
+            ปิดยอดส่วนที่ขาดเมื่อ {formatDateTime(purchaseOrder.shortageClosedAt)} ของที่ยังไม่ได้รับจะไม่ส่งเพิ่มแล้ว
+          </CardBody>
         </Card>
       ) : null}
 
@@ -268,7 +255,9 @@ export function PurchaseOrderDetailPage() {
             <tbody className="divide-y divide-border">
               {purchaseOrder.items.map((item) => (
                 <tr key={item.ingredientId}>
-                  <td className="py-2" data-label="วัตถุดิบ">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
+                  <td className="py-2" data-label="วัตถุดิบ">
+                    <IngredientLink id={item.ingredientId}>{ingredientById.get(item.ingredientId)?.name ?? '-'}</IngredientLink>
+                  </td>
                   <td className="py-2" data-label="หน่วยที่สั่ง">
                     <div className="flex flex-col">
                       <span>{lineUnitName(item)}</span>
@@ -306,56 +295,15 @@ export function PurchaseOrderDetailPage() {
         onCancel={() => setIsConfirmingApprove(false)}
       />
 
-      <Modal
-        isOpen={isReceiving}
-        onClose={() => setIsReceiving(false)}
-        title="รับสินค้าตามใบสั่งซื้อ"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setIsReceiving(false)} disabled={isMutating}>
-              ยกเลิก
-            </Button>
-            <Button onClick={() => void handleReceive()} isLoading={isMutating} disabled={!selectedReceiveZoneId}>
-              ยืนยันการรับสินค้า
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-text-secondary">
-            รับสินค้าให้ครบตามจำนวนที่ยังไม่ได้รับของใบสั่งซื้อ {purchaseOrder.code}
-          </p>
-          <ul className="flex flex-col gap-1 rounded-lg bg-slate-50 px-3 py-2 text-sm">
-            {purchaseOrder.items
-              .filter((item) => item.receivedQuantity < item.orderedQuantity)
-              .map((item) => (
-                <li key={item.ingredientId} className="flex justify-between gap-3">
-                  <span>{ingredientById.get(item.ingredientId)?.name ?? '-'}</span>
-                  <span className="font-medium">
-                    {formatQuantity(item.orderedQuantity - item.receivedQuantity, lineUnitName(item))}
-                  </span>
-                </li>
-              ))}
-          </ul>
-          {receivingZones.length > 0 ? (
-            <Select
-              label="รับเข้าโซน"
-              id="receive-zone"
-              options={receivingZones.map((zone) => ({ value: zone._id, label: zone.name }))}
-              value={selectedReceiveZoneId}
-              onChange={(event) => setReceiveZoneId(event.target.value)}
-            />
-          ) : (
-            <p className="text-sm text-danger">คุณไม่มีสิทธิ์ในโซนที่รับสินค้าได้ กรุณาติดต่อผู้ดูแลระบบ</p>
-          )}
-          <Input
-            label="เลขที่บิล/ใบส่งของ (ถ้ามี)"
-            id="receive-invoice-no"
-            value={invoiceNo}
-            onChange={(event) => setInvoiceNo(event.target.value)}
-          />
-        </div>
-      </Modal>
+      <ConfirmDialog
+        isOpen={isClosingShortage}
+        title="ปิดยอดส่วนที่ขาด"
+        message={`ใบสั่งซื้อ ${purchaseOrder.code} จะเสร็จสมบูรณ์โดยไม่รับส่วนที่เหลือ และรับเพิ่มภายหลังไม่ได้ สต๊อกไม่เปลี่ยน`}
+        confirmLabel="ปิดยอดส่วนที่ขาด"
+        isLoading={isMutating}
+        onConfirm={() => void handleCloseShortage()}
+        onCancel={() => setIsClosingShortage(false)}
+      />
 
       <ConfirmDialog
         isOpen={isConfirmingCancel}
@@ -367,6 +315,8 @@ export function PurchaseOrderDetailPage() {
         onConfirm={() => void handleCancel()}
         onCancel={() => setIsConfirmingCancel(false)}
       />
+
+      {isRescheduling ? <RescheduleModal order={purchaseOrder} onClose={() => setIsRescheduling(false)} /> : null}
 
       <Modal isOpen={isRejecting} onClose={() => setIsRejecting(false)} title="ปฏิเสธใบสั่งซื้อ">
         <div className="flex flex-col gap-4">

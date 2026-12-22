@@ -11,6 +11,7 @@ import { StockCount } from '../stock-counts/schemas/stock-count.schema';
 import { Transfer } from '../transfers/schemas/transfer.schema';
 import { Unit } from '../units/schemas/unit.schema';
 import { Waste } from '../waste/schemas/waste.schema';
+import { StockLotsService } from './stock-lots.service';
 import { ZonesService } from '../zones/zones.service';
 import { BaseUnitChangeService } from './base-unit-change.service';
 import { InventoryService } from './inventory.service';
@@ -72,6 +73,8 @@ describe('BaseUnitChangeService', () => {
   };
   let auditLogsService: { log: jest.Mock };
 
+  const stockLotsService = { scale: jest.fn().mockResolvedValue(undefined) };
+
   beforeEach(async () => {
     balances = [
       { zoneId: warehouseZone, quantity: 5 },
@@ -132,6 +135,7 @@ describe('BaseUnitChangeService', () => {
           },
         },
         { provide: AuditLogsService, useValue: auditLogsService },
+        { provide: StockLotsService, useValue: stockLotsService },
       ],
     }).compile();
     service = module.get(BaseUnitChangeService);
