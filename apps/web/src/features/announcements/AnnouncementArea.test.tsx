@@ -9,6 +9,7 @@ import type { Announcement } from './announcements'
 const mocks = vi.hoisted(() => ({
   state: vi.fn(),
   markRead: vi.fn(),
+  hasNewVersion: false,
   user: { id: 'u1', isSuperScope: false, permissions: ['requisition.create'] },
   items: [] as Announcement[],
 }))
@@ -16,6 +17,7 @@ vi.mock('@/api/endpoints/announcements', () => ({
   announcementsApi: { state: mocks.state, markRead: mocks.markRead },
 }))
 vi.mock('@/features/auth/AuthContext', () => ({ useAuth: () => ({ user: mocks.user }) }))
+vi.mock('./useNewVersion', () => ({ useNewVersion: () => mocks.hasNewVersion }))
 vi.mock('./announcements', () => ({
   get ANNOUNCEMENTS() {
     return mocks.items
@@ -68,6 +70,7 @@ const expectNothingShown = () => {
 
 beforeEach(() => {
   client = new QueryClient()
+  mocks.hasNewVersion = false
   mocks.user.permissions = ['requisition.create']
   mocks.state.mockReset().mockResolvedValue({ readIds: [], accountCreatedAt: '2026-12-01T00:00:00.000Z' })
   mocks.markRead.mockReset().mockResolvedValue(undefined)
@@ -174,4 +177,24 @@ it('hides the action the user may not open', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'ดู' }))
   expect(screen.queryByRole('button', { name: 'ลองใช้เลย' })).toBeNull()
   expect(screen.getByRole('button', { name: 'รับทราบ' })).toBeTruthy()
+})
+
+it('a new version replaces the announcement bar', async () => {
+  mocks.hasNewVersion = true
+  draw([repeat])
+  await waitFor(() => expect(mocks.state).toHaveBeenCalled())
+  await settle()
+  expect(screen.getByRole('status').textContent).toContain('ระบบมีเวอร์ชันใหม่')
+  expect(screen.getByRole('button', { name: 'โหลดใหม่' })).toBeTruthy()
+  expect(screen.queryByText(repeat.title)).toBeNull()
+})
+
+it('a new version is shown when there is nothing to announce, and leaves a change open', async () => {
+  mocks.hasNewVersion = true
+  draw([])
+  expect(await screen.findByText('ระบบมีเวอร์ชันใหม่')).toBeTruthy()
+  cleanup()
+  client = new QueryClient()
+  draw([count])
+  expect((await screen.findByRole('dialog')).textContent).toContain(count.title)
 })

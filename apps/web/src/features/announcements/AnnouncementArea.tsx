@@ -1,19 +1,51 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Sparkles, X } from 'lucide-react'
+import { ChevronRight, RefreshCw, Sparkles, X } from 'lucide-react'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Modal } from '@/components/Modal'
 import { canOpenPath } from '@/constants/nav'
 import { useAuth } from '@/features/auth/AuthContext'
+import { cn } from '@/utils/cn'
 import { AnnouncementDetails } from './AnnouncementDetails'
 import type { Announcement } from './announcements'
 import { useAnnouncements } from './useAnnouncements'
+import { useNewVersion } from './useNewVersion'
+
+const BAR =
+  'mx-3 flex min-h-14 shrink-0 items-center gap-2.5 rounded-2xl border border-blue-300 bg-primary-light py-1.5 pl-3 text-blue-900 lg:mx-0 print:hidden'
 
 const headline = (items: Announcement[]) => (items.length === 1 ? items[0].title : `มีอะไรใหม่ ${items.length} เรื่อง`)
 
-/** Unread announcements: a bar under the header, or a dialog when a way of working changed. */
+/** Under the header: the notice of a new version, or else what is new in this one. */
 export default function AnnouncementArea() {
+  const isOutdated = useNewVersion()
+  return (
+    <>
+      {isOutdated ? <NewVersionBar /> : null}
+      <UnreadAnnouncements isBarHidden={isOutdated} />
+    </>
+  )
+}
+
+/** Never reloads by itself: whatever the user has typed would be lost. */
+function NewVersionBar() {
+  return (
+    <div role="status" className={cn(BAR, 'pr-1.5')}>
+      <RefreshCw className="size-5 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="font-semibold">ระบบมีเวอร์ชันใหม่</p>
+        <p>บันทึกงานที่ทำค้างไว้ก่อน</p>
+      </div>
+      <Button type="button" variant="secondary" className="px-3 text-primary" onClick={() => window.location.reload()}>
+        โหลดใหม่
+      </Button>
+    </div>
+  )
+}
+
+/** Unread announcements: a bar, or a dialog when a way of working changed. */
+function UnreadAnnouncements({ isBarHidden }: { isBarHidden: boolean }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { presentation, acknowledge } = useAnnouncements()
@@ -40,11 +72,8 @@ export default function AnnouncementArea() {
 
   return (
     <>
-      {presentation.kind === 'bar' ? (
-        <div
-          role="status"
-          className="mx-3 flex min-h-14 shrink-0 items-center gap-2.5 rounded-2xl border border-blue-300 bg-primary-light py-1.5 pl-3 pr-1 text-blue-900 lg:mx-0 print:hidden"
-        >
+      {presentation.kind === 'bar' && !isBarHidden ? (
+        <div role="status" className={cn(BAR, 'pr-1')}>
           <Sparkles className="size-5 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1 text-sm font-semibold">{headline(items)}</p>
           <Button type="button" variant="secondary" className="px-3 text-primary" onClick={() => setIsOpen(true)}>

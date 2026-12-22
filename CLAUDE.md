@@ -56,6 +56,7 @@ Both apps:
 
 - Refactors change no behavior, response or look. A bug fix is its own commit, with a test that failed first.
 - Look in `common/` (api) or `components/`, `hooks/`, `utils/` (web) before writing a helper. Extract on the third copy, not the first, and prefer small typed helpers to generic frameworks.
+- A change users will notice adds an entry to `apps/web/src/features/announcements/announcements.ts` in the same pull request (kind `changed` when an existing way of working changes), dated the day it goes live; behind-the-scenes work does not. Never change an id that has reached prod.
 - A performance change comes with a before/after number from `npm run bench` or `npm run check:bundle`.
 
 ## Where things are

@@ -87,6 +87,7 @@ describe('searchArticles', () => {
     ['ของหายไปไหน ใช้เกินสูตรไหม', 'usage-variance'],
     ['สแกนบาร์โค้ดยังไง', 'scan-barcode'],
     ['ส่งสรุปเข้าไลน์', 'line-summary'],
+    ['ระบบอัปเดตอะไรใหม่บ้าง', 'whats-new'],
   ])('"%s" → %s', (question, expectedId) => {
     const [best] = searchArticles(question, HELP_ARTICLES);
     expect(best?.article.id).toBe(expectedId);
