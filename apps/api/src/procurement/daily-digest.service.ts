@@ -4,10 +4,11 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Types } from 'mongoose';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import { businessDate, businessHour } from '../common/utils/business-date.util';
+import { joinNames } from '../common/utils/name-list.util';
+import { DailyJobsService } from '../daily-jobs/daily-jobs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import type { Ingredient } from '../ingredients/schemas/ingredient.schema';
 import {
@@ -16,7 +17,6 @@ import {
 } from '../inventory/stock-expiry.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProcurementService } from './procurement.service';
-import { DailyJob, type DailyJobDocument } from './schemas/daily-job.schema';
 
 const SEND_FROM_HOUR = 7;
 const CHECK_EVERY_MS = 15 * 60 * 1000;
@@ -34,8 +34,7 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
   private timers: NodeJS.Timeout[] = [];
 
   constructor(
-    @InjectModel(DailyJob.name)
-    private readonly dailyJobModel: Model<DailyJobDocument>,
+    private readonly dailyJobsService: DailyJobsService,
     private readonly stockExpiryService: StockExpiryService,
     private readonly procurementService: ProcurementService,
     private readonly ingredientsService: IngredientsService,
@@ -59,7 +58,7 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     try {
-      if (!(await this.claim(`digest:${businessDate(now)}`))) {
+      if (!(await this.dailyJobsService.claim(`digest:${businessDate(now)}`))) {
         return;
       }
       const ingredients = (await this.ingredientsService.findAll()) as Array<
@@ -75,22 +74,6 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
         'Failed to send the morning notifications',
         error instanceof Error ? error.stack : undefined,
       );
-    }
-  }
-
-  private async claim(key: string): Promise<boolean> {
-    // Cheap check first; the unique index settles a race between two processes.
-    if (await this.dailyJobModel.exists({ key })) {
-      return false;
-    }
-    try {
-      await this.dailyJobModel.create({ key });
-      return true;
-    } catch (error) {
-      if ((error as { code?: number }).code === 11000) {
-        return false;
-      }
-      throw error;
     }
   }
 
@@ -147,10 +130,8 @@ function list(
   rows: Array<{ ingredientId: string }>,
   names: Map<string, string>,
 ): string {
-  const unique = [
-    ...new Set(rows.map((row) => names.get(row.ingredientId) ?? '')),
-  ].filter(Boolean);
-  const rest = unique.length - NAMES_IN_MESSAGE;
-  const shown = unique.slice(0, NAMES_IN_MESSAGE).join(', ');
-  return rest > 0 ? `${shown} และอีก ${rest} รายการ` : shown;
+  return joinNames(
+    rows.map((row) => names.get(row.ingredientId) ?? ''),
+    NAMES_IN_MESSAGE,
+  );
 }

@@ -109,7 +109,7 @@ export function ConsignmentReportPage() {
             <Link to="/inventory/stock-out" className="font-medium underline">
               จ่ายสินค้า
             </Link>{' '}
-            เลือกเหตุผล "ขาย"
+            เลือกเหตุผล "ขาย" หรือบันทึกยอดขายที่เมนู ขาย อย่างใดอย่างหนึ่ง
           </li>
           <li>
             ตั้งเจ้าของสินค้าได้ที่หน้า{' '}

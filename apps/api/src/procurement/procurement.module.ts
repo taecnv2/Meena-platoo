@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
+import { DailyJobsModule } from '../daily-jobs/daily-jobs.module';
 import { IngredientsModule } from '../ingredients/ingredients.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -19,15 +20,14 @@ import { UnitsModule } from '../units/units.module';
 import { DailyDigestService } from './daily-digest.service';
 import { ProcurementController } from './procurement.controller';
 import { ProcurementService } from './procurement.service';
-import { DailyJob, DailyJobSchema } from './schemas/daily-job.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: StockMovement.name, schema: StockMovementSchema },
       { name: PurchaseOrder.name, schema: PurchaseOrderSchema },
-      { name: DailyJob.name, schema: DailyJobSchema },
     ]),
+    DailyJobsModule,
     IngredientsModule,
     InventoryModule,
     PurchasingModule,
@@ -39,5 +39,6 @@ import { DailyJob, DailyJobSchema } from './schemas/daily-job.schema';
   ],
   controllers: [ProcurementController],
   providers: [ProcurementService, DailyDigestService],
+  exports: [ProcurementService],
 })
 export class ProcurementModule {}

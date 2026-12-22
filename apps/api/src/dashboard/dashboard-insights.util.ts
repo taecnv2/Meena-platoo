@@ -15,6 +15,8 @@ export const TREND_OUT_TYPES = [
   'AUTO_DEDUCTION',
   'ADJUSTMENT_OUT',
 ] as const;
+/** Undoes an AUTO_DEDUCTION: subtracted from what went out. */
+export const TREND_CANCEL_TYPES = ['AUTO_DEDUCTION_CANCEL'] as const;
 export const TREND_WASTE_TYPES = ['WASTE'] as const;
 
 export interface TrendPoint {
@@ -96,6 +98,8 @@ export function buildDailyTrend(
       point.inValue += row.totalCost;
     } else if (isOneOf(TREND_OUT_TYPES, row.movementType)) {
       point.outValue += row.totalCost;
+    } else if (isOneOf(TREND_CANCEL_TYPES, row.movementType)) {
+      point.outValue -= row.totalCost;
     } else if (isOneOf(TREND_WASTE_TYPES, row.movementType)) {
       point.wasteValue += row.totalCost;
     }

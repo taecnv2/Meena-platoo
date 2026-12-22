@@ -93,11 +93,22 @@ export class StockOverviewService {
               _id: { ingredientId: '$ingredientId', unit: '$unit' },
               used: {
                 $sum: {
-                  $cond: [
-                    { $in: ['$movementType', USAGE_TYPES] },
-                    '$quantity',
-                    0,
-                  ],
+                  $switch: {
+                    branches: [
+                      {
+                        case: { $in: ['$movementType', USAGE_TYPES] },
+                        then: '$quantity',
+                      },
+                      {
+                        // A cancelled sales day was never really used.
+                        case: {
+                          $eq: ['$movementType', 'AUTO_DEDUCTION_CANCEL'],
+                        },
+                        then: { $multiply: ['$quantity', -1] },
+                      },
+                    ],
+                    default: 0,
+                  },
                 },
               },
               wasted: {

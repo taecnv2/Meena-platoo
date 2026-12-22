@@ -8,7 +8,10 @@ import {
 import { RequirePermission } from '../common/decorators/require-permission.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PERMISSION_CODES } from '../common/constants/permissions';
+import { MenuProfitService } from './menu-profit.service';
 import { OperationalReportsService } from './operational-reports.service';
+import { UsageVarianceService } from './usage-variance.service';
+import { ZoneScope } from '../common/decorators/zone-scope.decorator';
 import type { RequestUser } from '../common/types/authenticated-request';
 import { ExportService, type ExportFormat } from '../export/export.service';
 import { formatExportCurrency } from '../export/format.util';
@@ -33,7 +36,36 @@ export class ReportsController {
     private readonly reportsService: ReportsService,
     private readonly operationalReportsService: OperationalReportsService,
     private readonly exportService: ExportService,
+    private readonly menuProfitService: MenuProfitService,
+    private readonly usageVarianceService: UsageVarianceService,
   ) {}
+
+  /** Cost, margin and profit per dish from its recipe and the recorded sales. */
+  @RequirePermission(PERMISSION_CODES.REPORTS_READ)
+  @Get('menu-profit')
+  getMenuProfit(
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+  ) {
+    return this.menuProfitService.getReport(dateFrom, dateTo);
+  }
+
+  /** What the recipes say was used against what the stock counts say really went. */
+  @RequirePermission(PERMISSION_CODES.REPORTS_READ)
+  @ZoneScope({ source: 'query', field: 'zoneId', optional: true })
+  @Get('usage-variance')
+  getUsageVariance(
+    @CurrentUser() user: RequestUser,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+    @Query('zoneId') zoneId?: string,
+  ) {
+    return this.usageVarianceService.getReport({
+      dateFrom,
+      dateTo,
+      zoneIds: zoneId ? [zoneId] : user.isSuperScope ? undefined : user.zoneIds,
+    });
+  }
 
   /** Spreadsheet-style daily ledger: opening / in / out / closing per ingredient per day. */
   @RequirePermission(PERMISSION_CODES.REPORTS_READ)
