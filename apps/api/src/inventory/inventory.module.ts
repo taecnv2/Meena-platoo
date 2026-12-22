@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { IngredientsModule } from '../ingredients/ingredients.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { StockMovementsModule } from '../stock-movements/stock-movements.module';
 import { UnitsModule } from '../units/units.module';
 import { ZonesModule } from '../zones/zones.module';
@@ -20,6 +21,11 @@ import {
 import { Transfer, TransferSchema } from '../transfers/schemas/transfer.schema';
 import { Unit, UnitSchema } from '../units/schemas/unit.schema';
 import { Waste, WasteSchema } from '../waste/schemas/waste.schema';
+import {
+  StockMovement,
+  StockMovementSchema,
+} from '../stock-movements/schemas/stock-movement.schema';
+import { StockOverviewService } from './stock-overview.service';
 import { BaseUnitChangeService } from './base-unit-change.service';
 import { InventoryController } from './inventory.controller';
 import { InventoryService } from './inventory.service';
@@ -35,6 +41,7 @@ import { ZoneStock, ZoneStockSchema } from './schemas/zone-stock.schema';
       { name: PurchaseOrder.name, schema: PurchaseOrderSchema },
       { name: StockCount.name, schema: StockCountSchema },
       { name: Transfer.name, schema: TransferSchema },
+      { name: StockMovement.name, schema: StockMovementSchema },
       { name: Waste.name, schema: WasteSchema },
     ]),
     IngredientsModule,
@@ -42,9 +49,10 @@ import { ZoneStock, ZoneStockSchema } from './schemas/zone-stock.schema';
     UnitsModule,
     ZonesModule,
     AuditLogsModule,
+    NotificationsModule,
   ],
   controllers: [InventoryController],
-  providers: [InventoryService, BaseUnitChangeService],
+  providers: [InventoryService, BaseUnitChangeService, StockOverviewService],
   exports: [InventoryService],
 })
 export class InventoryModule {}

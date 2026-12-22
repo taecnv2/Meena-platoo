@@ -101,6 +101,13 @@ export class PurchaseOrder {
   @Prop({ type: Date, default: null })
   completedAt!: Date | null;
 
+  /** Set when the missing part was written off: the order is done although not everything came. */
+  @Prop({ type: Date, default: null })
+  shortageClosedAt!: Date | null;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User', default: null })
+  shortageClosedBy!: Types.ObjectId | null;
+
   @Prop({ type: String, default: null })
   remark!: string | null;
 }

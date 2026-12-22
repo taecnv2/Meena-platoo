@@ -9,6 +9,8 @@ const STATUS_LABEL: Record<StockCountStatus, string> = {
   PENDING_APPROVAL: 'รออนุมัติ',
   APPROVED: 'อนุมัติแล้ว',
   CANCELLED: 'ยกเลิก',
+  REJECTED: 'ปฏิเสธแล้ว',
+  RECOUNT_REQUESTED: 'ขอให้นับใหม่',
 };
 
 /** `timestamps: true` adds `createdAt` at runtime without it being a declared class field. */

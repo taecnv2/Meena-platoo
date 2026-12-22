@@ -9,7 +9,10 @@ import { QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
+import { PERMISSION_CODES } from '../common/constants/permissions';
+import { InventoryService } from '../inventory/inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { roundQuantity } from '../ingredients/unit-conversion.util';
 import { TransfersService } from '../transfers/transfers.service';
 import { ZonesService } from '../zones/zones.service';
 import { ApproveRequisitionDto } from './dto/approve-requisition.dto';
@@ -31,6 +34,16 @@ export interface FindRequisitionsFilter {
   limit?: number;
 }
 
+export interface RequisitionAvailability {
+  ingredientId: string;
+  /** On hand in the source zone, base unit. */
+  available: number;
+  /** On hand in the requesting zone, so the approver can judge the need. */
+  requesterQuantity: number;
+  /** Already approved for other requisitions from that zone but not handed over yet. */
+  reserved: number;
+}
+
 const MAX_CODE_RETRIES = 5;
 
 @Injectable()
@@ -43,6 +56,7 @@ export class RequisitionsService {
     private readonly zonesService: ZonesService,
     private readonly auditLogsService: AuditLogsService,
     private readonly notificationsService: NotificationsService,
+    private readonly inventoryService: InventoryService,
   ) {}
 
   findAll(filter: FindRequisitionsFilter): Promise<Requisition[]> {
@@ -93,9 +107,7 @@ export class RequisitionsService {
     userId: string,
   ): Promise<Requisition> {
     if (dto.fromZoneId === dto.toZoneId) {
-      throw new BadRequestException(
-        'โซนต้นทางและปลายทางต้องไม่ใช่โซนเดียวกัน',
-      );
+      throw new BadRequestException('โซนต้นทางและปลายทางต้องไม่ใช่โซนเดียวกัน');
     }
     if (!(await this.zonesService.isStockSource(dto.fromZoneId))) {
       throw new BadRequestException(
@@ -131,7 +143,18 @@ export class RequisitionsService {
           items,
           requestedBy: userId,
         });
-        return created.toObject();
+        const requisition = created.toObject();
+        await this.notificationsService.notifyByPermission({
+          permissions: [PERMISSION_CODES.REQUISITION_APPROVE],
+          zoneId: dto.toZoneId,
+          exceptUserId: userId,
+          type: 'REQUISITION_PENDING',
+          title: 'มีใบเบิกรออนุมัติ',
+          message: `ใบเบิก ${requisition.code} มี ${items.length} รายการ`,
+          entity: 'Requisition',
+          entityId: requisition._id.toString(),
+        });
+        return requisition;
       } catch (error) {
         if (!isDuplicateKeyError(error)) {
           throw error;
@@ -141,6 +164,61 @@ export class RequisitionsService {
     throw new ConflictException(
       'ไม่สามารถสร้างเลขที่ใบเบิกสินค้าได้ กรุณาลองใหม่',
     );
+  }
+
+  /**
+   * What a stock-source zone holds, for anyone writing a requisition: they need to know what they
+   * can ask for even though they may not open that zone's stock page.
+   */
+  async getSourceStock(
+    zoneId: string,
+  ): Promise<Array<{ ingredientId: string; quantity: number }>> {
+    if (!(await this.zonesService.isStockSource(zoneId))) {
+      throw new BadRequestException('โซนนี้ไม่ได้เปิดให้เบิกสินค้า');
+    }
+    const balances = await this.inventoryService.findBalances({ zoneId });
+    return balances.map((balance) => ({
+      ingredientId: balance.ingredientId.toString(),
+      quantity: roundQuantity(balance.quantity),
+    }));
+  }
+
+  /** What the source zone can really hand over, for whoever approves the requisition. */
+  async getAvailability(id: string): Promise<RequisitionAvailability[]> {
+    const requisition = await this.findById(id);
+    const ids = requisition.items.map((item) => item.ingredientId.toString());
+    const [quantities, requesterQuantities, others] = await Promise.all([
+      this.inventoryService.getQuantities(
+        requisition.fromZoneId.toString(),
+        ids,
+      ),
+      this.inventoryService.getQuantities(requisition.toZoneId.toString(), ids),
+      this.requisitionModel
+        .find({
+          _id: { $ne: id },
+          fromZoneId: requisition.fromZoneId,
+          status: { $in: ['APPROVED', 'PARTIALLY_FULFILLED'] },
+        })
+        .select('items')
+        .lean(),
+    ]);
+    const reserved = new Map<string, number>();
+    for (const item of others.flatMap((other) => other.items)) {
+      const key = item.ingredientId.toString();
+      const waiting = Math.max(
+        0,
+        item.approvedQuantity - item.fulfilledQuantity,
+      );
+      reserved.set(key, (reserved.get(key) ?? 0) + waiting);
+    }
+    return ids.map((ingredientId) => ({
+      ingredientId,
+      available: roundQuantity(quantities.get(ingredientId) ?? 0),
+      requesterQuantity: roundQuantity(
+        requesterQuantities.get(ingredientId) ?? 0,
+      ),
+      reserved: roundQuantity(reserved.get(ingredientId) ?? 0),
+    }));
   }
 
   async approve(
@@ -163,6 +241,12 @@ export class RequisitionsService {
       const override = overrides.get(item.ingredientId.toString());
       item.approvedQuantity = override ?? item.requestedQuantity;
     });
+    if (requisition.items.every((item) => item.approvedQuantity <= 0)) {
+      throw new BadRequestException(
+        'ต้องอนุมัติอย่างน้อย 1 รายการ ถ้าไม่ให้เบิกเลยให้กดปฏิเสธ',
+      );
+    }
+    await this.assertEnoughToApprove(requisition);
     requisition.status = 'APPROVED';
     requisition.approvedBy = new Types.ObjectId(userId);
     requisition.approvedAt = new Date();
@@ -180,6 +264,16 @@ export class RequisitionsService {
       type: 'REQUISITION_APPROVED',
       title: 'ใบเบิกสินค้าได้รับการอนุมัติ',
       message: `ใบเบิก ${approved.code} ได้รับการอนุมัติแล้ว`,
+      entity: 'Requisition',
+      entityId: approved._id.toString(),
+    });
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.REQUISITION_FULFILL],
+      zoneId: approved.fromZoneId.toString(),
+      exceptUserId: userId,
+      type: 'REQUISITION_READY',
+      title: 'มีใบเบิกรอจ่ายของ',
+      message: `ใบเบิก ${approved.code} อนุมัติแล้ว รอจ่ายของ`,
       entity: 'Requisition',
       entityId: approved._id.toString(),
     });
@@ -381,6 +475,26 @@ export class RequisitionsService {
       entityId: id,
     });
     return reversed;
+  }
+
+  /** Approving more than the source zone holds would only fail later, when handing goods over. */
+  private async assertEnoughToApprove(
+    requisition: RequisitionDocument,
+  ): Promise<void> {
+    const quantities = await this.inventoryService.getQuantities(
+      requisition.fromZoneId.toString(),
+      requisition.items.map((item) => item.ingredientId.toString()),
+    );
+    for (const item of requisition.items) {
+      const id = item.ingredientId.toString();
+      const available = quantities.get(id) ?? 0;
+      if (item.approvedQuantity > available) {
+        const ingredient = await this.ingredientsService.findByIdWithUnit(id);
+        throw new BadRequestException(
+          `"${ingredient.name}" มีของเหลือ ${roundQuantity(available)} ${ingredient.baseUnitId.name} อนุมัติเกินนี้ไม่ได้`,
+        );
+      }
+    }
   }
 
   private async getMutableOrThrow(id: string): Promise<RequisitionDocument> {

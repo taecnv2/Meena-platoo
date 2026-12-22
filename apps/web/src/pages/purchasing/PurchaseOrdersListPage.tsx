@@ -10,7 +10,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
-import { PURCHASE_ORDER_STATUS_COLOR, PURCHASE_ORDER_STATUS_LABEL } from '@/constants/labels'
+import { PURCHASE_ORDER_STATUS_COLOR, PURCHASE_ORDER_STATUS_LABEL, purchaseOrderBadgeLabel } from '@/constants/labels'
 import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { PURCHASE_ORDER_STATUSES, type PurchaseOrder, type PurchaseOrderStatus } from '@/types/entities'
@@ -53,7 +53,7 @@ export function PurchaseOrdersListPage() {
     {
       key: 'status',
       header: 'สถานะ',
-      render: (row) => <Badge color={PURCHASE_ORDER_STATUS_COLOR[row.status]}>{PURCHASE_ORDER_STATUS_LABEL[row.status]}</Badge>,
+      render: (row) => <Badge color={PURCHASE_ORDER_STATUS_COLOR[row.status]}>{purchaseOrderBadgeLabel(row)}</Badge>,
     },
   ]
 

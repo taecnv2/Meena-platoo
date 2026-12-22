@@ -134,7 +134,7 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
             aria-autocomplete="list"
             autoComplete="off"
             disabled={disabled}
-            placeholder={selectedOption ? selectedOption.label : `${placeholder} (พิมพ์เพื่อค้นหา)`}
+            placeholder={selectedOption ? selectedOption.label : placeholder.includes('พิมพ์') ? placeholder : `${placeholder} (พิมพ์เพื่อค้นหา)`}
             value={isOpen ? query : (selectedOption?.label ?? '')}
             onFocus={open}
             onClick={() => (isOpen ? undefined : open())}

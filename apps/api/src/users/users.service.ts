@@ -49,6 +49,33 @@ export class UsersService {
     return this.userModel.find().sort({ username: 1 }).lean<SafeUser[]>();
   }
 
+  /** id -> display name for "who did this" columns; nothing else about the account. */
+  async findNames(): Promise<Array<{ _id: string; name: string }>> {
+    const users = await this.userModel.find().select('name').lean();
+    return users.map((user) => ({ _id: user._id.toString(), name: user.name }));
+  }
+
+  /** Active users whose role holds any of `permissions` and who can work in `zoneId` (if given). */
+  async findIdsByPermission(
+    permissions: string[],
+    zoneId?: string,
+  ): Promise<string[]> {
+    const users = await this.userModel
+      .find({ status: 'ACTIVE' })
+      .select('roleId zoneIds')
+      .populate<{ roleId: PopulatedRole | null }>('roleId')
+      .lean();
+    return users
+      .filter(
+        (user) =>
+          user.roleId?.permissions.some((code) => permissions.includes(code)) &&
+          (!zoneId ||
+            user.roleId.allZoneAccess ||
+            user.zoneIds.some((id) => id.toString() === zoneId)),
+      )
+      .map((user) => user._id.toString());
+  }
+
   async findById(id: string): Promise<SafeUser> {
     const user = await this.userModel.findById(id).lean<SafeUser | null>();
     if (!user) {

@@ -21,6 +21,7 @@ import { Unit } from '../units/schemas/unit.schema';
 import { ExportService, type ExportFormat } from '../export/export.service';
 import { CreateIngredientDto } from './dto/create-ingredient.dto';
 import { UpdateIngredientDto } from './dto/update-ingredient.dto';
+import { BulkPricingDto } from './dto/bulk-pricing.dto';
 import { buildIngredientExportColumns } from './ingredient-export.columns';
 import { IngredientsService } from './ingredients.service';
 import { Ingredient } from './schemas/ingredient.schema';
@@ -84,6 +85,29 @@ export class IngredientsController {
   @Post()
   create(@Body() dto: CreateIngredientDto): Promise<Ingredient> {
     return this.ingredientsService.create(dto);
+  }
+
+  /** Declared before ':id' so "bulk-pricing" is not read as an ingredient id. */
+  @RequirePermission(PERMISSION_CODES.INGREDIENTS_UPDATE)
+  @Patch('bulk-pricing')
+  async updatePricing(
+    @Body() dto: BulkPricingDto,
+    @CurrentUser() actor: RequestUser,
+  ): Promise<{ updated: number }> {
+    const changes = await this.ingredientsService.updatePricing(dto.items);
+    await Promise.all(
+      changes.map((change) =>
+        this.auditLogsService.log({
+          userId: actor.id,
+          action: 'INGREDIENT_UPDATED',
+          entity: 'Ingredient',
+          entityId: change.ingredientId,
+          before: { ...change.before },
+          after: { ...change.after },
+        }),
+      ),
+    );
+    return { updated: changes.length };
   }
 
   @RequirePermission(PERMISSION_CODES.INGREDIENTS_UPDATE)

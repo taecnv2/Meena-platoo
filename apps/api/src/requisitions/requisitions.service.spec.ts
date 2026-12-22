@@ -4,6 +4,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
+import { InventoryService } from '../inventory/inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { TransfersService } from '../transfers/transfers.service';
 import { ZonesService } from '../zones/zones.service';
@@ -29,7 +30,11 @@ describe('RequisitionsService', () => {
     findById: jest.Mock;
   };
   let auditLogsService: { log: jest.Mock };
-  let notificationsService: { create: jest.Mock };
+  let inventoryService: { getQuantities: jest.Mock };
+  let notificationsService: {
+    create: jest.Mock;
+    notifyByPermission: jest.Mock;
+  };
 
   const warehouseZoneId = new Types.ObjectId().toString();
   const toZoneId = new Types.ObjectId().toString();
@@ -75,8 +80,9 @@ describe('RequisitionsService', () => {
     ingredientsService = {
       findByIdWithUnit: jest.fn().mockResolvedValue({
         _id: ingredientId,
+        name: 'ปลาทู',
         defaultCost: 30,
-        baseUnitId: { code: 'kg' },
+        baseUnitId: { code: 'kg', name: 'กิโลกรัม' },
       }),
       // Unit-less calls resolve to the base unit 1:1, like IngredientsService.resolveQuantity.
       resolveQuantity: jest
@@ -109,8 +115,16 @@ describe('RequisitionsService', () => {
         ),
       findById: jest.fn().mockResolvedValue({ name: 'Front of House' }),
     };
+    inventoryService = {
+      getQuantities: jest
+        .fn()
+        .mockResolvedValue(new Map([[ingredientId, 100]])),
+    };
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
-    notificationsService = { create: jest.fn().mockResolvedValue(undefined) };
+    notificationsService = {
+      create: jest.fn().mockResolvedValue(undefined),
+      notifyByPermission: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -124,6 +138,7 @@ describe('RequisitionsService', () => {
         { provide: ZonesService, useValue: zonesService },
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: NotificationsService, useValue: notificationsService },
+        { provide: InventoryService, useValue: inventoryService },
       ],
     }).compile();
 
@@ -202,6 +217,31 @@ describe('RequisitionsService', () => {
       await expect(service.approve('id', {}, userId)).rejects.toThrow(
         BadRequestException,
       );
+    });
+
+    it('refuses to approve more than the source zone holds', async () => {
+      const doc = buildRequisitionDoc();
+      requisitionModel.findById.mockResolvedValueOnce(doc);
+      inventoryService.getQuantities.mockResolvedValueOnce(
+        new Map([[ingredientId, 6]]),
+      );
+
+      await expect(service.approve('id', {}, userId)).rejects.toThrow(
+        '"ปลาทู" มีของเหลือ 6 กิโลกรัม',
+      );
+      expect(doc.save).not.toHaveBeenCalled();
+    });
+
+    it('refuses to approve nothing at all', async () => {
+      requisitionModel.findById.mockResolvedValueOnce(buildRequisitionDoc());
+
+      await expect(
+        service.approve(
+          'id',
+          { items: [{ ingredientId, approvedQuantity: 0 }] },
+          userId,
+        ),
+      ).rejects.toThrow('ต้องอนุมัติอย่างน้อย 1 รายการ');
     });
 
     it('applies per-item approvedQuantity overrides, defaulting to requestedQuantity, and notifies the requester', async () => {

@@ -12,6 +12,7 @@ import {
   IngredientUnitConversionDto,
 } from './dto/create-ingredient.dto';
 import { UpdateIngredientDto } from './dto/update-ingredient.dto';
+import type { BulkPricingItemDto } from './dto/bulk-pricing.dto';
 import type { BaseUnitChangeFields } from './base-unit-change.util';
 import { Ingredient, IngredientDocument } from './schemas/ingredient.schema';
 import { resolveConversionFactor, roundQuantity } from './unit-conversion.util';
@@ -49,6 +50,17 @@ export interface ResolvedQuantity {
   factor: number;
   inputQuantity: number;
   inputUnit: string;
+}
+
+interface PricingFields {
+  defaultCost: number;
+  minimumStock: number;
+}
+
+export interface PricingChange {
+  ingredientId: string;
+  before: PricingFields;
+  after: PricingFields;
 }
 
 @Injectable()
@@ -175,6 +187,82 @@ export class IngredientsService {
       throw new NotFoundException('ไม่พบวัตถุดิบนี้');
     }
     return updated;
+  }
+
+  /**
+   * Sets cost and/or minimum on many ingredients at once. Only the fields sent are written, so a
+   * cost the system averaged in the meantime is never overwritten by an untouched box. Returns
+   * the changed ones with their old and new values for the audit log.
+   */
+  async updatePricing(items: BulkPricingItemDto[]): Promise<PricingChange[]> {
+    const current = await this.ingredientModel
+      .find({ _id: { $in: items.map((item) => item.ingredientId) } })
+      .select('defaultCost minimumStock')
+      .lean();
+    if (current.length !== items.length) {
+      throw new NotFoundException('ไม่พบวัตถุดิบบางรายการ กรุณาโหลดหน้าใหม่');
+    }
+    const byId = new Map(current.map((row) => [row._id.toString(), row]));
+    const changes: PricingChange[] = [];
+    for (const item of items) {
+      const row = byId.get(item.ingredientId)!;
+      const before = {
+        defaultCost: row.defaultCost,
+        minimumStock: row.minimumStock,
+      };
+      const after = {
+        defaultCost: item.defaultCost ?? row.defaultCost,
+        minimumStock: item.minimumStock ?? row.minimumStock,
+      };
+      if (
+        after.defaultCost !== before.defaultCost ||
+        after.minimumStock !== before.minimumStock
+      ) {
+        changes.push({ ingredientId: item.ingredientId, before, after });
+      }
+    }
+    if (changes.length > 0) {
+      const sent = new Map(items.map((item) => [item.ingredientId, item]));
+      await this.ingredientModel.bulkWrite(
+        changes.map(({ ingredientId }) => {
+          const { defaultCost, minimumStock } = sent.get(ingredientId)!;
+          return {
+            updateOne: {
+              filter: { _id: new Types.ObjectId(ingredientId) },
+              update: {
+                $set: {
+                  ...(defaultCost !== undefined ? { defaultCost } : {}),
+                  ...(minimumStock !== undefined ? { minimumStock } : {}),
+                },
+              },
+            },
+          };
+        }),
+      );
+    }
+    return changes;
+  }
+
+  /** Current cost read inside the caller's transaction (see InventoryService.receive). */
+  async getCost(id: string, session: ClientSession): Promise<number> {
+    const ingredient = await this.ingredientModel
+      .findById(id)
+      .select('defaultCost')
+      .session(session)
+      .lean();
+    return ingredient?.defaultCost ?? 0;
+  }
+
+  async setCost(
+    id: string,
+    defaultCost: number,
+    session: ClientSession,
+  ): Promise<void> {
+    await this.ingredientModel.updateOne(
+      { _id: id },
+      { $set: { defaultCost } },
+      { session },
+    );
   }
 
   /**

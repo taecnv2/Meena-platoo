@@ -1,6 +1,6 @@
 import { axiosClient } from '../axiosClient'
 import { downloadFile } from '../downloadFile'
-import type { Requisition, RequisitionStatus } from '@/types/entities'
+import type { Requisition, RequisitionAvailability, RequisitionStatus, RequisitionTemplate } from '@/types/entities'
 
 export interface CreateRequisitionPayload {
   fromZoneId: string
@@ -39,6 +39,18 @@ export const requisitionsApi = {
   /** Undo a fulfilled requisition: stock handed over goes back to the source zone, status -> CANCELLED. */
   reverse: (id: string, reason: string) =>
     axiosClient.patch<Requisition>(`/requisitions/${id}/reverse`, { reason }).then((response) => response.data),
+  /** What the requesting zone may draw from (ids + base-unit quantities). */
+  sourceStock: (zoneId: string) =>
+    axiosClient
+      .get<Array<{ ingredientId: string; quantity: number }>>('/requisitions/source-stock', { params: { zoneId } })
+      .then((response) => response.data),
+  availability: (id: string) =>
+    axiosClient.get<RequisitionAvailability[]>(`/requisitions/${id}/availability`).then((response) => response.data),
+  templates: () => axiosClient.get<RequisitionTemplate[]>('/requisitions/templates').then((response) => response.data),
+  /** Saving under a name the zone already uses replaces that set. */
+  saveTemplate: (payload: CreateRequisitionPayload & { name: string }) =>
+    axiosClient.post<RequisitionTemplate>('/requisitions/templates', payload).then((response) => response.data),
+  removeTemplate: (id: string) => axiosClient.delete(`/requisitions/templates/${id}`).then((response) => response.data),
   exportFile: (format: 'csv' | 'pdf', filter?: RequisitionsFilter) =>
     downloadFile('/requisitions/export', { ...filter, format }),
 }

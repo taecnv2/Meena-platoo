@@ -33,6 +33,8 @@ export const STOCK_COUNT_STATUSES = [
   'PENDING_APPROVAL',
   'APPROVED',
   'CANCELLED',
+  'REJECTED',
+  'RECOUNT_REQUESTED',
 ] as const;
 export type StockCountStatus = (typeof STOCK_COUNT_STATUSES)[number];
 
@@ -69,6 +71,24 @@ export class StockCount {
 
   @Prop({ type: Date, default: null })
   approvedAt!: Date | null;
+
+  /** Whoever rejected it or asked for a recount, and why. */
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User', default: null })
+  rejectedBy!: Types.ObjectId | null;
+
+  @Prop({ type: Date, default: null })
+  rejectedAt!: Date | null;
+
+  @Prop({ type: String, default: null })
+  rejectionReason!: string | null;
+
+  /** The earlier count this one repeats. */
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'StockCount',
+    default: null,
+  })
+  recountOf!: Types.ObjectId | null;
 }
 
 export const StockCountSchema = SchemaFactory.createForClass(StockCount);

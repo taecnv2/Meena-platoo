@@ -35,6 +35,7 @@ import {
   Receipt,
   Wine,
   Home,
+  BadgeDollarSign,
 } from 'lucide-react'
 import { PERMISSIONS, type PermissionCode } from './permissions'
 
@@ -122,6 +123,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Database,
     items: [
       { label: 'วัตถุดิบ', path: '/master-data/ingredients', permission: PERMISSIONS.INGREDIENTS_READ, icon: Wheat },
+      { label: 'ตั้งราคาและขั้นต่ำ', path: '/master-data/pricing', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BadgeDollarSign },
       { label: 'นำเข้าจาก Excel', path: '/master-data/import', permission: PERMISSIONS.INGREDIENTS_IMPORT, icon: FileSpreadsheet },
       { label: 'หมวดหมู่', path: '/master-data/categories', permission: PERMISSIONS.CATEGORIES_READ, icon: Tags },
       { label: 'หน่วยนับ', path: '/master-data/units', permission: PERMISSIONS.UNITS_READ, icon: Ruler },

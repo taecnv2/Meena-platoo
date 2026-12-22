@@ -105,6 +105,30 @@ export interface ZoneStock {
   updatedAt: string
 }
 
+/** One ingredient on the balance page. Quantities are in the base unit. */
+export interface StockOverviewRow {
+  ingredientId: string
+  /** Zones the user can see that hold it. */
+  zones: Array<{ zoneId: string; quantity: number }>
+  quantity: number
+  value: number
+  /** Judged on the whole restaurant's total. */
+  status: StockStatus
+  daysLeft: number | null
+  averageDailyUsage: number
+  suggestedMinimum: number | null
+  isIdle: boolean
+  /** False when it was never received into any zone. */
+  isStocked: boolean
+  lastPurchaseCost: number | null
+}
+
+export interface StockOverview {
+  usageDays: number
+  isWholeRestaurant: boolean
+  rows: StockOverviewRow[]
+}
+
 export const MOVEMENT_TYPES = [
   'STOCK_IN',
   'STOCK_OUT',
@@ -211,14 +235,31 @@ export interface Requisition {
   createdAt: string
 }
 
-export const STOCK_COUNT_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'CANCELLED'] as const
+/** A saved request list a zone reuses. `quantity` is in `unitId` (null = base unit). */
+export interface RequisitionTemplate {
+  _id: string
+  name: string
+  toZoneId: string
+  fromZoneId: string
+  items: Array<{ ingredientId: string; quantity: number; unitId: string | null }>
+}
+
+export interface RequisitionAvailability {
+  ingredientId: string
+  available: number
+  requesterQuantity: number
+  reserved: number
+}
+
+export const STOCK_COUNT_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'CANCELLED', 'REJECTED', 'RECOUNT_REQUESTED'] as const
 export type StockCountStatus = (typeof STOCK_COUNT_STATUSES)[number]
 
+/** `expectedQuantity`/`difference` are null for people who count but don't approve (blind count). */
 export interface StockCountItem {
   ingredientId: string
-  expectedQuantity: number
+  expectedQuantity: number | null
   actualQuantity: number
-  difference: number
+  difference: number | null
   unit: string
 }
 
@@ -231,6 +272,10 @@ export interface StockCount {
   countedBy: string
   approvedBy: string | null
   approvedAt: string | null
+  rejectedBy?: string | null
+  rejectedAt?: string | null
+  rejectionReason?: string | null
+  recountOf?: string | null
   createdAt: string
 }
 
@@ -343,6 +388,8 @@ export interface PurchaseOrder {
   cancelledBy: string | null
   approvedAt: string | null
   completedAt: string | null
+  /** Set when the undelivered part was written off. */
+  shortageClosedAt?: string | null
   remark: string | null
   createdAt: string
 }
@@ -396,6 +443,11 @@ export const AUDIT_ACTIONS = [
   'PRODUCTION_CREATED',
   'DATA_EXPORTED',
   'SUPPLIER_DELETED',
+  'INGREDIENT_BASE_UNIT_CHANGED',
+  'REQUISITION_REVERSED',
+  'PURCHASE_SHORTAGE_CLOSED',
+  'STOCK_COUNT_APPROVED',
+  'STOCK_COUNT_REJECTED',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
@@ -419,6 +471,15 @@ export const NOTIFICATION_TYPES = [
   'PURCHASE_REJECTED',
   'WASTE_APPROVED',
   'WASTE_REJECTED',
+  'REQUISITION_PENDING',
+  'REQUISITION_READY',
+  'PURCHASE_PENDING',
+  'WASTE_PENDING',
+  'STOCK_COUNT_PENDING',
+  'STOCK_COUNT_APPROVED',
+  'STOCK_COUNT_REJECTED',
+  'STOCK_COUNT_RECOUNT',
+  'STOCK_LOW',
 ] as const
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
 
@@ -437,9 +498,9 @@ export interface AppNotification {
 export interface ZoneReportRow {
   zoneId: string
   zoneName: string
-  stockQuantity: number
+  /** Different ingredients in stock (quantities in mixed units are never summed). */
+  itemCount: number
   stockValue: number
-  usageQuantity: number
   usageValue: number
   transfersIn: number
   transfersOut: number
@@ -450,6 +511,7 @@ export interface ZoneReportRow {
 export interface RequisitionReportIngredientRow {
   ingredientId: string
   ingredientName: string
+  unit: string
   quantity: number
   value: number
 }
@@ -539,6 +601,7 @@ export interface PurchaseReportSupplierRow {
 export interface PurchaseReportIngredientRow {
   ingredientId: string
   ingredientName: string
+  unit: string
   quantity: number
   value: number
 }
@@ -556,20 +619,21 @@ export interface PurchaseReport {
 
 export interface WasteReportReasonRow {
   reason: WasteReason
-  quantity: number
+  count: number
   value: number
 }
 
 export interface WasteReportZoneRow {
   zoneId: string
   zoneName: string
-  quantity: number
+  count: number
   value: number
 }
 
 export interface WasteReportIngredientRow {
   ingredientId: string
   ingredientName: string
+  unit: string
   quantity: number
   value: number
 }
@@ -577,7 +641,7 @@ export interface WasteReportIngredientRow {
 export interface WasteReport {
   totals: {
     numberOfRecords: number
-    totalQuantity: number
+    ingredientCount: number
     totalValue: number
     pendingCount: number
   }
@@ -666,8 +730,8 @@ export interface SupplierStatementLine {
   date: string
   ingredientCode: string
   ingredientName: string
-  quantity: number
   unit: string
+  quantity: number
   unitCost: number
   amount: number
   invoiceNo: string | null

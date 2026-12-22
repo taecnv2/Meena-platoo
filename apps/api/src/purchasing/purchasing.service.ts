@@ -12,6 +12,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
 import { InventoryService } from '../inventory/inventory.service';
+import { PERMISSION_CODES } from '../common/constants/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ZonesService } from '../zones/zones.service';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto';
@@ -120,14 +121,24 @@ export class PurchasingService {
     );
   }
 
-  async submit(id: string): Promise<PurchaseOrder> {
+  async submit(id: string, userId: string): Promise<PurchaseOrder> {
     const purchaseOrder = await this.getMutableOrThrow(id);
     if (purchaseOrder.status !== 'DRAFT') {
       throw new BadRequestException('ใบสั่งซื้อนี้ไม่อยู่ในสถานะร่าง');
     }
     purchaseOrder.status = 'PENDING';
     await purchaseOrder.save();
-    return purchaseOrder.toObject();
+    const submitted = purchaseOrder.toObject();
+    await this.notificationsService.notifyByPermission({
+      permissions: [PERMISSION_CODES.PURCHASING_APPROVE],
+      exceptUserId: userId,
+      type: 'PURCHASE_PENDING',
+      title: 'มีใบสั่งซื้อรออนุมัติ',
+      message: `ใบสั่งซื้อ ${submitted.code} มี ${submitted.items.length} รายการ`,
+      entity: 'PurchaseOrder',
+      entityId: submitted._id.toString(),
+    });
+    return submitted;
   }
 
   async approve(id: string, userId: string): Promise<PurchaseOrder> {
@@ -222,7 +233,9 @@ export class PurchasingService {
       if (!item) {
         throw new BadRequestException('พบวัตถุดิบที่ไม่อยู่ในใบสั่งซื้อนี้');
       }
-      const remaining = item.orderedQuantity - item.receivedQuantity;
+      const remaining = roundQuantity(
+        item.orderedQuantity - item.receivedQuantity,
+      );
       const quantity = receiveItem.quantity ?? remaining;
       if (quantity <= 0 || quantity > remaining) {
         throw new BadRequestException(
@@ -233,7 +246,7 @@ export class PurchasingService {
         ingredientId: item.ingredientId.toString(),
         quantity,
         unit: item.unit,
-        unitCost: item.unitCost,
+        unitCost: receiveItem.unitCost ?? item.unitCost,
         conversionFactor: item.conversionFactor ?? 1,
       });
     }
@@ -259,7 +272,7 @@ export class PurchasingService {
     const invoiceNo = dto.invoiceNo?.trim() || null;
     await this.inventoryService.withTransaction(async (session) => {
       for (const item of receivedItems) {
-        await this.inventoryService.increment(
+        await this.inventoryService.receive(
           {
             ingredientId: item.ingredientId,
             zoneId,
@@ -285,16 +298,23 @@ export class PurchasingService {
         (i) => i.ingredientId.toString() === receivedItem.ingredientId,
       );
       if (item) {
-        item.receivedQuantity += receivedItem.quantity;
+        item.receivedQuantity = roundQuantity(
+          item.receivedQuantity + receivedItem.quantity,
+        );
       }
     });
 
     const allReceived = purchaseOrder.items.every(
       (item) => item.receivedQuantity >= item.orderedQuantity,
     );
-    purchaseOrder.status = allReceived ? 'RECEIVED' : 'PARTIALLY_RECEIVED';
-    if (allReceived) {
+    const isDone = allReceived || Boolean(dto.closeShortage);
+    purchaseOrder.status = isDone ? 'RECEIVED' : 'PARTIALLY_RECEIVED';
+    if (isDone) {
       purchaseOrder.completedAt = new Date();
+    }
+    if (isDone && !allReceived) {
+      purchaseOrder.shortageClosedAt = new Date();
+      purchaseOrder.shortageClosedBy = new Types.ObjectId(userId);
     }
     await purchaseOrder.save();
     const received = purchaseOrder.toObject();
@@ -306,6 +326,31 @@ export class PurchasingService {
       after: { status: received.status, zoneId, invoiceNo, receivedItems },
     });
     return received;
+  }
+
+  /** The supplier won't send the rest: finish a partly received order without moving stock. */
+  async closeShortage(id: string, userId: string): Promise<PurchaseOrder> {
+    const purchaseOrder = await this.getMutableOrThrow(id);
+    if (purchaseOrder.status !== 'PARTIALLY_RECEIVED') {
+      throw new BadRequestException(
+        'ปิดยอดส่วนที่ขาดได้เฉพาะใบสั่งซื้อที่รับสินค้าบางส่วนแล้ว',
+      );
+    }
+    const now = new Date();
+    purchaseOrder.status = 'RECEIVED';
+    purchaseOrder.completedAt = now;
+    purchaseOrder.shortageClosedAt = now;
+    purchaseOrder.shortageClosedBy = new Types.ObjectId(userId);
+    await purchaseOrder.save();
+    await this.auditLogsService.log({
+      userId,
+      action: 'PURCHASE_SHORTAGE_CLOSED',
+      entity: 'PurchaseOrder',
+      entityId: id,
+      before: { status: 'PARTIALLY_RECEIVED' },
+      after: { status: 'RECEIVED' },
+    });
+    return purchaseOrder.toObject();
   }
 
   private async getMutableOrThrow(id: string): Promise<PurchaseOrderDocument> {

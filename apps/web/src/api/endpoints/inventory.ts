@@ -1,6 +1,6 @@
 import { axiosClient } from '../axiosClient'
 import { downloadFile } from '../downloadFile'
-import type { StockMovement, StockOutReason, ZoneStock } from '@/types/entities'
+import type { StockMovement, StockOutReason, StockOverview, ZoneStock } from '@/types/entities'
 
 /** `quantity`/`unitCost` are in `unitId` (default: the ingredient's base unit); the API converts to base. */
 export interface StockInPayload {
@@ -23,6 +23,15 @@ export interface StockOutPayload {
   reason?: StockOutReason
   weight?: number
   remark?: string
+}
+
+/** Many lines sharing one zone (and bill), saved all together or not at all. */
+export interface BulkStockInPayload extends Pick<StockInPayload, 'zoneId' | 'supplierId' | 'invoiceNo'> {
+  items: Array<Omit<StockInPayload, 'zoneId' | 'supplierId' | 'invoiceNo'>>
+}
+
+export interface BulkStockOutPayload extends Pick<StockOutPayload, 'zoneId' | 'reason'> {
+  items: Array<Omit<StockOutPayload, 'zoneId' | 'reason'>>
 }
 
 export interface AdjustmentPayload {
@@ -68,15 +77,18 @@ export interface StockMovementFilter {
   movementType?: string
   dateFrom?: string
   dateTo?: string
+  /** Newest rows to return: 200 by default, 5,000 at most. */
+  limit?: number
 }
 
 export const inventoryApi = {
   balances: (params?: { zoneId?: string; ingredientId?: string }) =>
     axiosClient.get<ZoneStock[]>('/inventory/balances', { params }).then((response) => response.data),
-  stockIn: (payload: StockInPayload) =>
-    axiosClient.post<StockMovement>('/inventory/stock-in', payload).then((response) => response.data),
-  stockOut: (payload: StockOutPayload) =>
-    axiosClient.post<StockMovement>('/inventory/stock-out', payload).then((response) => response.data),
+  overview: () => axiosClient.get<StockOverview>('/inventory/overview').then((response) => response.data),
+  stockInBulk: (payload: BulkStockInPayload) =>
+    axiosClient.post<StockMovement[]>('/inventory/stock-in/bulk', payload).then((response) => response.data),
+  stockOutBulk: (payload: BulkStockOutPayload) =>
+    axiosClient.post<StockMovement[]>('/inventory/stock-out/bulk', payload).then((response) => response.data),
   adjust: (payload: AdjustmentPayload) =>
     axiosClient.post<StockMovement>('/inventory/adjust', payload).then((response) => response.data),
   exportFile: (format: 'csv' | 'pdf', params?: { zoneId?: string; ingredientId?: string }) =>

@@ -10,6 +10,7 @@ import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { PERMISSION_CODES } from '../common/constants/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateWasteDto } from './dto/create-waste.dto';
 import { RejectWasteDto } from './dto/reject-waste.dto';
@@ -112,6 +113,16 @@ export class WasteService {
             quantity: waste.quantity,
             reason: waste.reason,
           },
+        });
+        await this.notificationsService.notifyByPermission({
+          permissions: [PERMISSION_CODES.WASTE_APPROVE],
+          zoneId: dto.zoneId,
+          exceptUserId: userId,
+          type: 'WASTE_PENDING',
+          title: 'มีของเสียรออนุมัติ',
+          message: `${waste.code}: ${resolved.ingredient.name}`,
+          entity: 'Waste',
+          entityId: waste._id.toString(),
         });
         return waste;
       } catch (error) {

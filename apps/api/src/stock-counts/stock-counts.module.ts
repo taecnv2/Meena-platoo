@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AuditLogsModule } from '../audit-logs/audit-logs.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { IngredientsModule } from '../ingredients/ingredients.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { ZonesModule } from '../zones/zones.module';
@@ -15,6 +17,8 @@ import { StockCountsService } from './stock-counts.service';
     IngredientsModule,
     InventoryModule,
     ZonesModule,
+    AuditLogsModule,
+    NotificationsModule,
   ],
   controllers: [StockCountsController],
   providers: [StockCountsService],

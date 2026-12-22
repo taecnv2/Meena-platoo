@@ -9,10 +9,13 @@ export interface CreatePurchaseOrderPayload {
 }
 
 export interface ReceivePurchaseOrderPayload {
-  items: Array<{ ingredientId: string; quantity?: number }>
+  /** Both in the line's ordered unit; default to what is outstanding and the ordered price. */
+  items: Array<{ ingredientId: string; quantity?: number; unitCost?: number }>
   /** Zone to receive into (must allow receiving). Defaults to the PO's delivery zone (WAREHOUSE). */
   zoneId?: string
   invoiceNo?: string
+  /** The supplier won't send the rest: finish the order after this receipt. */
+  closeShortage?: boolean
 }
 
 export interface PurchaseOrdersFilter {
@@ -36,6 +39,8 @@ export const purchasingApi = {
     axiosClient.patch<PurchaseOrder>(`/purchasing/${id}/reject`, { rejectionReason }).then((response) => response.data),
   receive: (id: string, payload: ReceivePurchaseOrderPayload) =>
     axiosClient.patch<PurchaseOrder>(`/purchasing/${id}/receive`, payload).then((response) => response.data),
+  closeShortage: (id: string) =>
+    axiosClient.patch<PurchaseOrder>(`/purchasing/${id}/close-shortage`, {}).then((response) => response.data),
   cancel: (id: string) =>
     axiosClient.patch<PurchaseOrder>(`/purchasing/${id}/cancel`, {}).then((response) => response.data),
 }

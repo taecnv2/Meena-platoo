@@ -13,7 +13,7 @@ import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
-import { formatCurrency, formatNumber } from '@/utils/format'
+import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { PurchaseReportIngredientRow, PurchaseReportSupplierRow } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
@@ -42,7 +42,7 @@ export function PurchaseReportPage() {
 
   const ingredientColumns: Array<DataTableColumn<PurchaseReportIngredientRow>> = [
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => row.ingredientName },
-    { key: 'quantity', header: 'จำนวนสั่งซื้อ', render: (row) => formatNumber(row.quantity) },
+    { key: 'quantity', header: 'จำนวนสั่งซื้อ', render: (row) => formatQuantity(row.quantity, row.unit) },
     { key: 'value', header: 'มูลค่า', render: (row) => formatCurrency(row.value) },
   ]
 

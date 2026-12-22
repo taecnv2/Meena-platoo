@@ -26,7 +26,7 @@ export function ZoneReportPage() {
 
   const columns: Array<DataTableColumn<ZoneReportRow>> = [
     { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
-    { key: 'stockQuantity', header: 'สต๊อกคงเหลือ', render: (row) => formatNumber(row.stockQuantity) },
+    { key: 'itemCount', header: 'วัตถุดิบที่มีของ', render: (row) => `${formatNumber(row.itemCount)} รายการ` },
     { key: 'stockValue', header: 'มูลค่าสต๊อก', render: (row) => formatCurrency(row.stockValue) },
     { key: 'usageValue', header: 'มูลค่าที่ใช้ไป', render: (row) => formatCurrency(row.usageValue) },
     { key: 'transfersIn', header: 'โอนเข้า', render: (row) => formatNumber(row.transfersIn) },
