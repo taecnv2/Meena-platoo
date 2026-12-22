@@ -18,7 +18,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { useCategories, useIngredientNames, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
 import { usePermission } from '@/hooks/usePermission'
 import { useUserNames } from '@/hooks/useUserNames'
-import { PriceChart } from '@/pages/purchasing/components/PriceChart'
+import { PriceChart } from '@/components/PriceChart'
 import { IN_MOVEMENT_TYPES } from '@/types/entities'
 import { daysBetween, formatCalendarDate, formatShortDateTime, today } from '@/utils/calendarDate'
 import { formatCurrency, formatDate, formatFactor, formatNumber, formatQuantity } from '@/utils/format'
@@ -38,6 +38,7 @@ export function IngredientDetailPage() {
   const canRequest = usePermission(PERMISSIONS.REQUISITION_CREATE)
   const canCompare = usePermission(PERMISSIONS.PURCHASING_READ)
   const { byId, units, unitName, ingredients } = useIngredientNames()
+  const { nameByCode: unitNames } = useUnits()
   const { nameOf: supplierName } = useSuppliers()
   const { nameOf: zoneName } = useZones()
   const userNames = useUserNames()
@@ -63,7 +64,6 @@ export function IngredientDetailPage() {
   }
 
   const unit = unitName(id)
-  const { nameByCode: unitNames } = useUnits()
   const suppliers = data.purchases?.suppliers ?? []
   const usual = suppliers.find((row) => row.supplierId === data.purchases?.usualSupplierId) ?? suppliers[0]
   const category = categories?.find((row) => row._id === ingredient.categoryId)

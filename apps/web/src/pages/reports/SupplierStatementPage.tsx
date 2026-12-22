@@ -15,7 +15,7 @@ import { formatDate } from '@/utils/format'
 import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import { SupplierStatementDocument } from './components/SupplierStatementDocument'
-import { useUnitNameByCode } from './components/useUnitNameByCode'
+import { useUnitNameByCode } from '@/hooks/useUnitNameByCode'
 import { PageHeader } from '@/components/PageHeader'
 import { useSuppliers } from '@/hooks/useMasterData'
 
