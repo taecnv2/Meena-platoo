@@ -8,6 +8,10 @@ interface ApiErrorBody {
 
 export function getErrorMessage(error: unknown, fallback = 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง'): string {
   if (error instanceof AxiosError) {
+    if (!error.response) {
+      // No reply at all: offline, server down or blocked -- axios says "Network Error" in English.
+      return error.code === AxiosError.ECONNABORTED ? 'เซิร์ฟเวอร์ตอบช้าเกินไป' : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'
+    }
     const body = error.response?.data as ApiErrorBody | undefined
     if (body?.message) {
       return Array.isArray(body.message) ? body.message.join(', ') : body.message

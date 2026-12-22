@@ -47,7 +47,7 @@ export function TransfersPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
-  const { data: transfers, isLoading } = useQuery({
+  const { data: transfers, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['transfers', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       transfersApi.list({
@@ -70,7 +70,7 @@ export function TransfersPage() {
     reset,
     setValue,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { unitId: '' } })
 
   const selectedIngredient = ingredientMap.get(watch('ingredientId') ?? '')
@@ -155,9 +155,9 @@ export function TransfersPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
-      <DataTable columns={columns} rows={transfers ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีการโอนสินค้า" />
+      <DataTable columns={columns} rows={transfers ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีการโอนสินค้า" />
 
-      <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} title="โอนสินค้า">
+      <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} isDirty={isDirty} title="โอนสินค้า">
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Select
             label="Zone ต้นทาง"

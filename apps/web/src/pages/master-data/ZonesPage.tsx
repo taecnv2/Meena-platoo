@@ -43,13 +43,13 @@ export function ZonesPage() {
   const canExport = usePermission(PERMISSIONS.ZONES_EXPORT)
   const [editing, setEditing] = useState<Zone | 'new' | null>(null)
 
-  const { data, isLoading } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { type: 'OTHER' as ZoneType, allowReceiving: false } })
 
   const openCreate = () => {
@@ -142,9 +142,9 @@ export function ZonesPage() {
         </div>
       </div>
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มี Zone" />
+      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มี Zone" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่ม Zone' : 'แก้ไข Zone'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่ม Zone' : 'แก้ไข Zone'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="ชื่อ Zone" error={errors.name?.message} {...register('name')} />
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />

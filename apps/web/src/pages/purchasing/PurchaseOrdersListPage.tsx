@@ -23,7 +23,7 @@ export function PurchaseOrdersListPage() {
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
   const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
-  const { data: purchaseOrders, isLoading } = useQuery({
+  const { data: purchaseOrders, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['purchasing', statusFilter, supplierFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       purchasingApi.list({
@@ -96,6 +96,8 @@ export function PurchaseOrdersListPage() {
         rows={purchaseOrders ?? []}
         rowKey={(row) => row._id}
         isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
         emptyMessage="ยังไม่มีใบสั่งซื้อ"
       />
     </div>

@@ -54,7 +54,7 @@ export function StockOutPage() {
   const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
   const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
   const unitNameByCode = useMemo(() => buildUnitNameByCode(units), [units])
-  const { data: history, isLoading: isHistoryLoading } = useQuery({
+  const { data: history, isLoading: isHistoryLoading, error: historyError, refetch: refetchHistory } = useQuery({
     queryKey: ['stock-movements', 'STOCK_OUT', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       stockMovementsApi.list({
@@ -174,6 +174,8 @@ export function StockOutPage() {
           rows={history ?? []}
           rowKey={(row) => row._id}
           isLoading={isHistoryLoading}
+          error={historyError}
+          onRetry={() => void refetchHistory()}
           emptyMessage="ยังไม่มีประวัติการจ่ายสินค้า"
         />
       </div>

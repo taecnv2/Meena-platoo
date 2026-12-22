@@ -6,6 +6,7 @@ import { Select } from '@/components/Select'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { COMPARISON_METRIC_LABEL, COMPARISON_PERIOD_LABEL } from '@/constants/labels'
@@ -19,7 +20,7 @@ export function ComparisonReportPage() {
   const [customRange, setCustomRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
   const isCustom = periodType === 'CUSTOM'
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'comparison', periodType, customRange.dateFrom, customRange.dateTo],
     queryFn: () =>
       reportsApi.comparison(periodType, customRange.dateFrom ?? undefined, customRange.dateTo ?? undefined),
@@ -53,7 +54,9 @@ export function ComparisonReportPage() {
 
       {isCustom ? <DateRangeFilter value={customRange} onChange={setCustomRange} className="max-w-lg" /> : null}
 
-      {isLoading || !data ? (
+      {loadError && !data ? (
+        <ErrorState error={loadError} onRetry={() => void refetch()} />
+      ) : isLoading || !data ? (
         isCustom && !(customRange.dateFrom && customRange.dateTo) ? (
           <p className="text-sm text-text-secondary">กรุณาเลือกช่วงวันที่</p>
         ) : (

@@ -34,7 +34,7 @@ export function RolesPage() {
   const canExport = usePermission(PERMISSIONS.ROLES_EXPORT)
   const [editing, setEditing] = useState<Role | 'new' | null>(null)
 
-  const { data: roles, isLoading } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
+  const { data: roles, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
   const { data: permissions } = useQuery({ queryKey: ['permissions'], queryFn: permissionsApi.list })
 
   const permissionsByModule = useMemo(() => {
@@ -52,7 +52,7 @@ export function RolesPage() {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { permissions: [] } })
 
   const openCreate = () => {
@@ -117,9 +117,9 @@ export function RolesPage() {
         </div>
       </div>
 
-      <DataTable columns={columns} rows={roles ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีบทบาท" />
+      <DataTable columns={columns} rows={roles ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีบทบาท" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่มบทบาท' : 'แก้ไขบทบาท'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มบทบาท' : 'แก้ไขบทบาท'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="ชื่อบทบาท" error={errors.name?.message} {...register('name')} />
           <Input label="คำอธิบาย" {...register('description')} />

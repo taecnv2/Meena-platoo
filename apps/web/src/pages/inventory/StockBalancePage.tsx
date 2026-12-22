@@ -25,7 +25,7 @@ export function StockBalancePage() {
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: balances, isLoading } = useQuery({
+  const { data: balances, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['inventory', 'balances', zoneFilter],
     queryFn: () => inventoryApi.balances(zoneFilter ? { zoneId: zoneFilter } : undefined),
   })
@@ -123,6 +123,8 @@ export function StockBalancePage() {
         rows={rows}
         rowKey={(row) => row._id}
         isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
         emptyMessage={search.trim() ? 'ไม่พบวัตถุดิบที่ค้นหา' : 'ไม่มีข้อมูลสต๊อก'}
       />
     </div>

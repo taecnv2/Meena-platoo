@@ -73,7 +73,7 @@ export function StockCountsPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [approving, setApproving] = useState<StockCount | null>(null)
 
-  const { data: stockCounts, isLoading } = useQuery({ queryKey: ['stock-counts'], queryFn: stockCountsApi.list })
+  const { data: stockCounts, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['stock-counts'], queryFn: stockCountsApi.list })
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
@@ -87,7 +87,7 @@ export function StockCountsPage() {
     control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { zoneId: '', items: [{ ...EMPTY_ITEM }] } })
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
 
@@ -175,9 +175,9 @@ export function StockCountsPage() {
         </div>
       </div>
 
-      <DataTable columns={columns} rows={stockCounts ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีรายการตรวจนับ" />
+      <DataTable columns={columns} rows={stockCounts ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีรายการตรวจนับ" />
 
-      <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} title="สร้างรายการตรวจนับสต๊อก">
+      <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} isDirty={isDirty} title="สร้างรายการตรวจนับสต๊อก">
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Select
             label="Zone"

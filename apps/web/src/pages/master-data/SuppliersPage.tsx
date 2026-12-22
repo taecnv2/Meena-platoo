@@ -41,13 +41,13 @@ export function SuppliersPage() {
   const [deleting, setDeleting] = useState<Supplier | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const { data, isLoading } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
+  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema) })
 
   const openCreate = () => {
@@ -149,9 +149,9 @@ export function SuppliersPage() {
         </div>
       </div>
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มี Supplier" />
+      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มี Supplier" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่ม Supplier' : 'แก้ไข Supplier'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่ม Supplier' : 'แก้ไข Supplier'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
           <Input label="ชื่อ Supplier" error={errors.name?.message} {...register('name')} />

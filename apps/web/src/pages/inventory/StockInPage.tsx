@@ -63,7 +63,7 @@ export function StockInPage() {
     enabled: canReadSuppliers,
     retry: false,
   })
-  const { data: history, isLoading: isHistoryLoading } = useQuery({
+  const { data: history, isLoading: isHistoryLoading, error: historyError, refetch: refetchHistory } = useQuery({
     queryKey: ['stock-movements', 'STOCK_IN', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       stockMovementsApi.list({
@@ -251,6 +251,8 @@ export function StockInPage() {
           rows={history ?? []}
           rowKey={(row) => row._id}
           isLoading={isHistoryLoading}
+          error={historyError}
+          onRetry={() => void refetchHistory()}
           emptyMessage="ยังไม่มีประวัติการรับสินค้า"
         />
       </div>

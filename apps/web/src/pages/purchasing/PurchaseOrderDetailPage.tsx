@@ -15,6 +15,7 @@ import { Card, CardBody, CardHeader } from '@/components/Card'
 import { Modal } from '@/components/Modal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
@@ -44,7 +45,7 @@ export function PurchaseOrderDetailPage() {
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
 
-  const { data: purchaseOrder, isLoading } = useQuery({
+  const { data: purchaseOrder, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['purchasing', id],
     queryFn: () => purchasingApi.get(id as string),
     enabled: Boolean(id),
@@ -190,8 +191,18 @@ export function PurchaseOrderDetailPage() {
     }
   }
 
-  if (isLoading || !purchaseOrder) {
+  if (isLoading) {
     return <LoadingState />
+  }
+  if (!purchaseOrder) {
+    return (
+      <ErrorState
+        error={loadError}
+        onRetry={() => void refetch()}
+        itemLabel="ใบสั่งซื้อ"
+        backTo={{ path: '/purchasing', label: 'กลับไปรายการใบสั่งซื้อ' }}
+      />
+    )
   }
 
   return (
