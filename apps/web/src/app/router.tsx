@@ -221,7 +221,7 @@ function RootRedirect() {
   const { user, isLoading, isAuthenticated } = useAuth()
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex h-dvh items-center justify-center">
         <LoadingState />
       </div>
     )

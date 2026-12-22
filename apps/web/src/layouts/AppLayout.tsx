@@ -80,7 +80,7 @@ function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () => void;
         >
           <Search className="size-4 shrink-0" />
           <span className="flex-1 text-left">ค้นหาเมนู</span>
-          <kbd className="num rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">⌘K</kbd>
+          <kbd className="num hidden rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 lg:inline">⌘K</kbd>
         </button>
       </div>
 
@@ -142,7 +142,7 @@ function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () => void;
       </nav>
 
       <div className="flex flex-col gap-3 border-t border-slate-200/70 p-3">
-        <div className="flex flex-col gap-2 rounded-2xl bg-gradient-to-br from-primary/12 to-violet/12 p-3">
+        <div className="hidden flex-col gap-2 rounded-2xl bg-gradient-to-br from-primary/12 lg:flex to-violet/12 p-3">
           <span className="text-sm font-semibold text-text-primary">ใช้งานไม่เป็น?</span>
           <span className="text-xs leading-relaxed text-slate-600">พิมพ์ถามเป็นภาษาไทยได้เลย เช่น “รับของเข้าห้องเย็นยังไง”</span>
           <button
@@ -241,7 +241,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const openSearch = () => setIsSearchOpen(true)
 
   return (
-    <div className="flex h-screen gap-4 lg:p-4 print:block print:h-auto print:p-0">
+    <div className="flex h-dvh gap-4 lg:p-4 print:block print:h-auto print:p-0">
       <aside className="glass hidden w-68 shrink-0 overflow-hidden rounded-3xl lg:flex print:hidden">
         <SidebarContent onOpenSearch={openSearch} />
       </aside>
@@ -249,7 +249,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {isMobileNavOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden print:hidden">
           <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setIsMobileNavOpen(false)} />
-          <div className="glass-strong animate-rise relative m-3 flex w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-3xl">
+          <div className="glass-strong animate-rise relative m-3 mb-[calc(0.75rem+env(safe-area-inset-bottom))] flex w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-3xl">
             <button
               type="button"
               className="absolute right-3 top-4 z-10 flex size-10 items-center justify-center rounded-xl text-text-secondary hover:bg-slate-100"

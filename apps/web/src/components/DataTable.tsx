@@ -71,7 +71,7 @@ export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'ไม่�
                 </div>
               ) : (
                 // Unlabelled column = row actions: give them their own full-width strip.
-                <div key={column.key} className="mt-2 flex justify-end border-t border-slate-200/70 pt-2 text-sm">
+                <div key={column.key} className="mt-2 flex justify-end border-t border-slate-200/70 pt-2 text-sm empty:hidden">
                   {column.render(row)}
                 </div>
               ),

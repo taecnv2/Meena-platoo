@@ -29,9 +29,10 @@ export function DateRangeFilter({ value, onChange, className }: DateRangeFilterP
   }
 
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
-      {/* One swipeable row on phones so the presets don't push the results below the fold. */}
-      <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+    <div className={cn('flex min-w-0 flex-col gap-3', className)}>
+      {/* One swipeable row on phones so the presets don't push the results below the fold;
+          it runs to the screen edge (AppLayout's px-3) so a cut-off chip reads as "swipe for more". */}
+      <div className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {DATE_PRESETS.map((preset) => (
           <button
             key={preset}

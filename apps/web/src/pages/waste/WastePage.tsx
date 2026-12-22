@@ -262,8 +262,8 @@ export function WastePage() {
 
       <div className="flex flex-col gap-3">
         <h2 className="px-1 text-base font-bold text-text-primary">รายการทั้งหมด</h2>
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="max-w-xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="sm:max-w-xs">
             <Select
               label="สถานะ"
               placeholder="ทุกสถานะ"

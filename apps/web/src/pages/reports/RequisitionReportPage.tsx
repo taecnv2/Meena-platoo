@@ -12,7 +12,7 @@ import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
-import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
+import { formatCurrency, formatDate, formatNumber, formatQuantity } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type {
   RequisitionReportIngredientRow,
@@ -127,7 +127,7 @@ export function RequisitionReportPage() {
                 <div className="flex flex-col gap-1.5">
                   {data.trend.map((point) => (
                     <div key={point.date} className="flex items-center justify-between text-sm">
-                      <span className="text-text-secondary">{point.date}</span>
+                      <span className="text-text-secondary">{formatDate(point.date)}</span>
                       <span className="font-medium text-text-primary">{formatQuantity(point.count, 'ใบ')}</span>
                     </div>
                   ))}

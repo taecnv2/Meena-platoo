@@ -41,7 +41,7 @@ export function WasteDetail({ waste, review, canApprove, onApprove, onReject }: 
     <Card className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
       <h2 className="text-lg font-bold">
         <IngredientLink id={waste.ingredientId}>{nameOf(waste.ingredientId)}</IngredientLink>
-        <span className="num ml-2 text-sm font-normal text-text-secondary">{waste.code}</span>
+        <span className="num ml-2 whitespace-nowrap text-sm font-normal text-text-secondary">{waste.code}</span>
       </h2>
       <WastePicture waste={waste} name={nameOf(waste.ingredientId)} />
       <dl className="flex flex-col gap-2.5 text-sm">

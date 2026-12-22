@@ -358,7 +358,7 @@ export function CreateRequisitionPage() {
           />
 
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button size="lg" className="flex-1" onClick={() => void submit()} isLoading={isSaving}>
+            <Button size="lg" className="sm:flex-1" onClick={() => void submit()} isLoading={isSaving}>
               {lines.length > 0 ? `ส่งใบเบิก ${formatNumber(lines.length)} รายการ` : 'ส่งใบเบิก'}
             </Button>
             {lines.length > 0 ? (

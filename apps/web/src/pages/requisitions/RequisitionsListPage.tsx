@@ -85,7 +85,7 @@ export function RequisitionsListPage() {
         }
       />
 
-      <div className="max-w-xs">
+      <div className="sm:max-w-xs">
         <Select
           label="สถานะ"
           placeholder="ทุกสถานะ"

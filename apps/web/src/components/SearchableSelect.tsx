@@ -62,6 +62,7 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
     const [query, setQuery] = useState('')
     const [activeIndex, setActiveIndex] = useState(0)
     const listRef = useRef<HTMLUListElement>(null)
+    const popoverRef = useRef<HTMLDivElement>(null)
 
     const selectedOption = options.find((option) => option.value === selected)
 
@@ -74,6 +75,13 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
     useEffect(() => {
       listRef.current?.children[activeIndex]?.scrollIntoView({ block: 'nearest' })
     }, [activeIndex])
+
+    // On a phone the list would otherwise open underneath the fixed bottom tab bar.
+    useEffect(() => {
+      if (isOpen) {
+        popoverRef.current?.scrollIntoView({ block: 'nearest' })
+      }
+    }, [isOpen])
 
     const open = () => {
       if (disabled) {
@@ -147,7 +155,7 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
             onKeyDown={handleKeyDown}
             onBlur={() => setIsOpen(false)}
             className={cn(
-              'h-11 w-full rounded-xl border bg-white/90 pl-9 pr-9 text-sm text-text-primary outline-none transition-colors',
+              'h-11 w-full rounded-xl border text-ellipsis bg-white/90 pl-9 pr-9 text-sm text-text-primary outline-none transition-colors',
               'placeholder:text-text-secondary focus:border-primary focus:ring-4 focus:ring-primary/15',
               'disabled:cursor-not-allowed disabled:bg-slate-50',
               error ? 'border-danger' : 'border-slate-300/80',
@@ -156,42 +164,45 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
           />
           <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-secondary" aria-hidden />
           {isOpen ? (
-            <ul
-              id={listId}
-              ref={listRef}
-              role="listbox"
-              className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-white/80 glass-strong py-1 shadow-lg"
-            >
-              {visible.length === 0 ? (
-                <li className="px-3 py-2 text-sm text-text-secondary">ไม่พบรายการที่ตรงกับ "{query}"</li>
-              ) : (
-                visible.map((option, index) => (
-                  <li
-                    key={option.value}
-                    role="option"
-                    aria-selected={option.value === selected}
-                    // mousedown (not click) so the choice lands before the input's blur closes the list
-                    onMouseDown={(event) => {
-                      event.preventDefault()
-                      choose(option)
-                    }}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    className={cn(
-                      'cursor-pointer px-3 py-2 text-sm text-text-primary',
-                      index === activeIndex ? 'bg-primary-light' : '',
-                      option.value === selected ? 'font-semibold' : '',
-                    )}
-                  >
-                    {option.label}
+            // The padding is scroll room, so the end of the list can clear the fixed bottom tab bar.
+            <div ref={popoverRef} className="pointer-events-none absolute z-30 w-full pb-28 pt-1 lg:pb-0">
+              <ul
+                id={listId}
+                ref={listRef}
+                role="listbox"
+                className="pointer-events-auto max-h-72 w-full overflow-y-auto rounded-xl border border-white/80 glass-strong py-1 shadow-lg"
+              >
+                {visible.length === 0 ? (
+                  <li className="px-3 py-2 text-sm text-text-secondary">ไม่พบรายการที่ตรงกับ "{query}"</li>
+                ) : (
+                  visible.map((option, index) => (
+                    <li
+                      key={option.value}
+                      role="option"
+                      aria-selected={option.value === selected}
+                      // mousedown (not click) so the choice lands before the input's blur closes the list
+                      onMouseDown={(event) => {
+                        event.preventDefault()
+                        choose(option)
+                      }}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      className={cn(
+                        'cursor-pointer px-3 py-2 text-sm text-text-primary',
+                        index === activeIndex ? 'bg-primary-light' : '',
+                        option.value === selected ? 'font-semibold' : '',
+                      )}
+                    >
+                      {option.label}
+                    </li>
+                  ))
+                )}
+                {matches.length > visible.length ? (
+                  <li className="px-3 py-2 text-xs text-text-secondary">
+                    แสดง {visible.length} จาก {matches.length} รายการ พิมพ์เพิ่มเพื่อค้นหาให้แคบลง
                   </li>
-                ))
-              )}
-              {matches.length > visible.length ? (
-                <li className="px-3 py-2 text-xs text-text-secondary">
-                  แสดง {visible.length} จาก {matches.length} รายการ พิมพ์เพิ่มเพื่อค้นหาให้แคบลง
-                </li>
-              ) : null}
-            </ul>
+                ) : null}
+              </ul>
+            </div>
           ) : null}
           <select
             ref={selectRef}

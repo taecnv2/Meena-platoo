@@ -54,7 +54,7 @@ export function ComparisonReportPage() {
         ) : null}
       </div>
 
-      <div className="max-w-xs">
+      <div className="sm:max-w-xs">
         <Select
           label="ช่วงเวลา"
           options={COMPARISON_PERIOD_TYPES.map((type) => ({ value: type, label: COMPARISON_PERIOD_LABEL[type] }))}

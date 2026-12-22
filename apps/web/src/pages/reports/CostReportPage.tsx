@@ -76,7 +76,7 @@ export function CostReportPage() {
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
-        <div className="max-w-xs">
+        <div className="sm:max-w-xs">
           <Select
             label="โซน"
             placeholder="ทุกโซน"
