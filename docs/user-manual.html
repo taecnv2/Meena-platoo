@@ -765,6 +765,29 @@ const FLOWS = [
   next: { th: `กด [[ส่งให้ Supplier]] เพื่อคัดลอกข้อความ (ไม่มีราคา) หรือดาวน์โหลด PDF (มีราคา) แล้วส่งต่อเอง เมื่อของมาส่ง ผู้มีสิทธิ์รับของ (เจ้าของ ผู้จัดการร้าน ผู้จัดการสต๊อก) เปิดใบนี้แล้วกด รับสินค้า`, en: `Press [[ส่งให้ Supplier|Send to supplier]] to copy a message (no prices) or download a PDF (with prices), then send it yourself. When the goods arrive, someone allowed to receive (owner, store manager, inventory manager) opens this PO and presses Receive.` },
   links: ['po-receive'] },
 
+{ id: 'bills', tab: 'admin', group: 'buy', roles: ['O','M'], perm: 'purchasing.create · purchasing.approve',
+  title: { th: `บิล Supplier และวันครบกำหนดจ่าย`, en: `Supplier bills and due dates` },
+  sum: { th: `รู้ว่าค้างจ่ายใครเท่าไร ครบกำหนดเมื่อไร ระบบจดไว้ว่าจ่ายแล้วเท่านั้น ไม่ได้โอนเงินให้`, en: `See who is owed what, and when it is due. The system only notes that you paid; it never moves money.` },
+  menu: { th: `{{จัดซื้อ › บิลและการจ่าย}}`, en: `{{จัดซื้อ › บิลและการจ่าย|Purchasing › Bills and payments}}` },
+  chips: { th: [`รับของแล้ว`, `ทำบิล`, `เตือนเมื่อใกล้ครบ`, `บันทึกการจ่าย`], en: [`Goods received`, `Record bill`, `Reminder when due`, `Record payment`] },
+  steps: {
+    th: [
+      `ครั้งแรก เปิด {{ข้อมูลพื้นฐาน › Supplier}} กด [[แก้ไข]] ใส่ [[เครดิต (วัน)]] เว้นว่าง = จ่ายตอนรับของ`,
+      `เปิด {{จัดซื้อ › บิลและการจ่าย}} ที่กล่อง **รับของแล้ว ยังไม่ได้ทำบิล** กด [[ทำบิล]]`,
+      `ติ๊กของที่อยู่ในบิล ตรวจเลขที่บิล ยอดเงิน และวันครบกำหนด แล้วกด [[บันทึกบิล]]`,
+      `เมื่อจ่ายแล้ว ติ๊กบิลของ Supplier เดียวกัน กด [[บันทึกการจ่าย]] แก้ยอดได้ถ้าจ่ายบางส่วน`,
+      `ถ้า Supplier ลดหนี้ให้ เปิดบิล กด [[เพิ่มใบลดหนี้]]`,
+    ],
+    en: [
+      `First time: open {{ข้อมูลพื้นฐาน › Supplier|Master data › Suppliers}}, press [[แก้ไข|Edit]] and fill in [[เครดิต (วัน)|Credit days]]. Empty means paid on delivery.`,
+      `Open {{จัดซื้อ › บิลและการจ่าย|Purchasing › Bills and payments}}. Under **รับของแล้ว ยังไม่ได้ทำบิล** (received, not billed) press [[ทำบิล|Record bill]].`,
+      `Tick the goods on the bill, check its number, amount and due date, then press [[บันทึกบิล|Save bill]].`,
+      `Once paid, tick bills of the same supplier and press [[บันทึกการจ่าย|Record payment]]. Change the amount for a part payment.`,
+      `If the supplier credits you, open the bill and press [[เพิ่มใบลดหนี้|Add credit note]].`,
+    ] },
+  notes: { th: [`บันทึกการจ่ายและใบลดหนี้ได้เฉพาะผู้มีสิทธิ์อนุมัติใบสั่งซื้อ`, `ใบลดหนี้ไม่ตัดสต๊อก ถ้าส่งของคืนให้จ่ายสินค้าออกหรือบันทึกของเสียด้วย`, `บันทึกผิดให้กด ยกเลิก ที่รายการนั้น ประวัติยังอยู่`], en: [`Only people who may approve purchase orders can record payments and credit notes.`, `A credit note does not change stock. If goods went back, also issue them out or record waste.`, `Made a mistake? Cancel that entry; its history is kept.`] },
+  links: ['suppliers', 'po-create'] },
+
 { id: 'adjust', tab: 'admin', group: 'control', roles: ['O','M','IM'], perm: 'inventory.adjust',
   title: { th: `ปรับปรุงสต๊อก (แก้ยอดที่บันทึกผิด)`, en: `Adjust stock (fix a wrong balance)` },
   sum: { th: `ประวัติแก้ไม่ได้ ถ้าบันทึกผิดหรือของหาย ให้ปรับยอดพร้อมเหตุผล มีผลทันที และบันทึกว่าใครปรับ`, en: `History cannot be edited. When something was keyed wrong or goes missing, adjust with a reason. It takes effect at once and records who did it.` },
@@ -999,13 +1022,13 @@ const FLOWS = [
   steps: {
     th: [
       `เปิด {{ข้อมูลพื้นฐาน › Supplier}} กด [[เพิ่ม Supplier]] หรือ [[แก้ไข]]`,
-      `กรอก [[รหัส]] [[ชื่อ Supplier]] [[ผู้ติดต่อ]] [[เบอร์โทร]] [[อีเมล]] [[ที่อยู่]] และ [[สถานะ]] ใช้งาน/ปิดใช้งาน แล้วกด [[บันทึก]]`,
-      `กด [[ลบ]] ได้เฉพาะ Supplier ที่ยังไม่เคยมีใบสั่งซื้อหรือการรับสินค้า (ลบถาวร) ถ้าเคยใช้แล้ว ให้ [[แก้ไข]] เปลี่ยนสถานะเป็น **ปิดใช้งาน** แทน`,
+      `กรอก [[รหัส]] [[ชื่อ Supplier]] [[ผู้ติดต่อ]] [[เบอร์โทร]] [[อีเมล]] [[ที่อยู่]] [[เครดิต (วัน)]] และ [[สถานะ]] ใช้งาน/ปิดใช้งาน แล้วกด [[บันทึก]]`,
+      `กด [[ลบ]] ได้เฉพาะ Supplier ที่ยังไม่เคยมีใบสั่งซื้อ การรับสินค้า หรือบิล (ลบถาวร) ถ้าเคยใช้แล้ว ให้ [[แก้ไข]] เปลี่ยนสถานะเป็น **ปิดใช้งาน** แทน`,
     ],
     en: [
       `Open {{ข้อมูลพื้นฐาน › Supplier|Master data › Suppliers}} and press [[เพิ่ม Supplier|Add supplier]] or [[แก้ไข|Edit]].`,
-      `Fill [[รหัส|Code]], [[ชื่อ Supplier|Name]], [[ผู้ติดต่อ|Contact]], [[เบอร์โทร|Phone]], [[อีเมล|Email]], [[ที่อยู่|Address]] and [[สถานะ|Status]] active/inactive, then [[บันทึก|Save]].`,
-      `[[ลบ|Delete]] only works for suppliers never used on a PO or stock-in (permanent). Otherwise [[แก้ไข|Edit]] and set status to **ปิดใช้งาน** (inactive).`,
+      `Fill [[รหัส|Code]], [[ชื่อ Supplier|Name]], [[ผู้ติดต่อ|Contact]], [[เบอร์โทร|Phone]], [[อีเมล|Email]], [[ที่อยู่|Address]], [[เครดิต (วัน)|Credit days]] and [[สถานะ|Status]] active/inactive, then [[บันทึก|Save]].`,
+      `[[ลบ|Delete]] only works for suppliers never used on a PO, stock-in or bill (permanent). Otherwise [[แก้ไข|Edit]] and set status to **ปิดใช้งาน** (inactive).`,
     ] },
   links: ['po-create', 'stock-in'] },
 

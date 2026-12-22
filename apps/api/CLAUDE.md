@@ -62,6 +62,8 @@ Permission codes follow `resource.action` (e.g. `requisition.approve`) and must 
 
 **PO due dates**: `PurchaseOrder.expectedOn` is a `'YYYY-MM-DD'` string, moved only through `PATCH /purchasing/:id/expected-date` (counts `rescheduleCount`). Lateness and received % live in `purchasing/order-progress.util.ts`; `pages/purchasing/components/orderFigures.ts` in the web mirrors the received %. On-time delivery is judged only for orders with a due date.
 
+**Supplier bills** (`supplier-bills/`): what a supplier charged, its due date (`Supplier.creditDays`, null = paid on delivery), payments and credit notes. It only records payments made elsewhere and moves no stock. No permissions or zones of its own: `purchasing.read` sees, `purchasing.create` records bills, `purchasing.approve` records payments and credit notes. `receiptIds` are STOCK_IN movements, each on one bill at most (unique index); cancelling moves them to `releasedReceiptIds`. `paidAmount`, `creditAmount` and `outstanding` always come from `billFigures()`, and undone payments stay with `cancelledAt`. `unbilled.service.ts` lists the last 90 days' deliveries without a bill. The morning digest sends `BILL_DUE` by `shouldRemindBill()`.
+
 **Order for the supplier**: `GET /purchasing/:id/document` (`purchase-order-pdf.ts`, needs `purchasing.create`) is the PDF of an approved order; the chat text is built in the web (`supplierMessage.ts`), without prices. Neither includes the order's `remark`. Nothing is sent from the system.
 
 **Waste photos** (`waste/`): one per report, shrunk in the browser (`utils/photo.ts`), checked by content (`waste-photo.util.ts`), kept in their own collection with a 180-day TTL and served only by `GET /waste/:id/photo` (zone-scoped). Lists carry `hasPhoto`, never the picture.
@@ -90,7 +92,7 @@ Permission codes follow `resource.action` (e.g. `requisition.approve`) and must 
 
 **Seeding roles and zones** (`database/role-seed.util.ts`): safe on production. A default role keeps the restaurant's edits and only receives permission codes the `permissions` collection has never seen (OWNER always gets all); existing zones are left alone. `SEED_RESET_ROLES=true` puts the defaults back. So a new permission reaches the default roles only on the first seed after it is added to the registry.
 
-**Log retention**: `notifications` and `auditLogs` carry a TTL index on `createdAt` (`LOG_RETENTION_DAYS` = 180 in `common/constants/retention.ts`); `sessions` expire on their own `expiresAt`. Business records (movements, requisitions, transfers, POs, waste, stock counts, production) are never expired — reports are rebuilt from them. Suppliers can be hard-deleted (`suppliers.delete`) only when no PO or stock movement references them; otherwise deactivate.
+**Log retention**: `notifications` and `auditLogs` carry a TTL index on `createdAt` (`LOG_RETENTION_DAYS` = 180 in `common/constants/retention.ts`); `sessions` expire on their own `expiresAt`. Business records (movements, requisitions, transfers, POs, waste, stock counts, production) are never expired — reports are rebuilt from them. Suppliers can be hard-deleted (`suppliers.delete`) only when no PO, stock movement or bill references them; otherwise deactivate.
 
 **Response/error conventions**: `TransformInterceptor` wraps all successful responses as `{ success: true, data }`; `HttpExceptionFilter` normalizes error responses. User-facing exception messages (validation, `ForbiddenException`, etc.) are written in Thai (see `common/guards/*.guard.ts`) — keep this convention for new endpoints per `plan.md` §63.
 
