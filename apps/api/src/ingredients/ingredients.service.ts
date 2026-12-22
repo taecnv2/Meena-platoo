@@ -93,8 +93,11 @@ export class IngredientsService {
     private readonly unitModel: Model<UnitDocument>,
   ) {}
 
-  findAll(): Promise<Ingredient[]> {
-    return this.ingredientModel.find().sort({ name: 1 }).lean();
+  findAll(ids?: string[]): Promise<Ingredient[]> {
+    return this.ingredientModel
+      .find(ids ? { _id: { $in: ids } } : {})
+      .sort({ name: 1 })
+      .lean();
   }
 
   async findById(id: string): Promise<Ingredient> {

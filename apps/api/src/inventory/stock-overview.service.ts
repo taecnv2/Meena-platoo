@@ -6,7 +6,10 @@ import {
   type StockStatus,
 } from '../common/utils/stock-status.util';
 import { IngredientsService } from '../ingredients/ingredients.service';
-import type { Ingredient } from '../ingredients/schemas/ingredient.schema';
+import {
+  Ingredient,
+  type IngredientDocument,
+} from '../ingredients/schemas/ingredient.schema';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
 import {
   StockMovement,
@@ -76,12 +79,23 @@ export class StockOverviewService {
     private readonly movementModel: Model<StockMovementDocument>,
     @InjectModel(Unit.name)
     private readonly unitModel: Model<UnitDocument>,
+    @InjectModel(Ingredient.name)
+    private readonly ingredientModel: Model<IngredientDocument>,
     private readonly ingredientsService: IngredientsService,
   ) {}
 
-  async getOverview(zoneIds?: string[]): Promise<StockOverview> {
+  /** `ingredientIds` answers for those only; far cheaper than picking rows out of the whole list. */
+  async getOverview({
+    zoneIds,
+    ingredientIds,
+  }: {
+    zoneIds?: string[];
+    ingredientIds?: string[];
+  } = {}): Promise<StockOverview> {
     const now = new Date();
     const from = new Date(now.getTime() - USAGE_WINDOW_DAYS * DAY_MS);
+    const ids = ingredientIds?.map((id) => new Types.ObjectId(id));
+    const onlyThese = ids ? { ingredientId: { $in: ids } } : {};
     const [
       ingredients,
       balances,
@@ -91,16 +105,16 @@ export class StockOverviewService {
       units,
       latest,
     ] = await Promise.all([
-      this.ingredientsService.findAll() as Promise<
+      this.ingredientsService.findAll(ingredientIds) as Promise<
         Array<Ingredient & { _id: Types.ObjectId }>
       >,
-      this.zoneStockModel.find().lean(),
+      this.zoneStockModel.find(onlyThese).lean(),
       this.movementModel.aggregate<{
         _id: { ingredientId: Types.ObjectId; unit: string };
         used: number;
         wasted: number;
       }>([
-        { $match: { createdAt: { $gte: from } } },
+        { $match: { ...onlyThese, createdAt: { $gte: from } } },
         {
           $group: {
             _id: { ingredientId: '$ingredientId', unit: '$unit' },
@@ -132,36 +146,14 @@ export class StockOverviewService {
           },
         },
       ]),
-      this.movementModel.aggregate<{
-        _id: { ingredientId: Types.ObjectId; unit: string };
-        cost: number;
-      }>([
-        { $match: { movementType: 'STOCK_IN', unitCost: { $gt: 0 } } },
-        { $sort: { createdAt: -1 } },
-        {
-          $group: {
-            _id: { ingredientId: '$ingredientId', unit: '$unit' },
-            cost: { $first: '$unitCost' },
-          },
-        },
-      ]),
+      this.findLastPrices(ids),
       this.movementModel
         .findOne()
         .sort({ _id: 1 })
         .select('createdAt')
         .lean<{ createdAt: Date } | null>(),
       this.unitModel.find().select('code').lean(),
-      this.movementModel.aggregate<{
-        _id: { ingredientId: Types.ObjectId; zoneId: Types.ObjectId };
-        at: Date;
-      }>([
-        {
-          $group: {
-            _id: { ingredientId: '$ingredientId', zoneId: '$zoneId' },
-            at: { $max: '$createdAt' },
-          },
-        },
-      ]),
+      this.findLastMoves(ids),
     ]);
 
     const startedAt = firstMovement?.createdAt ?? null;
@@ -256,6 +248,100 @@ export class StockOverviewService {
         (row) => !inactive.has(row.ingredientId) || row.quantity > 0,
       ),
     };
+  }
+
+  /**
+   * Last price paid per ingredient, in its present base unit. One index seek per ingredient, so
+   * it costs the same however long the history gets.
+   */
+  private findLastPrices(
+    ids?: Types.ObjectId[],
+  ): Promise<
+    Array<{ _id: { ingredientId: Types.ObjectId; unit: string }; cost: number }>
+  > {
+    return this.ingredientModel.aggregate([
+      ...(ids ? [{ $match: { _id: { $in: ids } } }] : []),
+      {
+        $lookup: {
+          from: 'units',
+          localField: 'baseUnitId',
+          foreignField: '_id',
+          as: 'unit',
+        },
+      },
+      { $unwind: '$unit' },
+      {
+        $lookup: {
+          from: 'stockMovements',
+          let: { ingredientId: '$_id', unit: '$unit.code' },
+          pipeline: [
+            {
+              $match: {
+                movementType: 'STOCK_IN',
+                unitCost: { $gt: 0 },
+                $expr: {
+                  $and: [
+                    { $eq: ['$ingredientId', '$$ingredientId'] },
+                    { $eq: ['$unit', '$$unit'] },
+                  ],
+                },
+              },
+            },
+            { $sort: { createdAt: -1 } },
+            { $limit: 1 },
+          ],
+          as: 'purchase',
+        },
+      },
+      { $unwind: '$purchase' },
+      {
+        $project: {
+          _id: { ingredientId: '$_id', unit: '$unit.code' },
+          cost: '$purchase.unitCost',
+        },
+      },
+    ]);
+  }
+
+  /** When each stocked ingredient last moved in each zone; one index seek per stock row. */
+  private findLastMoves(ids?: Types.ObjectId[]): Promise<
+    Array<{
+      _id: { ingredientId: Types.ObjectId; zoneId: Types.ObjectId };
+      at: Date;
+    }>
+  > {
+    return this.zoneStockModel.aggregate([
+      ...(ids ? [{ $match: { ingredientId: { $in: ids } } }] : []),
+      {
+        $lookup: {
+          from: 'stockMovements',
+          let: { ingredientId: '$ingredientId', zoneId: '$zoneId' },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ['$ingredientId', '$$ingredientId'] },
+                    { $eq: ['$zoneId', '$$zoneId'] },
+                  ],
+                },
+              },
+            },
+            { $sort: { createdAt: -1 } },
+            { $limit: 1 },
+            { $project: { createdAt: 1 } },
+          ],
+          as: 'movement',
+        },
+      },
+      { $unwind: '$movement' },
+      {
+        $project: {
+          _id: { ingredientId: '$ingredientId', zoneId: '$zoneId' },
+          at: '$movement.createdAt',
+        },
+      },
+    ]);
   }
 }
 

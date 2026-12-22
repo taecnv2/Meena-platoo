@@ -68,7 +68,7 @@ export class StockExpiryService {
       this.zoneStockModel
         .find({ ingredientId: { $in: ids }, quantity: { $gt: 0 } })
         .lean(),
-      this.stockOverviewService.getOverview(),
+      this.stockOverviewService.getOverview({ ingredientIds: ids }),
       this.wasteModel
         .find({ status: 'PENDING_APPROVAL', stockLotId: { $ne: null } })
         .select('stockLotId')

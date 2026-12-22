@@ -53,6 +53,14 @@ import {
   PurchaseOrderDocument,
 } from '../purchasing/schemas/purchase-order.schema';
 
+/** Documents waiting for approval, by type. */
+export interface PendingApprovals {
+  requisitions: number;
+  purchaseOrders: number;
+  waste: number;
+  stockCounts: number;
+}
+
 export interface DashboardSummary {
   inventory: {
     stockValue: number;
@@ -83,13 +91,7 @@ export interface DashboardSummary {
   operations: {
     pendingApprovals: number;
     pendingTransfers: number;
-    /** pendingApprovals split by document type, for the dashboard's "waiting for you" list. */
-    pending: {
-      requisitions: number;
-      purchaseOrders: number;
-      waste: number;
-      stockCounts: number;
-    };
+    pending: PendingApprovals;
     stockCountStatus: Record<string, number>;
   };
 }
@@ -160,10 +162,7 @@ export class DashboardService {
       requestsInRange,
       requestsToday,
       requestsThisMonth,
-      pendingRequests,
-      pendingPurchaseOrders,
-      pendingWaste,
-      pendingStockCounts,
+      pending,
       topZone,
       pendingTransfers,
       stockCountStatus,
@@ -176,10 +175,7 @@ export class DashboardService {
       this.requisitionModel.countDocuments({
         createdAt: { $gte: defaultFrom, $lte: now },
       }),
-      this.requisitionModel.countDocuments({ status: 'PENDING' }),
-      this.purchaseOrderModel.countDocuments({ status: 'PENDING' }),
-      this.wasteModel.countDocuments({ status: 'PENDING_APPROVAL' }),
-      this.stockCountModel.countDocuments({ status: 'PENDING_APPROVAL' }),
+      this.getPending(),
       this.getTopRequestingZone(range),
       this.transferModel.countDocuments({ status: 'PENDING' }),
       this.getStockCountStatus(range),
@@ -194,23 +190,30 @@ export class DashboardService {
         today: requestsToday,
         thisMonth: requestsThisMonth,
         requestsInRange,
-        pendingRequests,
+        pendingRequests: pending.requisitions,
         topRequestingZone: topZone,
       },
       waste,
       operations: {
         pendingApprovals:
-          pendingRequests + pendingPurchaseOrders + pendingWaste,
+          pending.requisitions + pending.purchaseOrders + pending.waste,
         pendingTransfers,
-        pending: {
-          requisitions: pendingRequests,
-          purchaseOrders: pendingPurchaseOrders,
-          waste: pendingWaste,
-          stockCounts: pendingStockCounts,
-        },
+        pending,
         stockCountStatus,
       },
     };
+  }
+
+  /** The badges in the menu, which every page asks for every minute. */
+  async getPending(): Promise<PendingApprovals> {
+    const [requisitions, purchaseOrders, waste, stockCounts] =
+      await Promise.all([
+        this.requisitionModel.countDocuments({ status: 'PENDING' }),
+        this.purchaseOrderModel.countDocuments({ status: 'PENDING' }),
+        this.wasteModel.countDocuments({ status: 'PENDING_APPROVAL' }),
+        this.stockCountModel.countDocuments({ status: 'PENDING_APPROVAL' }),
+      ]);
+    return { requisitions, purchaseOrders, waste, stockCounts };
   }
 
   /**

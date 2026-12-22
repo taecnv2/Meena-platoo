@@ -69,9 +69,9 @@ export class InventoryController {
   @RequirePermission(PERMISSION_CODES.INVENTORY_READ)
   @Get('overview')
   getOverview(@CurrentUser() user: RequestUser): Promise<StockOverview> {
-    return this.stockOverviewService.getOverview(
-      user.isSuperScope ? undefined : user.zoneIds,
-    );
+    return this.stockOverviewService.getOverview({
+      zoneIds: user.isSuperScope ? undefined : user.zoneIds,
+    });
   }
 
   /** Dated stock, soonest expiry first, plus tracked stock that still has no date. */

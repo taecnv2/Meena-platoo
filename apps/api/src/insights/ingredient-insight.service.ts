@@ -97,7 +97,10 @@ export class IngredientInsightService {
     const unit = ingredient.baseUnitId.code;
     const [overview, lots, waste, movements, purchases, menus] =
       await Promise.all([
-        this.stockOverviewService.getOverview(zoneIds),
+        this.stockOverviewService.getOverview({
+          zoneIds,
+          ingredientIds: [id],
+        }),
         this.stockLotsService.findAll({ ingredientIds: [id], zoneIds }),
         this.getWaste(id, unit, zoneIds),
         this.movementModel

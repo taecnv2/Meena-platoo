@@ -103,3 +103,4 @@ export class Waste {
 export const WasteSchema = SchemaFactory.createForClass(Waste);
 WasteSchema.index({ zoneId: 1, createdAt: -1 });
 WasteSchema.index({ status: 1, createdAt: -1 });
+WasteSchema.index({ createdAt: -1 });

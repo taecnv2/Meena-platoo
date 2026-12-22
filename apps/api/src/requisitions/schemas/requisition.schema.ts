@@ -123,3 +123,4 @@ export const RequisitionSchema = SchemaFactory.createForClass(Requisition);
 RequisitionSchema.index({ fromZoneId: 1, createdAt: -1 });
 RequisitionSchema.index({ toZoneId: 1, createdAt: -1 });
 RequisitionSchema.index({ status: 1, createdAt: -1 });
+RequisitionSchema.index({ createdAt: -1 });
