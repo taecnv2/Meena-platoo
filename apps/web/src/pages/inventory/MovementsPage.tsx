@@ -10,23 +10,24 @@ import { SearchableSelect } from '@/components/SearchableSelect'
 import { Select } from '@/components/Select'
 import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { IngredientLink } from '@/components/DetailLink'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { ExportButton } from '@/components/ExportButton'
 import { MOVEMENT_TYPE_LABEL } from '@/constants/labels'
 import { usePermission } from '@/hooks/usePermission'
 import { useUserNames } from '@/hooks/useUserNames'
 import { PERMISSIONS } from '@/constants/permissions'
-import { formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
+import { formatShortDateTime } from '@/utils/calendarDate'
+import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
-import { MOVEMENT_TYPES, type MovementType, type StockMovement } from '@/types/entities'
+import { IN_MOVEMENT_TYPES, MOVEMENT_TYPES, type StockMovement } from '@/types/entities'
 import {
   buildUnitNameByCode,
   formatInputQuantity,
   formatMovementReason,
   formatWeight,
 } from './components/inventoryFormat'
-
-const INCOMING_TYPES: MovementType[] = ['STOCK_IN', 'TRANSFER_IN', 'ADJUSTMENT_IN', 'PRODUCTION_IN', 'UNIT_CHANGE_IN']
+import { MovementSource } from './components/MovementSource'
 
 /** Rows to load: start light, then more on request, up to the API's ceiling. */
 const LIMITS = [200, 1000, 5000]
@@ -63,24 +64,52 @@ export function MovementsPage() {
   const unitName = (code: string) => unitNameByCode.get(code) ?? code
 
   const columns: Array<DataTableColumn<StockMovement>> = [
-    { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
-    { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
-    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'date', header: 'วันที่', className: 'whitespace-nowrap', render: (row) => formatShortDateTime(row.createdAt) },
+    {
+      key: 'ingredient',
+      header: 'วัตถุดิบ',
+      render: (row) => (
+        <span className="flex flex-col">
+          <IngredientLink id={row.ingredientId}>{ingredientMap.get(row.ingredientId)?.name ?? '-'}</IngredientLink>
+          <span className="text-xs text-text-secondary">{zoneMap.get(row.zoneId) ?? '-'}</span>
+        </span>
+      ),
+    },
     {
       key: 'type',
       header: 'ประเภท',
       render: (row) => (
-        <Badge color={INCOMING_TYPES.includes(row.movementType) ? 'success' : row.movementType === 'WASTE' ? 'danger' : 'gray'}>
+        <Badge color={IN_MOVEMENT_TYPES.includes(row.movementType) ? 'success' : row.movementType === 'WASTE' ? 'danger' : 'gray'}>
           {MOVEMENT_TYPE_LABEL[row.movementType] ?? row.movementType}
         </Badge>
       ),
     },
-    { key: 'quantity', header: 'จำนวน', render: (row) => formatQuantity(row.quantity, unitName(row.unit)) },
-    { key: 'input', header: 'บันทึกเป็น', render: (row) => formatInputQuantity(row, unitNameByCode) ?? '-' },
-    { key: 'reason', header: 'เหตุผล', render: (row) => formatMovementReason(row.reason) ?? '-' },
-    { key: 'weight', header: 'น้ำหนัก (กก.)', render: (row) => formatWeight(row.weight) },
+    {
+      key: 'quantity',
+      header: 'จำนวน',
+      render: (row) => {
+        const details = [formatInputQuantity(row, unitNameByCode), row.weight ? `หนัก ${formatWeight(row.weight)} กก.` : null].filter(Boolean)
+        return (
+          <span className="flex flex-col">
+            <span className="num">{formatQuantity(row.quantity, unitName(row.unit))}</span>
+            {details.length > 0 ? <span className="text-xs text-text-secondary">{details.join(' · ')}</span> : null}
+          </span>
+        )
+      },
+    },
+    { key: 'value', header: 'มูลค่า', className: 'num', render: (row) => (row.totalCost > 0 ? formatCurrency(row.totalCost) : '-') },
+    { key: 'source', header: 'มาจาก', render: (row) => <MovementSource movement={row} /> },
+    {
+      key: 'reason',
+      header: 'เหตุผล',
+      render: (row) => (
+        <span className="flex flex-col">
+          {formatMovementReason(row.reason) ?? (row.remark ? null : '-')}
+          {row.remark ? <span className="text-xs text-text-secondary">{row.remark}</span> : null}
+        </span>
+      ),
+    },
     { key: 'performedBy', header: 'ผู้ทำรายการ', render: (row) => userNames.get(row.performedBy) ?? '-' },
-    { key: 'remark', header: 'หมายเหตุ', render: (row) => row.remark || '-' },
   ]
 
   return (

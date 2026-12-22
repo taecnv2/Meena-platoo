@@ -19,6 +19,11 @@ import { Card, CardBody } from '@/components/Card'
 import { useToast } from '@/components/Toast'
 import { formatCurrency } from '@/utils/format'
 import { today } from '@/utils/calendarDate'
+import { procurementApi } from '@/api/endpoints/procurement'
+import { PERMISSIONS } from '@/constants/permissions'
+import { usePermission } from '@/hooks/usePermission'
+import { getUnitOptions } from '@/utils/units'
+import { LastPriceHint } from './components/LastPriceHint'
 import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
@@ -48,11 +53,15 @@ export function CreatePurchaseOrderPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const canSeePrices = usePermission(PERMISSIONS.PURCHASING_READ)
 
   const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
 
+  const { data: prices } = useQuery({ queryKey: ['procurement', 'prices'], queryFn: procurementApi.prices, enabled: canSeePrices })
+  const pricesById = useMemo(() => new Map((prices ?? []).map((row) => [row.ingredientId, row.suppliers])), [prices])
+  const supplierName = (id: string) => suppliers?.find((row) => row._id === id)?.name ?? '-'
   const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
 
   const {
@@ -67,6 +76,7 @@ export function CreatePurchaseOrderPage() {
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
   const watchedItems = useWatch({ control, name: 'items' })
+  const supplierId = useWatch({ control, name: 'supplierId' })
 
   // Links from an ingredient or supplier page name what to order. The selects can only hold a
   // value once their options are there, so this waits for both lists.
@@ -210,6 +220,18 @@ export function CreatePurchaseOrderPage() {
                         />
                       </div>
                     </div>
+                    {ingredient && prices ? (
+                      <LastPriceHint
+                        prices={pricesById.get(ingredient._id) ?? []}
+                        supplierId={supplierId}
+                        supplierName={supplierName}
+                        factor={
+                          getUnitOptions(ingredient, units).find((option) => option.unitId === watchedItems?.[index]?.unitId)?.factor ?? 1
+                        }
+                        unitCost={Number(watchedItems?.[index]?.unitCost) || undefined}
+                        onUse={(unitCost) => setValue(`items.${index}.unitCost`, unitCost, { shouldDirty: true, shouldValidate: true })}
+                      />
+                    ) : null}
                     <p className="text-right text-sm text-text-secondary">
                       รวม <span className="font-medium text-text-primary">{formatCurrency(lineTotal(index))}</span>
                     </p>

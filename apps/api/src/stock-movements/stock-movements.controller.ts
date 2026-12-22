@@ -12,6 +12,10 @@ import { UsersService } from '../users/users.service';
 import { ZonesService } from '../zones/zones.service';
 import { Zone } from '../zones/schemas/zone.schema';
 import { buildStockMovementExportColumns } from './stock-movement-export.columns';
+import {
+  MovementReferencesService,
+  type MovementDocument,
+} from './movement-references.service';
 import { StockMovementsService } from './stock-movements.service';
 import {
   MOVEMENT_TYPES,
@@ -27,6 +31,7 @@ type WithId<T> = T & { _id: Types.ObjectId };
 export class StockMovementsController {
   constructor(
     private readonly stockMovementsService: StockMovementsService,
+    private readonly movementReferencesService: MovementReferencesService,
     private readonly ingredientsService: IngredientsService,
     private readonly zonesService: ZonesService,
     private readonly usersService: UsersService,
@@ -36,7 +41,7 @@ export class StockMovementsController {
   @RequirePermission(PERMISSION_CODES.INVENTORY_READ)
   @ZoneScope({ source: 'query', field: 'zoneId', optional: true })
   @Get()
-  findAll(
+  async findAll(
     @CurrentUser() user: RequestUser,
     @Query('ingredientId') ingredientId?: string,
     @Query('zoneId') zoneId?: string,
@@ -44,8 +49,8 @@ export class StockMovementsController {
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
     @Query('limit') limit?: string,
-  ): Promise<StockMovement[]> {
-    return this.stockMovementsService.findAll({
+  ): Promise<Array<StockMovement & { document: MovementDocument | null }>> {
+    const movements = await this.stockMovementsService.findAll({
       ingredientId,
       zoneId,
       zoneIds: user.isSuperScope ? undefined : user.zoneIds,
@@ -54,6 +59,7 @@ export class StockMovementsController {
       dateTo,
       limit: resolveLimit(limit),
     });
+    return this.movementReferencesService.attach(movements);
   }
 
   @RequirePermission(PERMISSION_CODES.INVENTORY_EXPORT)
@@ -68,7 +74,7 @@ export class StockMovementsController {
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
   ): Promise<StreamableFile> {
-    const [rows, ingredients, zones, userNames] = await Promise.all([
+    const [movements, ingredients, zones, userNames] = await Promise.all([
       this.stockMovementsService.findAll({
         ingredientId,
         zoneId,
@@ -83,6 +89,7 @@ export class StockMovementsController {
       this.zonesService.findAll(),
       this.usersService.findNames(),
     ]);
+    const rows = await this.movementReferencesService.attach(movements);
     const ingredientMap = new Map(
       (ingredients as Array<WithId<Ingredient>>).map((i) => [
         i._id.toString(),
@@ -99,7 +106,7 @@ export class StockMovementsController {
     );
     const buffer = await this.exportService.toFile(
       format,
-      rows as Array<StockMovement & { createdAt: Date }>,
+      rows as Array<(typeof rows)[number] & { createdAt: Date }>,
       columns,
       {
         title: 'ประวัติการเคลื่อนไหวสต๊อก',

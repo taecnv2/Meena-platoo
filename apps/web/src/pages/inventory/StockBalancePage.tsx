@@ -20,6 +20,7 @@ import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
+import { formatShortDateTime } from '@/utils/calendarDate'
 import { formatPackBreakdown } from '@/utils/units'
 import type { StockOverviewRow } from '@/types/entities'
 import { getBaseUnitName } from './components/inventoryFormat'
@@ -144,6 +145,7 @@ export function StockBalancePage() {
     {
       key: 'minimum',
       header: 'ขั้นต่ำ',
+      className: 'whitespace-nowrap',
       render: (row) => (minimumOf(row) > 0 ? formatNumber(minimumOf(row)) : <span className="text-text-secondary">ยังไม่ตั้ง</span>),
     },
     {
@@ -167,6 +169,14 @@ export function StockBalancePage() {
         ) : (
           <span className="num">{formatCurrency(row.value)}</span>
         ),
+    },
+    {
+      key: 'lastMovedAt',
+      header: 'เคลื่อนไหวล่าสุด',
+      render: (row) => {
+        const at = zoneFilter ? row.zones.find((zone) => zone.zoneId === zoneFilter)?.lastMovedAt : row.lastMovedAt
+        return at ? <span className="whitespace-nowrap">{formatShortDateTime(at)}</span> : <span className="text-text-secondary">-</span>
+      },
     },
     {
       key: 'level',

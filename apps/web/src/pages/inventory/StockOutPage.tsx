@@ -12,6 +12,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { IngredientAdder } from '@/components/IngredientAdder'
 import { Input } from '@/components/Input'
+import { useUsableStock } from '@/hooks/useUsableStock'
 import { PageHeader } from '@/components/PageHeader'
 import { QuantityStepper } from '@/components/QuantityStepper'
 import { Select } from '@/components/Select'
@@ -23,7 +24,7 @@ import { STOCK_OUT_REASON_LABEL } from '@/constants/labels'
 import { formatCalendarDate } from '@/utils/calendarDate'
 import { cn } from '@/utils/cn'
 import type { DateRangeValue } from '@/utils/dateRange'
-import { formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
+import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import { STOCK_OUT_REASONS, type ExpiryLot, type StockMovement, type StockOutReason } from '@/types/entities'
 import { planPick } from './components/planPick'
@@ -69,36 +70,8 @@ export function StockOutPage() {
   )
   const zoneId = zoneChoice || (accessibleZones.length === 1 ? accessibleZones[0]._id : '')
 
-  const { data: balances } = useQuery({
-    queryKey: ['inventory', 'balances', zoneId],
-    queryFn: () => inventoryApi.balances({ zoneId }),
-    enabled: Boolean(zoneId),
-  })
-  const { data: expiry } = useQuery({ queryKey: ['inventory', 'lots'], queryFn: inventoryApi.lots })
-  /** Dated stock in this zone, soonest expiry first. */
-  const lotsById = useMemo(() => {
-    const byId = new Map<string, ExpiryLot[]>()
-    for (const lot of expiry?.lots ?? []) {
-      if (lot.zoneId === zoneId) {
-        byId.set(lot.ingredientId, [...(byId.get(lot.ingredientId) ?? []), lot])
-      }
-    }
-    return byId
-  }, [expiry, zoneId])
+  const { isLoaded, lotsById, stockById } = useUsableStock(zoneId)
   const expiredLotsOf = (ingredientId: string) => (lotsById.get(ingredientId) ?? []).filter((lot) => lot.status === 'EXPIRED')
-  /** On hand minus expired goods, which can't be issued. */
-  const stockById = useMemo(
-    () =>
-      new Map(
-        (balances ?? []).map((row) => {
-          const expired = (lotsById.get(row.ingredientId) ?? [])
-            .filter((lot) => lot.status === 'EXPIRED')
-            .reduce((sum, lot) => sum + lot.quantity, 0)
-          return [row.ingredientId, Math.max(0, Math.round((row.quantity - expired) * 10000) / 10000)]
-        }),
-      ),
-    [balances, lotsById],
-  )
   // Only what is really in the zone can be issued.
   const issuable = useMemo(
     () => (ingredients ?? []).filter((ingredient) => (stockById.get(ingredient._id) ?? 0) > 0),
@@ -126,6 +99,8 @@ export function StockOutPage() {
   /** What stays in the zone after this line, in the base unit. */
   const remainingOf = (line: IssueLine) =>
     Math.round(((stockById.get(line.ingredientId) ?? 0) - baseQuantityOf(line)) * 10000) / 10000
+  const valueOf = (line: IssueLine) => baseQuantityOf(line) * (ingredientMap.get(line.ingredientId)?.defaultCost ?? 0)
+  const totalValue = lines.reduce((sum, line) => sum + valueOf(line), 0)
   const errorOf = (line: IssueLine) =>
     remainingOf(line) < 0 ? 'เกินของที่มี' : showErrors && !(Number(line.quantity) > 0) ? 'ใส่จำนวนที่มากกว่า 0' : null
   const hasErrors = lines.some((line) => remainingOf(line) < 0 || !(Number(line.quantity) > 0) || Number(line.weight) < 0)
@@ -166,6 +141,7 @@ export function StockOutPage() {
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
     { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     { key: 'quantity', header: 'จำนวน', render: (row) => formatKeyedQuantity(row, unitNameByCode) },
+    { key: 'value', header: 'มูลค่า', className: 'num', render: (row) => (row.totalCost > 0 ? formatCurrency(row.totalCost) : '-') },
     { key: 'reason', header: 'เหตุผล', render: (row) => formatMovementReason(row.reason) ?? '-' },
     { key: 'weight', header: 'น้ำหนัก (กก.)', render: (row) => formatWeight(row.weight) },
     { key: 'performedBy', header: 'ผู้จ่าย', render: (row) => userNames.get(row.performedBy) ?? '-' },
@@ -230,6 +206,7 @@ export function StockOutPage() {
                         <span className="text-sm text-text-secondary">
                           มี {formatNumber(stockById.get(line.ingredientId) ?? 0)}
                           {remainingOf(line) >= 0 ? ` · จะเหลือ ${formatQuantity(remainingOf(line), baseUnit)}` : ` ${baseUnit}`}
+                          {valueOf(line) > 0 ? ` · ${formatCurrency(valueOf(line))}` : ''}
                         </span>
                       </div>
                       <div className="flex items-center">
@@ -309,7 +286,7 @@ export function StockOutPage() {
 
           {!zoneId ? (
             <p className="text-sm text-text-secondary">เลือกโซนก่อน แล้วจะเพิ่มวัตถุดิบที่มีในโซนนั้นได้</p>
-          ) : balances && issuable.length === 0 ? (
+          ) : isLoaded && issuable.length === 0 ? (
             <p className="text-sm text-text-secondary">โซนนี้ยังไม่มีของในสต๊อก</p>
           ) : (
             <IngredientAdder
@@ -325,6 +302,11 @@ export function StockOutPage() {
             />
           )}
 
+          {totalValue > 0 ? (
+            <p className="text-right text-sm text-text-secondary">
+              มูลค่ารวม <span className="num text-lg font-bold text-text-primary">{formatCurrency(totalValue)}</span>
+            </p>
+          ) : null}
           <Button size="lg" onClick={() => void save()} isLoading={isSaving}>
             {lines.length > 0 ? `บันทึกจ่ายสินค้า ${formatNumber(lines.length)} รายการ` : 'บันทึกจ่ายสินค้า'}
           </Button>
