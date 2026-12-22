@@ -100,6 +100,7 @@ describe('UsersService', () => {
         isSuperScope: false,
         mustChangePassword: false,
         status: 'ACTIVE',
+        pinnedNavPaths: [],
       });
     });
 

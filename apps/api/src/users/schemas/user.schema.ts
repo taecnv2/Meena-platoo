@@ -51,6 +51,10 @@ export class User {
 
   @Prop({ type: Boolean, default: false })
   mustChangePassword!: boolean;
+
+  /** Menu pages this person keeps at the top, in their order. Theirs alone, so left out of user lists. */
+  @Prop({ type: [String], default: [], select: false })
+  pinnedNavPaths!: string[];
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
