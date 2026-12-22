@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
+import type { CountRound } from '../../stock-counts/count-rounds.util';
 
 export type StockSettingsDocument = HydratedDocument<StockSettings>;
 
@@ -24,6 +25,10 @@ export class StockSettings {
   /** Ingredient cost should stay at or under this % of a dish's selling price. */
   @Prop({ default: DEFAULT_FOOD_COST_TARGET_PERCENT, min: 1, max: 100 })
   foodCostTargetPercent!: number;
+
+  /** What to count how often; null until the restaurant sets it. Read by CountRoundsService. */
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: null })
+  countRounds!: CountRound[] | null;
 }
 
 export const StockSettingsSchema = SchemaFactory.createForClass(StockSettings);

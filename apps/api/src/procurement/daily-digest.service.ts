@@ -16,6 +16,8 @@ import {
   type ExpiryLot,
 } from '../inventory/stock-expiry.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CountRoundsService } from '../stock-counts/count-rounds.service';
+import { shouldRemind } from '../stock-counts/count-rounds.util';
 import { ProcurementService } from './procurement.service';
 
 const SEND_FROM_HOUR = 7;
@@ -24,7 +26,7 @@ const FIRST_CHECK_MS = 30 * 1000;
 const NAMES_IN_MESSAGE = 4;
 
 /**
- * Morning notifications about expiring goods and what to order, once per day from 07:00. There is no
+ * Morning notifications about expiring goods, what to order and what to count, once per day from 07:00. There is no
  * external scheduler: whichever process is awake claims the day, so if the host was asleep at 07:00
  * they go out as soon as it wakes.
  */
@@ -39,6 +41,7 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
     private readonly procurementService: ProcurementService,
     private readonly ingredientsService: IngredientsService,
     private readonly notificationsService: NotificationsService,
+    private readonly countRoundsService: CountRoundsService,
   ) {}
 
   onModuleInit(): void {
@@ -69,6 +72,7 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
       );
       await this.notifyExpiry(names);
       await this.notifyReorder(names);
+      await this.notifyCounts(businessDate(now));
     } catch (error) {
       this.logger.error(
         'Failed to send the morning notifications',
@@ -106,6 +110,34 @@ export class DailyDigestService implements OnModuleInit, OnModuleDestroy {
           .filter(Boolean)
           .join(' · '),
         entity: 'StockLot',
+      });
+    }
+  }
+
+  private async notifyCounts(today: string): Promise<void> {
+    const due = (
+      await this.countRoundsService.getSchedule(undefined, today)
+    ).filter((row) => shouldRemind(row, today));
+    for (const zoneId of new Set(due.map((row) => row.zoneId))) {
+      await this.notificationsService.notifyByPermission({
+        permissions: [PERMISSION_CODES.STOCK_COUNT_CREATE],
+        zoneId,
+        type: 'STOCK_COUNT_DUE',
+        title: 'ถึงรอบตรวจนับสต๊อก',
+        message: due
+          .filter((row) => row.zoneId === zoneId)
+          .map(
+            (row) =>
+              `${row.roundName} (${
+                row.overdueDays === null
+                  ? 'ยังไม่เคยนับ'
+                  : row.overdueDays === 0
+                    ? 'ครบกำหนดวันนี้'
+                    : `เลยกำหนด ${row.overdueDays} วัน`
+              })`,
+          )
+          .join(' · '),
+        entity: 'StockCount',
       });
     }
   }

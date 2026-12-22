@@ -13,6 +13,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CountRoundsService } from './count-rounds.service';
 import { RejectStockCountDto } from './dto/reject-stock-count.dto';
 import { CreateStockCountDto } from './dto/create-stock-count.dto';
 import { StockCount, StockCountDocument } from './schemas/stock-count.schema';
@@ -31,6 +32,7 @@ export class StockCountsService {
     private readonly ingredientsService: IngredientsService,
     private readonly auditLogsService: AuditLogsService,
     private readonly notificationsService: NotificationsService,
+    private readonly countRoundsService: CountRoundsService,
   ) {}
 
   findAll(filter: FindStockCountsFilter): Promise<StockCount[]> {
@@ -68,12 +70,13 @@ export class StockCountsService {
   }
 
   /**
-   * What to count in a zone: everything ever kept there, or only the items that differed when
-   * repeating an earlier count. Ids only -- the counter must not see the expected quantity.
+   * What to count in a zone: everything ever kept there, what a round covers, or only the items
+   * that differed when repeating an earlier count. Ids only -- the counter must not see the expected quantity.
    */
   async getSheet(
     zoneId: string,
     recountOf?: string,
+    roundId?: string,
   ): Promise<{ ingredientIds: string[] }> {
     if (recountOf) {
       const previous = await this.findById(recountOf);
@@ -84,6 +87,11 @@ export class StockCountsService {
         ingredientIds: previous.items
           .filter((item) => item.difference !== 0)
           .map((item) => item.ingredientId.toString()),
+      };
+    }
+    if (roundId) {
+      return {
+        ingredientIds: await this.countRoundsService.getSheet(zoneId, roundId),
       };
     }
     const balances = await this.inventoryService.findBalances({ zoneId });
@@ -113,6 +121,13 @@ export class StockCountsService {
       };
     });
 
+    const coverage = await this.countRoundsService.describeCount({
+      zoneId: dto.zoneId,
+      roundId: dto.roundId,
+      recountOf: dto.recountOf,
+      countedIds: dto.items.map((item) => item.ingredientId),
+    });
+
     const created = await createWithCode({
       prefix: 'SC',
       count: (code) => this.stockCountModel.countDocuments({ code }),
@@ -124,6 +139,7 @@ export class StockCountsService {
           items,
           countedBy: userId,
           recountOf: dto.recountOf ?? null,
+          ...coverage,
         }),
       conflictMessage: 'ไม่สามารถสร้างเลขที่รายการตรวจนับได้ กรุณาลองใหม่',
     });

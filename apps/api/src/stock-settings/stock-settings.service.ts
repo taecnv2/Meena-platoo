@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import type { CountRound } from '../stock-counts/count-rounds.util';
 import {
   DEFAULT_EXPIRY_WARNING_DAYS,
   DEFAULT_FOOD_COST_TARGET_PERCENT,
@@ -34,6 +35,20 @@ export class StockSettingsService {
       foodCostTargetPercent:
         saved?.foodCostTargetPercent ?? DEFAULT_FOOD_COST_TARGET_PERCENT,
     };
+  }
+
+  /** Apart from `get()`, which is what the ordering and cost settings screens show. */
+  async getCountRounds(): Promise<CountRound[] | null> {
+    const saved = await this.settingsModel.findOne({ key: KEY }).lean();
+    return saved?.countRounds ?? null;
+  }
+
+  async setCountRounds(countRounds: CountRound[]): Promise<void> {
+    await this.settingsModel.updateOne(
+      { key: KEY },
+      { $set: { countRounds } },
+      { upsert: true },
+    );
   }
 
   async update(

@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   StreamableFile,
 } from '@nestjs/common';
@@ -19,6 +20,9 @@ import { IngredientsService } from '../ingredients/ingredients.service';
 import { Ingredient } from '../ingredients/schemas/ingredient.schema';
 import { ZonesService } from '../zones/zones.service';
 import { Zone } from '../zones/schemas/zone.schema';
+import { CountRoundsService } from './count-rounds.service';
+import type { CountRound, CountScheduleRow } from './count-rounds.util';
+import { SaveCountRoundsDto } from './dto/count-rounds.dto';
 import { CreateStockCountDto } from './dto/create-stock-count.dto';
 import { RejectStockCountDto } from './dto/reject-stock-count.dto';
 import { buildStockCountExportColumns } from './stock-count-export.columns';
@@ -60,6 +64,7 @@ function hideExpected(count: StockCount, user: RequestUser): VisibleStockCount {
 export class StockCountsController {
   constructor(
     private readonly stockCountsService: StockCountsService,
+    private readonly countRoundsService: CountRoundsService,
     private readonly ingredientsService: IngredientsService,
     private readonly zonesService: ZonesService,
     private readonly exportService: ExportService,
@@ -119,8 +124,35 @@ export class StockCountsController {
   getSheet(
     @Query('zoneId') zoneId: string,
     @Query('recountOf') recountOf?: string,
+    @Query('roundId') roundId?: string,
   ): Promise<{ ingredientIds: string[] }> {
-    return this.stockCountsService.getSheet(zoneId, recountOf);
+    return this.stockCountsService.getSheet(zoneId, recountOf, roundId);
+  }
+
+  /** Declared before ':id'. The rounds, and when each of the caller's zones is due. */
+  @RequirePermission(PERMISSION_CODES.STOCK_COUNT_READ)
+  @Get('rounds')
+  async getRounds(@CurrentUser() user: RequestUser): Promise<{
+    rounds: CountRound[];
+    schedule: CountScheduleRow[];
+  }> {
+    const [rounds, schedule] = await Promise.all([
+      this.countRoundsService.getRounds(),
+      this.countRoundsService.getSchedule(
+        user.isSuperScope ? undefined : user.zoneIds,
+      ),
+    ]);
+    return { rounds, schedule };
+  }
+
+  /** One setting for the whole restaurant, like the other stock settings. */
+  @RequirePermission(PERMISSION_CODES.INGREDIENTS_UPDATE)
+  @Put('rounds')
+  saveRounds(
+    @Body() dto: SaveCountRoundsDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<CountRound[]> {
+    return this.countRoundsService.saveRounds(dto, user.id);
   }
 
   @RequirePermission(PERMISSION_CODES.STOCK_COUNT_READ)

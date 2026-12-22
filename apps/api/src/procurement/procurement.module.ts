@@ -14,6 +14,7 @@ import {
   StockMovement,
   StockMovementSchema,
 } from '../stock-movements/schemas/stock-movement.schema';
+import { StockCountsModule } from '../stock-counts/stock-counts.module';
 import { StockSettingsModule } from '../stock-settings/stock-settings.module';
 import { SuppliersModule } from '../suppliers/suppliers.module';
 import { UnitsModule } from '../units/units.module';
@@ -34,6 +35,7 @@ import { ProcurementService } from './procurement.service';
     SuppliersModule,
     UnitsModule,
     StockSettingsModule,
+    StockCountsModule,
     AuditLogsModule,
     NotificationsModule,
   ],
