@@ -24,11 +24,11 @@ export function StatusTile({ label, value, hint, tone = 'default', isActive, onC
   const content = (
     <>
       <span className="text-sm text-text-secondary">{label}</span>
-      <span className={cn('num text-xl font-bold sm:text-2xl', VALUE_CLASSES[tone])}>{value}</span>
+      <span className={cn('num text-lg font-bold min-[380px]:text-xl sm:text-2xl', VALUE_CLASSES[tone])}>{value}</span>
       {hint ? <span className="text-xs text-text-secondary">{hint}</span> : null}
     </>
   )
-  const className = 'glass flex min-h-24 flex-col items-start justify-center gap-0.5 rounded-2xl px-4 py-3 text-left'
+  const className = 'glass flex min-h-24 flex-col items-start justify-start gap-0.5 rounded-2xl px-4 py-3 text-left'
   if (!onClick) {
     return <div className={className}>{content}</div>
   }

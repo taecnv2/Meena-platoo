@@ -257,7 +257,7 @@ export function DashboardPage() {
             <div className="flex items-center justify-between px-1">
               <h2 className="text-base font-bold text-text-primary">ความเคลื่อนไหวล่าสุด</h2>
               {can(PERMISSIONS.INVENTORY_READ) ? (
-                <Link to="/inventory/movements" className="-my-2 inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline">
+                <Link to="/inventory/movements" className="-my-2 inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline">
                   ประวัติทั้งหมด
                 </Link>
               ) : null}
@@ -387,7 +387,7 @@ function LowStockCard({
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold text-text-primary">ของใกล้หมด · เรียงตามความเร่งด่วน</h2>
         {canSeeStock ? (
-          <Link to="/inventory/balances" className="-my-2 inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline">
+          <Link to="/inventory/balances" className="-my-2 inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline">
             ดูสต๊อกทั้งหมด
           </Link>
         ) : null}
@@ -400,21 +400,21 @@ function LowStockCard({
         <ul className="flex flex-col divide-y divide-slate-200/70 overflow-hidden rounded-xl bg-white/60">
           {insights.lowStockItems.map((item) => (
             <li key={item.ingredientId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
-              <div className="flex min-w-40 flex-1 flex-col">
+              <div className="flex min-w-0 basis-full flex-col sm:min-w-40 sm:flex-1 sm:basis-0">
                 <IngredientLink id={item.ingredientId}>{item.name}</IngredientLink>
                 <span className="num text-xs text-text-secondary">{item.code}</span>
               </div>
-              <div className="num w-36 text-right">
+              <div className="num sm:w-36 sm:text-right">
                 <span className={cn('font-bold', item.totalQuantity <= 0 ? 'text-red-700' : 'text-amber-700')}>
                   {formatNumber(item.totalQuantity)}
                 </span>
                 <span className="text-text-secondary"> / {formatNumber(item.minimumStock)} {item.unitName}</span>
               </div>
-              <span className="h-2 w-28 rounded-full bg-slate-200" role="img" aria-label={`คงเหลือ ${Math.round(item.ratio * 100)}% ของขั้นต่ำ`}>
+              <span className="h-2 min-w-16 flex-1 rounded-full bg-slate-200 sm:w-28 sm:flex-none" role="img" aria-label={`คงเหลือ ${Math.round(item.ratio * 100)}% ของขั้นต่ำ`}>
                 <span className={cn('block h-2 rounded-full', levelColor(item.ratio))} style={{ width: `${Math.max(3, Math.min(100, item.ratio * 100))}%` }} />
               </span>
               {canOrder ? (
-                <Link to={`/purchasing/new?ingredientId=${item.ingredientId}`} className="w-16 text-right font-semibold text-primary hover:underline">
+                <Link to={`/purchasing/new?ingredientId=${item.ingredientId}`} className="-my-2 inline-flex min-h-10 items-center justify-end font-semibold text-primary sm:w-16 hover:underline">
                   สั่งซื้อ
                 </Link>
               ) : null}

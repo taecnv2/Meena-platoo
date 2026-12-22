@@ -14,7 +14,7 @@ import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { WASTE_REASON_LABEL } from '@/constants/labels'
-import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
+import { formatCurrency, formatDate, formatNumber, formatQuantity } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { WasteReportIngredientRow, WasteReportReasonRow, WasteReportZoneRow } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
@@ -72,7 +72,7 @@ export function WasteReportPage() {
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
-        <div className="max-w-xs">
+        <div className="sm:max-w-xs">
           <Select
             label="โซน"
             placeholder="ทุกโซน"
@@ -136,7 +136,7 @@ export function WasteReportPage() {
                 <div className="flex flex-col gap-1.5">
                   {data.trend.map((point) => (
                     <div key={point.date} className="flex items-center justify-between text-sm">
-                      <span className="text-text-secondary">{point.date}</span>
+                      <span className="text-text-secondary">{formatDate(point.date)}</span>
                       <span className="font-medium text-text-primary">{formatCurrency(point.value)}</span>
                     </div>
                   ))}

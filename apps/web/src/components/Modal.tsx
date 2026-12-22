@@ -101,7 +101,7 @@ export function Modal({ isOpen, onClose, title, children, footer, isDirty = fals
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="glass-strong animate-rise flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-3xl outline-none sm:max-w-lg sm:rounded-3xl"
+        className="glass-strong animate-rise flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl pb-[env(safe-area-inset-bottom)] outline-none sm:max-w-lg sm:rounded-3xl sm:pb-0"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-4">

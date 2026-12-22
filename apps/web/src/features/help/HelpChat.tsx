@@ -138,7 +138,8 @@ export function HelpChat() {
     ) : null
 
   return (
-    <div className="print:hidden">
+    // Everything inside is position: fixed; `contents` keeps this wrapper from taking a gap in AppLayout's flex row.
+    <div className="contents print:hidden">
       {!isOpen ? (
         <button
           type="button"
@@ -259,7 +260,7 @@ export function HelpChat() {
             ) : null}
           </div>
 
-          <form onSubmit={handleSubmit} className="flex shrink-0 items-center gap-2 border-t border-border bg-white p-3 sm:rounded-b-2xl">
+          <form onSubmit={handleSubmit} className="flex shrink-0 items-center gap-2 border-t border-border bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:rounded-b-2xl sm:pb-3">
             <input
               ref={inputRef}
               value={input}

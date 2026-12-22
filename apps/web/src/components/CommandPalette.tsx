@@ -128,7 +128,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         role="dialog"
         aria-modal="true"
         aria-label="ค้นหาเมนู"
-        className="glass-strong animate-rise flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl"
+        className="glass-strong animate-rise flex max-h-[70dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-slate-200/70 px-5">

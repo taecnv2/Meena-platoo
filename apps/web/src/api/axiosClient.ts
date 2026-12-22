@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { getAccessToken, setAccessToken } from './tokenStore'
 import type { AuthResponse } from '@/types/auth'
+import { isRateLimited, withRateLimitRetry } from './rateLimit'
 
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000/api'
 
@@ -35,8 +36,11 @@ let refreshPromise: Promise<AuthResponse> | null = null
  * and the 401 retry below) therefore shares one in-flight request.
  */
 export function refreshSession(): Promise<AuthResponse> {
-  refreshPromise ??= axios
-    .post<Envelope>(`${API_URL}/auth/refresh`, {}, { withCredentials: true })
+  // A 429 is sent by the hosting layer before the API sees the request, so the cookie is
+  // still unused and the same refresh can be sent again (see rateLimit.ts).
+  refreshPromise ??= withRateLimitRetry(() =>
+    axios.post<Envelope>(`${API_URL}/auth/refresh`, {}, { withCredentials: true }),
+  )
     .then((response) => {
       const data = response.data.data as AuthResponse
       setAccessToken(data.accessToken)
@@ -68,6 +72,11 @@ axiosClient.interceptors.response.use(
         originalRequest.headers.set('Authorization', `Bearer ${token}`)
         return await axiosClient(originalRequest)
       } catch (refreshError) {
+        if (isRateLimited(refreshError)) {
+          // Still rate limited after the retries: the session itself may be fine, so keep the
+          // user here and let the next request try the refresh again instead of logging out.
+          return Promise.reject(refreshError as Error)
+        }
         setAccessToken(null)
         if (window.location.pathname !== '/login') {
           window.location.href = '/login'
