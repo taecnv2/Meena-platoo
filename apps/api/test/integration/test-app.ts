@@ -25,7 +25,9 @@ export async function createTestApp(): Promise<TestApp> {
   }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app);
-  await app.init();
+  // Without a listening server supertest opens and closes one per request, and about 1 request in
+  // 1,000 then hits a port that is just closing (socket hang up).
+  await app.listen(0, '127.0.0.1');
   const connection = app.get<Connection>(getConnectionToken());
   await Promise.all(
     Object.values(connection.models).map((model) => model.init()),

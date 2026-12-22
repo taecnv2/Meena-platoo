@@ -349,6 +349,7 @@ const FLOWS = [
       `ช่องจำนวนจะมีช่อง **หน่วย** คู่กัน เลือกหน่วยที่ถืออยู่จริงได้ เช่น ลัง แพ็ค กรัม ระบบแปลงเป็นหน่วยหลักให้เอง (เช่น 2 ลัง = 24 ขวด)`,
       `ถ้าเลือกหน่วยแล้วขึ้นว่าแปลงหน่วยไม่ได้ แปลว่าวัตถุดิบนั้นยังไม่ได้ตั้งหน่วยแพ็คนี้ ให้แจ้งผู้ดูแล`,
       `กระดิ่ง **การแจ้งเตือน** มุมขวาบน แจ้งเมื่อใบเบิก ใบสั่งซื้อ หรือรายการของเสียที่คุณสร้าง **ได้รับอนุมัติหรือถูกปฏิเสธ** (พร้อมเหตุผล)`,
+      `เมื่อระบบมีของใหม่ จะมีแถบขึ้นด้านบน กด [[ดู]] เพื่ออ่าน ถ้าวิธีทำงานเปลี่ยน จะมีหน้าต่างขึ้นมาให้อ่านแล้วกด [[รับทราบ]] ย้อนอ่านได้ที่เมนู **มีอะไรใหม่** ถ้าขึ้นว่า **ระบบมีเวอร์ชันใหม่** ให้บันทึกงานก่อน แล้วกด [[โหลดใหม่]]`,
       `ไม่แน่ใจว่าต้องทำอย่างไร กดปุ่ม **ถามวิธีใช้งาน** มุมขวาล่าง (บนมือถือเป็นไอคอน ? ที่แถบด้านบน) แล้วพิมพ์ถาม เช่น "เบิกสินค้าทำอย่างไร" ระบบตอบเป็นขั้นตอน พร้อมปุ่ม **ไปที่หน้า** ที่ต้องใช้`,
     ],
     en: [
@@ -358,6 +359,7 @@ const FLOWS = [
       `Every quantity box has a **unit** picker next to it. Choose the unit you are actually holding (case, pack, gram). The system converts it to the base unit, e.g. 2 cases = 24 bottles.`,
       `If a unit is refused as "cannot convert", that pack size has not been set up for the item yet. Tell an admin.`,
       `The **bell** (การแจ้งเตือน) at the top right tells you when a requisition, purchase order or waste record you created is **approved or rejected**, with the reason.`,
+      `When something new is added, a bar appears at the top: press [[ดู|View]] to read it. If a way of working has changed, a window opens: read it, then press [[รับทราบ|Got it]]. Read past ones under **มีอะไรใหม่** (What's new) in the menu. If you see **ระบบมีเวอร์ชันใหม่** (New version), save your work first, then press [[โหลดใหม่|Reload]].`,
       `Not sure how to do something? Tap **ถามวิธีใช้งาน** (Ask how) at the bottom right (on a phone, the ? icon in the top bar) and type a question such as "how do I make a requisition". It answers with steps and a **go to page** button.`,
     ] },
   notes: { th: [`ระบบไม่ยอมให้สต๊อกติดลบ ถ้าของในโซน ไม่พอจะบันทึกไม่ได้`, `บันทึกแล้วแก้ไม่ได้ ถ้าผิดให้ผู้ดูแลแก้ด้วย ปรับปรุงสต๊อก`, `ขึ้นว่า "โหลดข้อมูลไม่สำเร็จ" แปลว่าติดต่อเซิร์ฟเวอร์ไม่ได้ ข้อมูลไม่ได้หาย กด [[ลองใหม่]]`, `ปิดหน้าต่างกรอกข้อมูลก่อนบันทึก ระบบจะถาม ให้เลือก [[กลับไปแก้ไข]] หรือ [[ทิ้งข้อมูล]]`], en: [`Stock can never go negative: if the zone does not have enough, the save is refused.`, `Saved records cannot be edited. Mistakes are fixed by an admin with a stock adjustment.`, `"โหลดข้อมูลไม่สำเร็จ" (could not load) means the server could not be reached; nothing is lost. Press [[ลองใหม่|Try again]].`, `Closing a form window before saving asks first: [[กลับไปแก้ไข|Keep editing]] or [[ทิ้งข้อมูล|Discard]].`] },

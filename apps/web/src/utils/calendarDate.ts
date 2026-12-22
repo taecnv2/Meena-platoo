@@ -3,13 +3,17 @@ import { formatDate } from './format'
 /** Calendar dates are 'YYYY-MM-DD' strings in restaurant (Bangkok) time, the same as in the API. */
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export function today(): string {
+export function toCalendarDate(value: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Bangkok',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date())
+  }).format(value)
+}
+
+export function today(): string {
+  return toCalendarDate(new Date())
 }
 
 export function addDays(date: string, days: number): string {

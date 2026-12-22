@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { loadOrReload } from './lazyPage'
+import { loadOptional, loadOrReload } from './lazyPage'
 
 function fakeBrowser() {
   const values = new Map<string, string>()
@@ -43,5 +43,12 @@ describe('loadOrReload', () => {
     await expect(loadOrReload(() => Promise.resolve('page'), browser)).resolves.toBe('page')
     void loadOrReload(missingChunk, browser)
     await vi.waitFor(() => expect(browser.reload).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('loadOptional', () => {
+  it('draws nothing, and does not fail, when the file is gone after a new release', async () => {
+    const { default: Missing } = await loadOptional(missingChunk)
+    expect(Missing()).toBeNull()
   })
 })

@@ -14,23 +14,31 @@ interface ModalProps {
    * so a stray tap on the backdrop never throws away what the user typed.
    */
   isDirty?: boolean
+  /**
+   * False: no ✕, and Esc or a tap outside does nothing. Only a button inside closes it, and none has
+   * the focus at first, so an Enter meant for the page (a barcode scanner sends one) does not press it.
+   */
+  isDismissable?: boolean
 }
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function Modal({ isOpen, onClose, title, children, footer, isDirty = false }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, footer, isDirty = false, isDismissable = true }: ModalProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
 
   const requestClose = useCallback(() => {
+    if (!isDismissable) {
+      return
+    }
     if (isDirty) {
       setIsConfirmingDiscard(true)
     } else {
       onClose()
     }
-  }, [isDirty, onClose])
+  }, [isDirty, isDismissable, onClose])
 
   // Move focus into the dialog on open and give it back to whatever opened it on close.
   useEffect(() => {
@@ -41,10 +49,11 @@ export function Modal({ isOpen, onClose, title, children, footer, isDirty = fals
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const panel = panelRef.current
     const candidates = panel ? [...panel.querySelectorAll<HTMLElement>(`[data-autofocus], ${FOCUSABLE}`)] : []
-    const target = candidates.find((element) => !element.hasAttribute('data-modal-close')) ?? panel
+    const firstControl = candidates.find((element) => !element.hasAttribute('data-modal-close'))
+    const target = (isDismissable && firstControl) || panel
     target?.focus({ preventScroll: true })
     return () => opener?.focus({ preventScroll: true })
-  }, [isOpen])
+  }, [isOpen, isDismissable])
 
   // Put focus on "กลับไปแก้ไข" when the discard question appears, so Enter keeps the edits.
   useEffect(() => {
@@ -108,15 +117,17 @@ export function Modal({ isOpen, onClose, title, children, footer, isDirty = fals
           <h2 id={titleId} className="text-lg font-semibold text-text-primary">
             {title}
           </h2>
-          <button
-            type="button"
-            data-modal-close
-            onClick={requestClose}
-            aria-label="ปิด"
-            className="flex size-10 items-center justify-center rounded-xl text-text-secondary hover:bg-slate-100"
-          >
-            <X className="size-5" />
-          </button>
+          {isDismissable ? (
+            <button
+              type="button"
+              data-modal-close
+              onClick={requestClose}
+              aria-label="ปิด"
+              className="flex size-10 items-center justify-center rounded-xl text-text-secondary hover:bg-slate-100"
+            >
+              <X className="size-5" />
+            </button>
+          ) : null}
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
         {footer ? <div className="flex justify-end gap-2 border-t border-slate-200/70 px-5 py-4">{footer}</div> : null}

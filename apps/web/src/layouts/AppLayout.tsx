@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, ChevronRight, FileText, LogOut, Menu, MessageCircleQuestion, Package, Search, X } from 'lucide-react'
+import { loadOptional } from '@/app/lazyPage'
 import { preloadPath } from '@/app/pages'
 import { BrandLogo } from '@/components/BrandLogo'
 import { NotificationBell } from '@/components/NotificationBell'
@@ -8,10 +9,12 @@ import { CommandPalette } from '@/components/CommandPalette'
 import { HelpChat } from '@/features/help/HelpChat'
 import { openHelpChat } from '@/features/help/openHelpChat'
 import { useAuth } from '@/features/auth/AuthContext'
-import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, QUICK_ACTIONS, findNavItemForPath, hasNavPermission } from '@/constants/nav'
+import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, NAV_WHATS_NEW, QUICK_ACTIONS, findNavItemForPath, hasNavPermission } from '@/constants/nav'
 import { usePendingCounts } from '@/hooks/usePendingCounts'
 import { PERMISSIONS } from '@/constants/permissions'
 import { cn } from '@/utils/cn'
+
+const AnnouncementArea = lazy(() => loadOptional(() => import('@/features/announcements/AnnouncementArea')))
 
 const COLLAPSED_GROUPS_KEY = 'meena.nav.collapsedGroups'
 
@@ -143,6 +146,10 @@ function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () => void;
       </nav>
 
       <div className="flex flex-col gap-3 border-t border-slate-200/70 p-3">
+        <NavLink to={NAV_WHATS_NEW.path} className={navLinkClass} onClick={onNavigate}>
+          <NAV_WHATS_NEW.icon className="size-4 shrink-0" />
+          {NAV_WHATS_NEW.label}
+        </NavLink>
         <div className="hidden flex-col gap-2 rounded-2xl bg-gradient-to-br from-primary/12 lg:flex to-violet/12 p-3">
           <span className="text-sm font-semibold text-text-primary">ใช้งานไม่เป็น?</span>
           <span className="text-xs leading-relaxed text-slate-600">พิมพ์ถามเป็นภาษาไทยได้เลย เช่น “รับของเข้าห้องเย็นยังไง”</span>
@@ -331,6 +338,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <NotificationBell />
           </div>
         </header>
+        <Suspense fallback={null}>
+          <AnnouncementArea />
+        </Suspense>
         <main className="flex-1 overflow-y-auto px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-4 lg:px-1 lg:pb-20 print:overflow-visible print:p-0">
           {children}
         </main>

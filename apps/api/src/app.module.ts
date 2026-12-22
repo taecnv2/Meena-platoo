@@ -39,6 +39,7 @@ import { RecipesModule } from './recipes/recipes.module';
 import { SalesModule } from './sales/sales.module';
 import { InsightsModule } from './insights/insights.module';
 import { HelpModule } from './help/help.module';
+import { AnnouncementsModule } from './announcements/announcements.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { HelpModule } from './help/help.module';
     ImportsModule,
     ExportModule,
     HelpModule,
+    AnnouncementsModule,
     RecipesModule,
     SalesModule,
     BarcodesModule,

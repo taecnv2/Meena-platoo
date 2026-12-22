@@ -1,4 +1,4 @@
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { lazy, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 
 const RELOADED_KEY = 'meena.page.reloaded'
 
@@ -47,4 +47,12 @@ export function lazyPage<K extends string>(load: () => Promise<Record<K, Compone
       load().catch(() => {})
     },
   })
+}
+
+/**
+ * For an extra around the page, such as the announcement bar: in a tab left open over a release its
+ * file is gone, and the page itself must keep working, so it is left out instead of failing.
+ */
+export function loadOptional(load: () => Promise<{ default: () => ReactNode }>): Promise<{ default: () => ReactNode }> {
+  return load().catch(() => ({ default: () => null }))
 }
