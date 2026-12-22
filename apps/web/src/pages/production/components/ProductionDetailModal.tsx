@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Modal } from '@/components/Modal'
-import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format'
+import { formatCurrency, formatDateTime, formatFactor, formatNumber } from '@/utils/format'
 import type { ProductionBatch, ProductionLine } from '@/types/entities'
 
 interface ProductionDetailModalProps {
@@ -24,6 +24,25 @@ function LineQuantity({ line, unitName }: { line: ProductionLine; unitName: (cod
   )
 }
 
+/** " · สูตร 2 กก. (เกิน 0.2)" for a batch made from a prep recipe. */
+function ComparedWithRecipe({ line, unitName }: { line: ProductionLine; unitName: (code: string) => string }) {
+  if (line.expectedQuantity === null || line.expectedQuantity === undefined) {
+    return null
+  }
+  const difference = Math.round((line.quantity - line.expectedQuantity) * 10000) / 10000
+  return (
+    <span className="text-text-secondary">
+      {' · '}ตามสูตร {formatFactor(line.expectedQuantity)} {unitName(line.unit)}
+      {difference !== 0 ? (
+        <strong className="text-amber-800">
+          {' '}
+          ({difference > 0 ? 'เกิน' : 'ขาด'} {formatFactor(Math.abs(difference))})
+        </strong>
+      ) : null}
+    </span>
+  )
+}
+
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 py-1.5 text-sm">
@@ -41,26 +60,33 @@ export function ProductionDetailModal({ batch, zoneName, ingredientName, unitNam
           <dl className="divide-y divide-border">
             <DetailRow label="วันที่">{formatDateTime(batch.createdAt)}</DetailRow>
             <DetailRow label="โซน">{zoneName}</DetailRow>
-            <DetailRow label="Yield">{batch.yieldPercent !== null ? `${formatNumber(batch.yieldPercent)}%` : '-'}</DetailRow>
+            {batch.prepRecipeId ? null : (
+              <DetailRow label="Yield">{batch.yieldPercent !== null ? `${formatNumber(batch.yieldPercent)}%` : '-'}</DetailRow>
+            )}
             <DetailRow label="ต้นทุนรวม">{formatCurrency(batch.totalCost)}</DetailRow>
           </dl>
 
           <section className="flex flex-col gap-1">
-            <h3 className="text-sm font-semibold text-text-primary">วัตถุดิบตั้งต้น (ตัดสต๊อก)</h3>
-            <div className="rounded-lg border border-border px-3 py-2 text-sm">
-              <p className="font-medium text-text-primary">{ingredientName(String(batch.input.ingredientId))}</p>
-              <p>
-                <LineQuantity line={batch.input} unitName={unitName} />
+            <h3 className="text-sm font-semibold text-text-primary">วัตถุดิบที่ใช้ (ตัดสต๊อก)</h3>
+            <ul className="flex flex-col divide-y divide-border rounded-lg border border-border text-sm">
+              {batch.inputs.map((line) => (
+                <li key={String(line.ingredientId)} className="px-3 py-2">
+                  <p className="font-medium text-text-primary">{ingredientName(String(line.ingredientId))}</p>
+                  <p>
+                    <LineQuantity line={line} unitName={unitName} />
+                    <ComparedWithRecipe line={line} unitName={unitName} />
+                  </p>
+                  <p className="text-text-secondary">
+                    ต้นทุน {formatCurrency(line.unitCost)} / {unitName(line.unit)} · รวม {formatCurrency(line.totalCost)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {batch.wasteQuantity !== null ? (
+              <p className="px-3 text-sm text-text-secondary">
+                เศษ/เสีย {formatNumber(batch.wasteQuantity)} {unitName(batch.inputs[0]?.inputUnit ?? '')}
               </p>
-              <p className="text-text-secondary">
-                ต้นทุน {formatCurrency(batch.input.unitCost)} / {unitName(batch.input.unit)} · รวม {formatCurrency(batch.input.totalCost)}
-              </p>
-              {batch.wasteQuantity !== null ? (
-                <p className="text-text-secondary">
-                  เศษ/เสีย {formatNumber(batch.wasteQuantity)} {unitName(batch.input.inputUnit)}
-                </p>
-              ) : null}
-            </div>
+            ) : null}
           </section>
 
           <section className="flex flex-col gap-1">
@@ -73,6 +99,7 @@ export function ProductionDetailModal({ batch, zoneName, ingredientName, unitNam
                     <p className="font-medium text-text-primary">{ingredientName(String(line.ingredientId))}</p>
                     <p>
                       <LineQuantity line={line} unitName={unitName} />
+                      <ComparedWithRecipe line={line} unitName={unitName} />
                       {line.portionWeight !== null ? (
                         <span className="text-text-secondary"> · {formatNumber(line.portionWeight)} กรัม/{unitName(line.inputUnit)}</span>
                       ) : null}

@@ -100,7 +100,17 @@ export interface HomeInsight {
   today: string
   requisitions: Array<{ id: string; code: string; status: RequisitionStatus; itemCount: number; zoneId: string }>
   expiring: Array<{ lotId: string; ingredientId: string; zoneId: string; quantity: number; daysLeft: number }>
-  counts: Array<{ zoneId: string; lastCountedOn: string | null; isRecount: boolean }>
+  counts: Array<{
+    zoneId: string
+    lastCountedOn: string | null
+    isRecount: boolean
+    /** The count to repeat. */
+    countId: string | null
+    /** The round that is due; null for a recount. */
+    roundId: string | null
+    roundName: string | null
+    overdueDays: number | null
+  }>
   lowStock: Array<{
     ingredientId: string
     zoneId: string

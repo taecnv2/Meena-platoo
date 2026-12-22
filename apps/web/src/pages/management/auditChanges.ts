@@ -62,6 +62,11 @@ const LABELS: Record<string, string> = {
   shelfLifeDays: 'อายุของ',
   sellingPrice: 'ราคาขาย',
   lines: 'รายการในสูตร',
+  yieldQuantity: 'ทำ 1 สูตรได้',
+  yieldUnitId: 'หน่วยที่ได้',
+  method: 'วิธีทำ',
+  inputs: 'วัตถุดิบที่ใช้',
+  outputs: 'ของที่ได้',
   foodCostTargetPercent: 'เป้าต้นทุนอาหาร',
   priceAlertPercent: 'เตือนเมื่อราคาขึ้น',
   expiryWarningDays: 'เตือนก่อนหมดอายุ',
@@ -74,6 +79,7 @@ const LABELS: Record<string, string> = {
   receivedItems: 'รับเข้า',
   items: 'รายการ',
   isEnabled: 'เปิดใช้งาน',
+  countRounds: 'รอบตรวจนับ',
 }
 
 const MONEY = new Set(['defaultCost', 'sellingPrice', 'totalAmount'])
@@ -150,6 +156,9 @@ function show(key: string, value: unknown, unitName: string | undefined, names: 
     if (key === 'zoneIds') {
       return value.length > 0 ? value.map((id) => names.zone(String(id)) ?? '-').join(', ') : 'ไม่มีโซน'
     }
+    if (key === 'countRounds') {
+      return value.map(asFields).map((row) => `${String(row.name)} ทุก ${Number(row.everyDays)} วัน`).join(', ') || 'ไม่มีรอบ'
+    }
     if (key === 'tags') {
       return value.join(', ') || 'ไม่มี'
     }
@@ -161,13 +170,13 @@ function show(key: string, value: unknown, unitName: string | undefined, names: 
           .join(', ') || 'ไม่มี'
       )
     }
-    if (key === 'lines') {
+    if (key === 'lines' || key === 'inputs' || key === 'outputs') {
       return (
         value
           .map(asFields)
           .map((row) => {
             const id = String(row.ingredientId)
-            const lineUnit = names.unit(String(row.unitId)) ?? names.ingredientUnit(id) ?? ''
+            const lineUnit = names.unit(String(row.unitId ?? row.unit)) ?? names.ingredientUnit(id) ?? ''
             return `${names.ingredient(id) ?? '-'} ${formatFactor(Number(row.quantity ?? row.baseQuantity) || 0)} ${lineUnit}`.trim()
           })
           .join(', ') || 'ไม่มี'
@@ -198,6 +207,7 @@ function show(key: string, value: unknown, unitName: string | undefined, names: 
       return names.category(value) ?? '-'
     case 'preferredSupplierId':
       return names.supplier(value) ?? '-'
+    case 'yieldUnitId':
     case 'baseUnitId':
     case 'baseUnit':
       return names.unit(value) ?? value

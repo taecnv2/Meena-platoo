@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { CalendarClock, Plus } from 'lucide-react'
 import { stockCountsApi } from '@/api/endpoints/stockCounts'
 import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -13,12 +13,14 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { STOCK_COUNT_STATUS_COLOR, STOCK_COUNT_STATUS_LABEL } from '@/constants/labels'
 import { formatDateTime, formatNumber } from '@/utils/format'
 import type { StockCount } from '@/types/entities'
+import { CountSchedule } from './components/CountSchedule'
 import { useZones } from '@/hooks/useMasterData'
 
 export function StockCountsPage() {
   const canCreate = usePermission(PERMISSIONS.STOCK_COUNT_CREATE)
   const canApprove = usePermission(PERMISSIONS.STOCK_COUNT_APPROVE)
   const canExport = usePermission(PERMISSIONS.STOCK_COUNT_EXPORT)
+  const canEditRounds = usePermission(PERMISSIONS.INGREDIENTS_UPDATE)
   const userNames = useUserNames()
 
   const { data: stockCounts, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['stock-counts'], queryFn: stockCountsApi.list })
@@ -78,6 +80,11 @@ export function StockCountsPage() {
         description="นับของจริงทั้งโซน แล้วให้ผู้อนุมัติปรับสต๊อกตามที่นับได้"
         actions={
           <>
+            {canEditRounds ? (
+              <LinkButton to="/stock-counts/rounds" variant="secondary">
+                <CalendarClock className="size-4" /> ตั้งรอบตรวจนับ
+              </LinkButton>
+            ) : null}
             {canExport ? <ExportButton onExport={(format) => stockCountsApi.exportFile(format)} /> : null}
             {canCreate ? (
               <LinkButton to="/stock-counts/new">
@@ -87,6 +94,8 @@ export function StockCountsPage() {
           </>
         }
       />
+
+      <CountSchedule />
 
       <DataTable
         columns={columns}

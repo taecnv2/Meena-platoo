@@ -64,6 +64,9 @@ export function CountSheetPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { rows: zones } = useZones()
   const recountOf = searchParams.get('recountOf') ?? undefined
+  const roundId = recountOf ? undefined : (searchParams.get('roundId') ?? undefined)
+  const { data: roundData } = useQuery({ queryKey: ['stock-counts', 'rounds'], queryFn: stockCountsApi.rounds, enabled: Boolean(roundId) })
+  const round = roundData?.rounds.find((row) => row.id === roundId)
   const accessibleZones = (zones ?? []).filter(
     (z) => z.status === 'ACTIVE' && (!accessibleZoneIds || accessibleZoneIds.includes(z._id)),
   )
@@ -77,9 +80,11 @@ export function CountSheetPage() {
         description={
           recountOf
             ? 'นับเฉพาะรายการที่ผู้อนุมัติขอให้นับอีกครั้ง'
-            : zoneId
-              ? 'ระบบดึงรายการทั้งโซนมาให้แล้ว นับของจริงแล้วใส่จำนวน'
-              : 'เลือกโซน แล้วระบบจะดึงรายการทั้งโซนมาให้นับ'
+            : round && round.scope !== 'ALL'
+              ? `รอบ ${round.name} นับเฉพาะรายการในรอบนี้ ของอื่นในโซนยังไม่ต้องนับ`
+              : zoneId
+                ? 'ระบบดึงรายการทั้งโซนมาให้แล้ว นับของจริงแล้วใส่จำนวน'
+                : 'เลือกโซน แล้วระบบจะดึงรายการทั้งโซนมาให้นับ'
         }
       />
       {!recountOf ? (
@@ -89,22 +94,35 @@ export function CountSheetPage() {
           placeholder="เลือกโซน"
           options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
           value={zoneId}
-          onChange={(event) => setSearchParams(event.target.value ? { zoneId: event.target.value } : {}, { replace: true })}
+          onChange={(event) =>
+            setSearchParams(
+              event.target.value ? { zoneId: event.target.value, ...(roundId ? { roundId } : {}) } : {},
+              { replace: true },
+            )
+          }
         />
       ) : null}
       {zoneId && user ? (
         <CountSheet
-          key={`${zoneId}-${recountOf ?? ''}`}
+          key={`${zoneId}-${recountOf ?? roundId ?? ''}`}
           zoneId={zoneId}
           recountOf={recountOf}
-          draftKey={`meena.count.${user.id}.${zoneId}.${recountOf ?? 'full'}`}
+          roundId={roundId}
+          draftKey={`meena.count.${user.id}.${zoneId}.${recountOf ?? roundId ?? 'full'}`}
         />
       ) : null}
     </div>
   )
 }
 
-function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf?: string; draftKey: string }) {
+interface CountSheetProps {
+  zoneId: string
+  recountOf?: string
+  roundId?: string
+  draftKey: string
+}
+
+function CountSheet({ zoneId, recountOf, roundId, draftKey }: CountSheetProps) {
   const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
@@ -118,8 +136,8 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
   const { rows: ingredients, byId: ingredientMap } = useIngredients({ fresh: true })
   const { rows: units } = useUnits()
   const { data: sheet, isLoading, error, refetch } = useQuery({
-    queryKey: ['stock-counts', 'sheet', zoneId, recountOf],
-    queryFn: () => stockCountsApi.sheet(zoneId, recountOf),
+    queryKey: ['stock-counts', 'sheet', zoneId, recountOf, roundId],
+    queryFn: () => stockCountsApi.sheet(zoneId, recountOf, roundId),
   })
 
   // A phone call or a refresh in the cold room must not lose half an hour of counting.
@@ -165,6 +183,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
       const created = await stockCountsApi.create({
         zoneId,
         recountOf,
+        roundId,
         items: counted.map((item) => ({
           ingredientId: item._id,
           actualQuantity: toBaseQuantity(draft.entries[item._id], item, units),
@@ -214,7 +233,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
       </div>
 
       {items.length === 0 ? (
-        <p className="px-1 text-sm text-text-secondary">โซนนี้ยังไม่เคยมีของในระบบ เพิ่มวัตถุดิบที่พบด้านล่างได้เลย</p>
+        <p className="px-1 text-sm text-text-secondary">{roundId ? 'รอบนี้ไม่มีรายการในโซนนี้' : 'โซนนี้ยังไม่เคยมีของในระบบ เพิ่มวัตถุดิบที่พบด้านล่างได้เลย'}</p>
       ) : visible.length === 0 ? (
         <p className="px-1 text-sm text-text-secondary">{keyword ? 'ไม่พบรายการที่ค้นหา' : 'นับครบทุกรายการแล้ว'}</p>
       ) : (

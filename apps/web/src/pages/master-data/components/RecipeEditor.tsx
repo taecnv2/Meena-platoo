@@ -12,16 +12,11 @@ import { Select } from '@/components/Select'
 import { useToast } from '@/components/Toast'
 import { cn } from '@/utils/cn'
 import { formatCurrency, formatNumber } from '@/utils/format'
-import { getUnitOptions } from '@/utils/units'
 import type { Ingredient, Unit } from '@/types/entities'
 import { useZones } from '@/hooks/useMasterData'
 import { invalidateAfter } from '@/api/invalidation'
-
-interface DraftLine {
-  ingredientId: string
-  quantity: string
-  unitId: string
-}
+import { costDraftLines, type DraftLine } from './recipeLines'
+import { RecipeLinesTable } from './RecipeLinesTable'
 
 interface Draft {
   name: string
@@ -68,22 +63,7 @@ export function RecipeEditor({ recipe, list, ingredients, units, canEdit, onDirt
   const editLine = (ingredientId: string, patch: Partial<DraftLine>) =>
     edit({ lines: draft.lines.map((line) => (line.ingredientId === ingredientId ? { ...line, ...patch } : line)) })
 
-  // Mirrors the API's recipe-cost.util.ts so the numbers move while typing.
-  const lines = draft.lines.map((line) => {
-    const ingredient = ingredientMap.get(line.ingredientId)
-    const unitOptions = getUnitOptions(ingredient, units)
-    const option = unitOptions.find((row) => row.unitId === line.unitId)
-    const unitCost = option && ingredient ? option.factor * ingredient.defaultCost : null
-    return {
-      ...line,
-      name: ingredient?.name ?? 'วัตถุดิบที่ถูกลบ',
-      unitOptions,
-      unitName: option?.name ?? '',
-      unitCost,
-      cost: (unitCost ?? 0) * (Number(line.quantity) || 0),
-      isInvalid: !(Number(line.quantity) > 0) || !option,
-    }
-  })
+  const lines = costDraftLines(draft.lines, ingredientMap, units)
   const cost = lines.reduce((sum, line) => sum + line.cost, 0)
   const price = Number(draft.sellingPrice) || 0
   const percent = price > 0 ? (cost / price) * 100 : null
@@ -132,78 +112,14 @@ export function RecipeEditor({ recipe, list, ingredients, units, canEdit, onDirt
             onChange={(event) => edit({ name: event.target.value })}
           />
 
-          {lines.length > 0 ? (
-            <table className="table-stack w-full text-left text-sm">
-              <thead className="text-text-secondary">
-                <tr>
-                  <th className="py-2 pr-3 font-semibold">วัตถุดิบ</th>
-                  <th className="py-2 pr-3 font-semibold">ใช้ต่อจาน</th>
-                  <th className="py-2 pr-3 text-right font-semibold">ราคาต่อหน่วย</th>
-                  <th className="py-2 pr-3 text-right font-semibold">ต้นทุน</th>
-                  {canEdit ? <th className="py-2 text-right font-semibold">ลบ</th> : null}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/60">
-                {lines.map((line) => (
-                  <tr key={line.ingredientId}>
-                    <td className="py-3 pr-3 font-semibold text-text-primary">{line.name}</td>
-                    <td className="py-3 pr-3" data-label="ใช้ต่อจาน">
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          step="any"
-                          aria-label={`ใช้ ${line.name} ต่อจาน`}
-                          aria-invalid={(showErrors && line.isInvalid) || undefined}
-                          disabled={!canEdit}
-                          value={line.quantity}
-                          onChange={(event) => editLine(line.ingredientId, { quantity: event.target.value })}
-                          className={cn(
-                            'num h-11 w-24 rounded-xl border bg-white/90 px-3 text-right text-base font-semibold outline-none focus:border-primary focus:ring-4 focus:ring-primary/15',
-                            showErrors && line.isInvalid ? 'border-danger' : 'border-slate-300/80',
-                          )}
-                        />
-                        <span className="w-32">
-                          {line.unitOptions.length > 1 ? (
-                            <Select
-                              id={`recipe-unit-${line.ingredientId}`}
-                              aria-label={`หน่วยของ ${line.name}`}
-                              disabled={!canEdit}
-                              placeholder={line.unitName ? undefined : 'เลือกหน่วย'}
-                              options={line.unitOptions.map((option) => ({ value: option.unitId, label: option.name }))}
-                              value={line.unitName ? line.unitId : ''}
-                              onChange={(event) => editLine(line.ingredientId, { unitId: event.target.value })}
-                            />
-                          ) : (
-                            <span className="block text-left">{line.unitName || '-'}</span>
-                          )}
-                        </span>
-                      </span>
-                    </td>
-                    <td className="num py-3 pr-3 text-right" data-label="ราคาต่อหน่วย">
-                      {line.unitCost ? formatCurrency(line.unitCost) : <span className="text-amber-700">ยังไม่มีราคา</span>}
-                    </td>
-                    <td className="num py-3 pr-3 text-right font-semibold" data-label="ต้นทุน">
-                      {formatCurrency(line.cost)}
-                    </td>
-                    {canEdit ? (
-                      <td className="py-1 text-right">
-                        <button
-                          type="button"
-                          className="row-action text-danger"
-                          aria-label={`ลบ ${line.name}`}
-                          onClick={() => edit({ lines: draft.lines.filter((row) => row.ingredientId !== line.ingredientId) })}
-                        >
-                          ลบ
-                        </button>
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : null}
+          <RecipeLinesTable
+            lines={lines}
+            quantityLabel="ใช้ต่อจาน"
+            canEdit={canEdit}
+            showErrors={showErrors}
+            onEdit={editLine}
+            onRemove={(ingredientId) => edit({ lines: draft.lines.filter((row) => row.ingredientId !== ingredientId) })}
+          />
 
           {canEdit ? (
             <div className="grid gap-4 sm:grid-cols-2">

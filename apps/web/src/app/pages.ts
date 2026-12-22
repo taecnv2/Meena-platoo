@@ -24,6 +24,7 @@ export const TransfersPage = lazyPage(() => import('@/pages/inventory/TransfersP
 export const MovementsPage = lazyPage(() => import('@/pages/inventory/MovementsPage'), 'MovementsPage')
 export const StockCountsPage = lazyPage(() => import('@/pages/stock-counts/StockCountsPage'), 'StockCountsPage')
 export const CountSheetPage = lazyPage(() => import('@/pages/stock-counts/CountSheetPage'), 'CountSheetPage')
+export const CountRoundsPage = lazyPage(() => import('@/pages/stock-counts/CountRoundsPage'), 'CountRoundsPage')
 export const StockCountDetailPage = lazyPage(() => import('@/pages/stock-counts/StockCountDetailPage'), 'StockCountDetailPage')
 export const RequisitionsListPage = lazyPage(() => import('@/pages/requisitions/RequisitionsListPage'), 'RequisitionsListPage')
 export const CreateRequisitionPage = lazyPage(() => import('@/pages/requisitions/CreateRequisitionPage'), 'CreateRequisitionPage')
@@ -44,6 +45,7 @@ export const SupplierStatementPage = lazyPage(() => import('@/pages/reports/Supp
 export const ConsignmentReportPage = lazyPage(() => import('@/pages/reports/ConsignmentReportPage'), 'ConsignmentReportPage')
 export const ImportIngredientsPage = lazyPage(() => import('@/pages/master-data/ImportIngredientsPage'), 'ImportIngredientsPage')
 export const RecipesPage = lazyPage(() => import('@/pages/master-data/RecipesPage'), 'RecipesPage')
+export const PrepRecipesPage = lazyPage(() => import('@/pages/master-data/PrepRecipesPage'), 'PrepRecipesPage')
 export const SalesPage = lazyPage(() => import('@/pages/sales/SalesPage'), 'SalesPage')
 export const ManualSalesPage = lazyPage(() => import('@/pages/sales/ManualSalesPage'), 'ManualSalesPage')
 export const MenuProfitPage = lazyPage(() => import('@/pages/reports/MenuProfitPage'), 'MenuProfitPage')
@@ -96,6 +98,7 @@ const PAGE_BY_PATH: Record<string, LazyPage> = {
   '/master-data/pricing': PricingPage,
   '/master-data/order-setup': OrderSetupPage,
   '/master-data/recipes': RecipesPage,
+  '/master-data/prep-recipes': PrepRecipesPage,
   '/master-data/import': ImportIngredientsPage,
   '/master-data/categories': CategoriesPage,
   '/master-data/units': UnitsPage,
