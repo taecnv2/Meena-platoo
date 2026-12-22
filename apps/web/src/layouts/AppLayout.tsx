@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, ChevronRight, FileText, LogOut, Menu, MessageCircleQuestion, Package, Search, X } from 'lucide-react'
+import { loadOptional } from '@/app/lazyPage'
 import { preloadPath } from '@/app/pages'
 import { BrandLogo } from '@/components/BrandLogo'
 import { NotificationBell } from '@/components/NotificationBell'
@@ -12,6 +13,8 @@ import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, NAV_WHATS_NEW, QUICK_ACTIONS, fin
 import { usePendingCounts } from '@/hooks/usePendingCounts'
 import { PERMISSIONS } from '@/constants/permissions'
 import { cn } from '@/utils/cn'
+
+const AnnouncementArea = lazy(() => loadOptional(() => import('@/features/announcements/AnnouncementArea')))
 
 const COLLAPSED_GROUPS_KEY = 'meena.nav.collapsedGroups'
 
@@ -335,6 +338,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <NotificationBell />
           </div>
         </header>
+        <Suspense fallback={null}>
+          <AnnouncementArea />
+        </Suspense>
         <main className="flex-1 overflow-y-auto px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-4 lg:px-1 lg:pb-20 print:overflow-visible print:p-0">
           {children}
         </main>
