@@ -45,7 +45,7 @@ There is no root-level test runner — run tests from within `apps/api`.
 
 Use Node ≥ 22 (`engines`); `oxlint` and `vite build` fail on Node 20. If `vite build`/`oxlint` report a missing native binding (lockfile created on another OS), run `npm install --no-save @rolldown/binding-<platform> @oxlint/binding-<platform>` with the versions the installed `rolldown`/`oxlint` expect.
 
-End-user documentation (Thai) lives in `docs/USER_GUIDE.md` — update it when a user-facing flow changes.
+End-user documentation (Thai) lives in `docs/USER_GUIDE.md` — update it when a user-facing flow changes, along with the matching help-chat article in `apps/api/src/help/articles/`.
 
 ## Architecture
 
@@ -83,6 +83,8 @@ Permission codes follow `resource.action` (e.g. `requisition.approve`) and must 
 **Production** (`production/`): one batch decrements a raw ingredient (`PRODUCTION_OUT`) and increments portion outputs (`PRODUCTION_IN`) in one transaction; the raw cost is split by `production-cost.util.ts` (by portion weight when every output has one, else per unit).
 
 **Imports** (`imports/`): `POST /imports/ingredients { rows, dryRun }` — the same plan runs for preview and commit; rows are independent (an error skips only that row); missing categories/units are created only if the user has their create permission; opening balances use `InventoryService.setBalance` (`referenceType: 'IMPORT'`) and are zone-scoped per row in the service because one request can name many zones. The web column contract is `apps/web/src/features/import/ingredientImportColumns.ts`, documented for users in `docs/USER_GUIDE.md` — keep the two in sync.
+
+**Help chat** (`help/`): `GET /help/topics`, `POST /help/ask { question | articleId, history? }`, open to any signed-in user (no permission: it reads guide content only, never business data). Answers come from the curated articles in `help/articles/*.articles.ts` (keyword + bigram match, `help-search.util.ts`) and flag tasks the user's role can't do; when `ANTHROPIC_API_KEY` is set, `HelpAiService` has Claude (`HELP_AI_MODEL`, default `claude-opus-5-5`, structured output, cached guide prompt, 20 calls/user/10 min) write the answer from the same articles, falling back to the article answer on any failure. The articles mirror `docs/USER_GUIDE.md`: when a user-facing flow changes, update its article too (`help.service.spec.ts` checks ids, `related` links, permission codes and sample questions). Web widget: `apps/web/src/features/help/HelpChat.tsx`, mounted in `AppLayout`.
 
 **Operational reports** (`reports/operational-reports.service.ts`): `/reports/ledger` (daily opening/in/out/closing rebuilt backwards from current ZoneStock, `ledger.util.ts`; transfers excluded when no zone filter), `/reports/supplier-statement` (STOCK_IN movements carrying `supplierId`), `/reports/consignment` (ingredients with `consignmentOwner`; sales = STOCK_OUT with reason `SALE`).
 
