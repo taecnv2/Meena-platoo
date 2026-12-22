@@ -3,9 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BookmarkPlus, History, ListChecks, Trash2, X } from 'lucide-react'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -24,20 +21,17 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { WAREHOUSE_ZONE_CODE } from '@/constants/zones'
 import { formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
-import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import type { RequisitionTemplate } from '@/types/entities'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
+import type { RequisitionPrefill } from '@/types/navigation'
+import { useOnce } from '@/hooks/useOnce'
 
 interface RequestLine {
   ingredientId: string
   unitId: string
   quantity: string
-}
-
-/** Sent along by pages that know what is needed (the home page's low-stock list). */
-export interface RequisitionPrefill {
-  toZoneId?: string
-  /** Quantities in the base unit; left out = to be filled in. */
-  items: Array<{ ingredientId: string; quantity?: number | null }>
 }
 
 const LAST_ZONE_KEY = 'meena.requisition.toZoneId'
@@ -51,6 +45,7 @@ function readLastZone(): string | null {
 }
 
 export function CreateRequisitionPage() {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -69,9 +64,9 @@ export function CreateRequisitionPage() {
   const [removing, setRemoving] = useState<RequisitionTemplate | null>(null)
   const [isSavingSet, setIsSavingSet] = useState(false)
 
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: zones } = useZones()
+  const { rows: ingredients, byId: ingredientById } = useIngredients()
+  const { rows: units } = useUnits()
   const { data: templates } = useQuery({ queryKey: ['requisitions', 'templates'], queryFn: requisitionsApi.templates })
   const { data: previous } = useQuery({
     queryKey: ['requisitions', 'home'],
@@ -79,7 +74,6 @@ export function CreateRequisitionPage() {
     enabled: canRead,
   })
 
-  const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
   const zoneName = (id: string) => (zones ?? []).find((zone) => zone._id === id)?.name ?? 'คลัง'
   const accessibleZones = (zones ?? []).filter((z) => !accessibleZoneIds || accessibleZoneIds.includes(z._id))
   const warehouseZone = (zones ?? []).find((z) => z.code === WAREHOUSE_ZONE_CODE)
@@ -139,7 +133,7 @@ export function CreateRequisitionPage() {
     })),
   })
 
-  const submit = async () => {
+  const submit = once(async () => {
     setShowErrors(true)
     if (!isValid) {
       return
@@ -152,14 +146,14 @@ export function CreateRequisitionPage() {
       } catch {
         // Private mode or storage full: only the next pre-fill is lost.
       }
-      await queryClient.invalidateQueries({ queryKey: ['requisitions'] })
+      await invalidateAfter(queryClient, 'requisitionChanged')
       toast.show('success', `ส่งใบเบิก ${requisition.code} แล้ว รออนุมัติ`)
       navigate(`/requisitions/${requisition._id}`)
     } catch (error) {
       toast.show('error', getErrorMessage(error))
       setIsSaving(false)
     }
-  }
+  })
 
   const openSaveSet = () => {
     setShowErrors(true)

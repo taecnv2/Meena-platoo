@@ -93,3 +93,4 @@ export class StockCount {
 
 export const StockCountSchema = SchemaFactory.createForClass(StockCount);
 StockCountSchema.index({ zoneId: 1, createdAt: -1 });
+StockCountSchema.index({ createdAt: -1 });

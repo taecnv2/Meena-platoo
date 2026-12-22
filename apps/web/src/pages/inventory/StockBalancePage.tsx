@@ -3,10 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { BadgeDollarSign, PackagePlus } from 'lucide-react'
 import { inventoryApi } from '@/api/endpoints/inventory'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { categoriesApi } from '@/api/endpoints/categories'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Input } from '@/components/Input'
 import { Select } from '@/components/Select'
 import { Badge } from '@/components/Badge'
@@ -23,7 +19,8 @@ import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
 import { formatShortDateTime } from '@/utils/calendarDate'
 import { formatPackBreakdown } from '@/utils/units'
 import type { StockOverviewRow } from '@/types/entities'
-import { getBaseUnitName } from './components/inventoryFormat'
+import { useCategories, useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
 
 const FILTERS = ['low', 'out', 'idle'] as const
 type StockFilter = (typeof FILTERS)[number]
@@ -48,18 +45,15 @@ export function StockBalancePage() {
   // In the address bar, so a low-stock notification can open the list already filtered.
   const filter = FILTERS.find((value) => value === searchParams.get('status')) ?? null
 
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: zones, names: zoneMap } = useZones()
+  const { byId: ingredientMap } = useIngredients()
+  const { names: categoryMap } = useCategories()
+  const { rows: units } = useUnits()
   const { data: overview, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['inventory', 'overview'],
     queryFn: inventoryApi.overview,
   })
 
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
-  const categoryMap = useMemo(() => new Map((categories ?? []).map((c) => [c._id, c.name])), [categories])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
   const accessibleZones = useMemo(
     () => (zones ?? []).filter((z) => !accessibleZoneIds || accessibleZoneIds.includes(z._id)),
     [zones, accessibleZoneIds],

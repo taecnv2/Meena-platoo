@@ -1,3 +1,4 @@
+import { isDuplicateKeyError } from '../common/utils/mongo-error.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -20,7 +21,7 @@ export class DailyJobsService {
       await this.dailyJobModel.create({ key });
       return true;
     } catch (error) {
-      if ((error as { code?: number }).code === 11000) {
+      if (isDuplicateKeyError(error)) {
         return false;
       }
       throw error;

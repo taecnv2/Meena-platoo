@@ -1,3 +1,4 @@
+import { round2 } from '../common/utils/number.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -68,7 +69,7 @@ export class StockExpiryService {
       this.zoneStockModel
         .find({ ingredientId: { $in: ids }, quantity: { $gt: 0 } })
         .lean(),
-      this.stockOverviewService.getOverview(),
+      this.stockOverviewService.getOverview({ ingredientIds: ids }),
       this.wasteModel
         .find({ status: 'PENDING_APPROVAL', stockLotId: { $ne: null } })
         .select('stockLotId')
@@ -164,8 +165,4 @@ export class StockExpiryService {
         .filter((row) => row.quantity > 0),
     };
   }
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }

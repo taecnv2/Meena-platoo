@@ -2,26 +2,22 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { reportsApi } from '@/api/endpoints/reports'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { DateRangeFilter } from '@/components/DateRangeFilter'
-import { ExportButton } from '@/components/ExportButton'
-import { usePermission } from '@/hooks/usePermission'
-import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { ZoneReportRow } from '@/types/entities'
-import { PageHeader } from '@/components/PageHeader'
+import { ReportHeader } from '@/components/ReportHeader'
 
 export function ZoneReportPage() {
-  const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['reports', 'zone', dateRange.dateFrom, dateRange.dateTo],
-    queryFn: () =>
-      reportsApi.zone({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-      }),
+    queryFn: () => reportsApi.zone(toDateParams(dateRange)),
   })
 
   const columns: Array<DataTableColumn<ZoneReportRow>> = [
@@ -37,23 +33,22 @@ export function ZoneReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานตามโซน" description="สต๊อก การใช้งาน การโอน และการเบิกสินค้าแยกตามโซน" />
-        {canExport ? (
-          <ExportButton
-            onExport={(format) =>
-              reportsApi.exportZone(format, {
-                dateFrom: dateRange.dateFrom ?? undefined,
-                dateTo: dateRange.dateTo ?? undefined,
-              })
-            }
-          />
-        ) : null}
-      </div>
+      <ReportHeader
+        title="รายงานตามโซน"
+        description="สต๊อก การใช้งาน การโอน และการเบิกสินค้าแยกตามโซน"
+        onExport={(format) => reportsApi.exportZone(format, toDateParams(dateRange))}
+        range={{ value: dateRange, onChange: setDateRange }}
+      />
 
-      <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
-
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row.zoneId} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีข้อมูล" />
+      <DataTable
+        columns={columns}
+        rows={data ?? []}
+        rowKey={(row) => row.zoneId}
+        isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
+        emptyMessage="ไม่มีข้อมูล"
+      />
     </div>
   )
 }

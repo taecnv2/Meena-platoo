@@ -15,7 +15,7 @@ describe('dashboard insights util', () => {
   });
 
   it('lists consecutive local days ending today, across a month boundary', () => {
-    expect(lastNDays(new Date(2026, 2, 2, 15, 0), 3)).toEqual([
+    expect(lastNDays(new Date('2026-03-01T17:30:00Z'), 3)).toEqual([
       '2026-02-28',
       '2026-03-01',
       '2026-03-02',

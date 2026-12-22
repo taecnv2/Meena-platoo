@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Camera, Plus } from 'lucide-react'
 import { wasteApi } from '@/api/endpoints/waste'
-import { getErrorMessage } from '@/api/errors'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { CompactTable } from '@/components/CompactTable'
@@ -17,22 +16,21 @@ import { PageHeader } from '@/components/PageHeader'
 import { SectionCard } from '@/components/SectionCard'
 import { Select } from '@/components/Select'
 import { StatusTile } from '@/components/StatusTile'
-import { useToast } from '@/components/Toast'
 import { WASTE_REASON_LABEL, WASTE_STATUS_COLOR, WASTE_STATUS_LABEL } from '@/constants/labels'
 import { PERMISSIONS } from '@/constants/permissions'
 import { useIngredientNames, useZones } from '@/hooks/useMasterData'
 import { usePermission } from '@/hooks/usePermission'
 import { useUserNames } from '@/hooks/useUserNames'
-import { WASTE_STATUSES, type Waste, type WasteStatus } from '@/types/entities'
+import { type Waste, WASTE_STATUSES, type WasteStatus } from '@/types/entities'
 import { formatShortDateTime } from '@/utils/calendarDate'
 import { cn } from '@/utils/cn'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { WasteDetail, WastePicture } from './components/WasteDetail'
+import { toDateParams } from '@/utils/dateRange'
+import { useSaveAction } from '@/hooks/useSaveAction'
 
 export function WastePage() {
-  const toast = useToast()
-  const queryClient = useQueryClient()
   const canCreate = usePermission(PERMISSIONS.WASTE_CREATE)
   const canApprove = usePermission(PERMISSIONS.WASTE_APPROVE)
   const { nameOf, quantityOf } = useIngredientNames()
@@ -46,58 +44,55 @@ export function WastePage() {
   const [approvingId, setApprovingId] = useState<string | null>(null)
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [rejectionReason, setRejectionReason] = useState('')
-  const [isMutating, setIsMutating] = useState(false)
 
   const { data: review } = useQuery({ queryKey: ['waste', 'review'], queryFn: wasteApi.review })
   const { data: pending } = useQuery({
     queryKey: ['waste', 'pending'],
     queryFn: () => wasteApi.list({ status: 'PENDING_APPROVAL' }),
   })
-  const { data: wasteRecords, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data: wasteRecords,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['waste', statusFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       wasteApi.list({
         status: statusFilter || undefined,
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
+        ...toDateParams(dateRange),
       }),
   })
 
   const selected = pending?.find((row) => row._id === selectedId) ?? pending?.[0]
   const valueOf = (row: Waste) => row.quantity * row.unitCost
   // An approval takes stock out, so balances and the overview change with it.
-  const invalidate = () =>
-    Promise.all(['waste', 'inventory', 'dashboard', 'insights'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+  const { run, isSaving: isMutating } = useSaveAction({
+    action: (step: { call: () => Promise<unknown>; success: string; done?: () => void }) => step.call(),
+    success: (_result, step) => step.success,
+    changed: ['wasteChanged', 'stockChanged'],
+    onSuccess: (_result, step) => step.done?.(),
+  })
 
   const handleApprove = async () => {
     if (!approvingId) return
-    setIsMutating(true)
-    try {
-      await wasteApi.approve(approvingId)
-      toast.show('success', 'อนุมัติรายการของเสียสำเร็จ')
-      await invalidate()
-      setApprovingId(null)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => wasteApi.approve(approvingId),
+      success: 'อนุมัติรายการของเสียสำเร็จ',
+      done: () => setApprovingId(null),
+    })
   }
 
   const handleReject = async () => {
     if (!rejectingId || !rejectionReason.trim()) return
-    setIsMutating(true)
-    try {
-      await wasteApi.reject(rejectingId, rejectionReason.trim())
-      toast.show('success', 'ปฏิเสธรายการของเสียสำเร็จ')
-      await invalidate()
-      setRejectingId(null)
-      setRejectionReason('')
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    } finally {
-      setIsMutating(false)
-    }
+    await run({
+      call: () => wasteApi.reject(rejectingId, rejectionReason.trim()),
+      success: 'ปฏิเสธรายการของเสียสำเร็จ',
+      done: () => {
+        setRejectingId(null)
+        setRejectionReason('')
+      },
+    })
   }
 
   const columns: Array<DataTableColumn<Waste>> = [
@@ -249,7 +244,11 @@ export function WastePage() {
                 rowKey={(row) => row.reason}
                 emptyMessage="ยังไม่มีของเสียที่อนุมัติในเดือนนี้"
                 columns={[
-                  { key: 'reason', header: 'สาเหตุ', render: (row) => <span className="font-medium">{WASTE_REASON_LABEL[row.reason]}</span> },
+                  {
+                    key: 'reason',
+                    header: 'สาเหตุ',
+                    render: (row) => <span className="font-medium">{WASTE_REASON_LABEL[row.reason]}</span>,
+                  },
                   { key: 'count', header: 'ครั้ง', isNumber: true, render: (row) => formatNumber(row.count) },
                   { key: 'value', header: 'มูลค่า', isNumber: true, render: (row) => <b>{formatCurrency(row.value)}</b> },
                 ]}
@@ -274,7 +273,15 @@ export function WastePage() {
           </div>
           <DateRangeFilter value={dateRange} onChange={setDateRange} />
         </div>
-        <DataTable columns={columns} rows={wasteRecords ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีรายการของเสีย" />
+        <DataTable
+          columns={columns}
+          rows={wasteRecords ?? []}
+          rowKey={(row) => row._id}
+          isLoading={isLoading}
+          error={loadError}
+          onRetry={() => void refetch()}
+          emptyMessage="ยังไม่มีรายการของเสีย"
+        />
       </div>
 
       <ConfirmDialog
@@ -287,7 +294,11 @@ export function WastePage() {
         onCancel={() => setApprovingId(null)}
       />
 
-      <Modal isOpen={Boolean(viewing)} onClose={() => setViewing(null)} title={viewing ? `${nameOf(viewing.ingredientId)} ${viewing.code}` : ''}>
+      <Modal
+        isOpen={Boolean(viewing)}
+        onClose={() => setViewing(null)}
+        title={viewing ? `${nameOf(viewing.ingredientId)} ${viewing.code}` : ''}
+      >
         {viewing ? <WastePicture waste={viewing} name={nameOf(viewing.ingredientId)} /> : null}
       </Modal>
 

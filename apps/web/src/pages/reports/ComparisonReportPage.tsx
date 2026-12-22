@@ -4,17 +4,14 @@ import { reportsApi } from '@/api/endpoints/reports'
 import { StatCard } from '@/components/StatCard'
 import { Select } from '@/components/Select'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
-import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
-import { usePermission } from '@/hooks/usePermission'
-import { PERMISSIONS } from '@/constants/permissions'
 import { COMPARISON_METRIC_LABEL, COMPARISON_PERIOD_LABEL } from '@/constants/labels'
 import type { ComparisonMetric } from '@/types/entities'
 import { formatCurrency, formatDate } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { COMPARISON_PERIOD_TYPES, type ComparisonPeriodType } from '@/types/entities'
-import { PageHeader } from '@/components/PageHeader'
+import { ReportHeader } from '@/components/ReportHeader'
 
 /** Whether a rise is good news: less waste and lower cost are better; volumes are neutral. */
 const METRIC_UP_IS_GOOD: Record<ComparisonMetric, boolean | null> = {
@@ -29,30 +26,30 @@ const METRIC_UP_IS_GOOD: Record<ComparisonMetric, boolean | null> = {
 }
 
 export function ComparisonReportPage() {
-  const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [periodType, setPeriodType] = useState<ComparisonPeriodType>('THIS_MONTH_VS_LAST_MONTH')
   const [customRange, setCustomRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
   const isCustom = periodType === 'CUSTOM'
-  const { data, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['reports', 'comparison', periodType, customRange.dateFrom, customRange.dateTo],
-    queryFn: () =>
-      reportsApi.comparison(periodType, customRange.dateFrom ?? undefined, customRange.dateTo ?? undefined),
+    queryFn: () => reportsApi.comparison(periodType, customRange.dateFrom ?? undefined, customRange.dateTo ?? undefined),
     enabled: !isCustom || Boolean(customRange.dateFrom && customRange.dateTo),
   })
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานเปรียบเทียบ" description="เปรียบเทียบตัวชี้วัดสำคัญระหว่างช่วงเวลาปัจจุบันและช่วงก่อนหน้า" />
-        {canExport ? (
-          <ExportButton
-            onExport={(format) =>
-              reportsApi.exportComparison(format, periodType, customRange.dateFrom ?? undefined, customRange.dateTo ?? undefined)
-            }
-          />
-        ) : null}
-      </div>
+      <ReportHeader
+        title="รายงานเปรียบเทียบ"
+        description="เปรียบเทียบตัวชี้วัดสำคัญระหว่างช่วงเวลาปัจจุบันและช่วงก่อนหน้า"
+        onExport={(format) =>
+          reportsApi.exportComparison(format, periodType, customRange.dateFrom ?? undefined, customRange.dateTo ?? undefined)
+        }
+      />
 
       <div className="sm:max-w-xs">
         <Select

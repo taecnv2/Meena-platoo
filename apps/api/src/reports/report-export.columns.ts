@@ -3,14 +3,12 @@ import {
   formatExportCurrency,
   formatExportNumber,
 } from '../export/format.util';
-import type {
-  ComparisonMetric,
-  CostReportIngredientRow,
-  InventoryReportRow,
-  PurchaseReportIngredientRow,
-  WasteReportIngredientRow,
-  ZoneReportRow,
-} from './reports.service';
+import { type CostReportIngredientRow } from './services/cost-report.service';
+import { type PurchaseReportIngredientRow } from './services/purchase-report.service';
+import { type ComparisonMetric } from './services/comparison-report.service';
+import { type InventoryReportRow } from './services/inventory-report.service';
+import { type ZoneReportRow } from './services/zone-report.service';
+import { type WasteReportIngredientRow } from './services/waste-report.service';
 
 const STOCK_STATUS_LABEL: Record<InventoryReportRow['stockStatus'], string> = {
   OUT_OF_STOCK: 'หมดสต๊อก',

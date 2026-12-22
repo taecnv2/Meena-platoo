@@ -12,6 +12,7 @@ import {
   DashboardInsights,
   DashboardService,
   DashboardSummary,
+  PendingApprovals,
 } from './dashboard.service';
 import { INSIGHT_DAYS_DEFAULT } from './dashboard-insights.util';
 
@@ -26,6 +27,13 @@ export class DashboardController {
     @Query('dateTo') dateTo?: string,
   ): Promise<DashboardSummary> {
     return this.dashboardService.getOwnerSummary(dateFrom, dateTo);
+  }
+
+  /** Only the counts the menu shows, so polling them stays cheap. */
+  @RequirePermission(PERMISSION_CODES.DASHBOARD_READ)
+  @Get('pending')
+  getPending(): Promise<PendingApprovals> {
+    return this.dashboardService.getPending();
   }
 
   /** Chart data for the dashboard (trend / zones / low stock / recent activity); `days` is clamped to 7-90. */

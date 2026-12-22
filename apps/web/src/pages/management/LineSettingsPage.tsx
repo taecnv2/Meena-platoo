@@ -26,6 +26,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { useToast } from '@/components/Toast'
 import { addDays, formatCalendarDate, today } from '@/utils/calendarDate'
 import { formatDateTime } from '@/utils/format'
+import { invalidateAfter } from '@/api/invalidation'
 
 const TOPICS: Array<{ value: LineTopic; label: string; hint: string }> = [
   { value: 'SALES', label: 'ยอดขายและต้นทุน', hint: 'ขายได้เท่าไร ต้นทุนวัตถุดิบกี่ %' },
@@ -74,7 +75,7 @@ function LineSetup({ overview }: { overview: LineOverview }) {
     setIsSaving(true)
     try {
       setDraft(await lineApi.updateSettings(draft))
-      await queryClient.invalidateQueries({ queryKey: ['line'] })
+      await invalidateAfter(queryClient, 'lineChanged')
       toast.show('success', draft.isEnabled ? `บันทึกแล้ว จะเริ่มส่งรอบ ${draft.sendTime} น. ถัดไป` : 'บันทึกแล้ว ยังปิดการส่งอยู่')
     } catch (error) {
       toast.show('error', getErrorMessage(error))
@@ -225,7 +226,7 @@ function RecipientRow({ recipient, isConfigured }: { recipient: LineRecipient; i
     } finally {
       setBusy(null)
       setIsRemoving(false)
-      await queryClient.invalidateQueries({ queryKey: ['line'] })
+      await invalidateAfter(queryClient, 'lineChanged')
     }
   }
 
@@ -306,7 +307,7 @@ function AddRecipientModal({ onClose }: { onClose: () => void }) {
     setIsSaving(true)
     try {
       await lineApi.addRecipient({ name: name.trim(), audience })
-      await queryClient.invalidateQueries({ queryKey: ['line'] })
+      await invalidateAfter(queryClient, 'lineChanged')
       onClose()
     } catch (error) {
       toast.show('error', getErrorMessage(error))

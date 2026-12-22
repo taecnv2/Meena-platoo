@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { AlertCircle, Wine } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody, CardHeader } from '@/components/Card'
@@ -14,12 +13,13 @@ import { ExcelExportButton } from '@/components/ExcelExportButton'
 import { LoadingState } from '@/components/LoadingState'
 import { Select } from '@/components/Select'
 import { formatCurrency, formatNumber } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import type { ConsignmentItemRow } from '@/types/entities'
-import { useUnitNameByCode } from './components/useUnitNameByCode'
+import { useUnitNameByCode } from '@/hooks/useUnitNameByCode'
 import { PageHeader } from '@/components/PageHeader'
 import { Alert } from '@/components/Alert'
+import { useIngredients } from '@/hooks/useMasterData'
 
 type ExportRow = ConsignmentItemRow & { owner: string }
 
@@ -30,15 +30,10 @@ export function ConsignmentReportPage() {
   const [owner, setOwner] = useState('')
   const unitName = useUnitNameByCode()
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
+  const { rows: ingredients } = useIngredients()
   const reportQuery = useQuery({
     queryKey: ['reports', 'consignment', dateRange.dateFrom, dateRange.dateTo, owner],
-    queryFn: () =>
-      reportsApi.consignment({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-        owner: owner || undefined,
-      }),
+    queryFn: () => reportsApi.consignment({ ...toDateParams(dateRange), owner: owner || undefined }),
   })
   const reports = useMemo(() => reportQuery.data ?? [], [reportQuery.data])
 
@@ -135,7 +130,11 @@ export function ConsignmentReportPage() {
           />
         </div>
         <div className="sm:ml-auto">
-          <ExcelExportButton fileName={`สินค้าฝากขาย_${dateRange.dateFrom ?? 'ทั้งหมด'}_${dateRange.dateTo ?? ''}`} columns={exportColumns} rows={exportRows} />
+          <ExcelExportButton
+            fileName={`สินค้าฝากขาย_${dateRange.dateFrom ?? 'ทั้งหมด'}_${dateRange.dateTo ?? ''}`}
+            columns={exportColumns}
+            rows={exportRows}
+          />
         </div>
       </div>
 

@@ -6,7 +6,8 @@ import {
   businessDate,
   isCalendarDate,
 } from '../common/utils/business-date.util';
-import { costPercent, round2 } from '../recipes/recipe-cost.util';
+import { costPercent } from '../recipes/recipe-cost.util';
+import { round2 } from '../common/utils/number.util';
 import { RecipesService } from '../recipes/recipes.service';
 import { SalesDay, SalesDayDocument } from '../sales/schemas/sales-day.schema';
 

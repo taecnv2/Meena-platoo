@@ -1,9 +1,7 @@
-import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { stockCountsApi } from '@/api/endpoints/stockCounts'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { ExportButton } from '@/components/ExportButton'
@@ -15,6 +13,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { STOCK_COUNT_STATUS_COLOR, STOCK_COUNT_STATUS_LABEL } from '@/constants/labels'
 import { formatDateTime, formatNumber } from '@/utils/format'
 import type { StockCount } from '@/types/entities'
+import { useZones } from '@/hooks/useMasterData'
 
 export function StockCountsPage() {
   const canCreate = usePermission(PERMISSIONS.STOCK_COUNT_CREATE)
@@ -23,8 +22,7 @@ export function StockCountsPage() {
   const userNames = useUserNames()
 
   const { data: stockCounts, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['stock-counts'], queryFn: stockCountsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
+  const { names: zoneMap } = useZones()
 
   const columns: Array<DataTableColumn<StockCount>> = [
     {

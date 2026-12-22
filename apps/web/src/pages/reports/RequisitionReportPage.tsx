@@ -1,4 +1,3 @@
-import { PageHeader } from '@/components/PageHeader'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ClipboardList, ListChecks, Wallet, TrendingUp } from 'lucide-react'
@@ -6,31 +5,24 @@ import { reportsApi } from '@/api/endpoints/reports'
 import { StatCard } from '@/components/StatCard'
 import { Card, CardBody, CardHeader } from '@/components/Card'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { DateRangeFilter } from '@/components/DateRangeFilter'
-import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
-import { usePermission } from '@/hooks/usePermission'
-import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatDate, formatNumber, formatQuantity } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
-import type {
-  RequisitionReportIngredientRow,
-  RequisitionReportUserRow,
-  RequisitionReportZoneRow,
-} from '@/types/entities'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
+import type { RequisitionReportIngredientRow, RequisitionReportUserRow, RequisitionReportZoneRow } from '@/types/entities'
+import { ReportHeader } from '@/components/ReportHeader'
 
 export function RequisitionReportPage() {
-  const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['reports', 'requisition', dateRange.dateFrom, dateRange.dateTo],
-    queryFn: () =>
-      reportsApi.requisition({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-      }),
+    queryFn: () => reportsApi.requisition(toDateParams(dateRange)),
   })
 
   const ingredientColumns: Array<DataTableColumn<RequisitionReportIngredientRow>> = [
@@ -53,21 +45,12 @@ export function RequisitionReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานใบเบิกสินค้า" description="สรุปการเบิกสินค้าตามวัตถุดิบ โซน และผู้เบิก" />
-        {canExport ? (
-          <ExportButton
-            onExport={(format) =>
-              reportsApi.exportRequisition(format, {
-                dateFrom: dateRange.dateFrom ?? undefined,
-                dateTo: dateRange.dateTo ?? undefined,
-              })
-            }
-          />
-        ) : null}
-      </div>
-
-      <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
+      <ReportHeader
+        title="รายงานใบเบิกสินค้า"
+        description="สรุปการเบิกสินค้าตามวัตถุดิบ โซน และผู้เบิก"
+        onExport={(format) => reportsApi.exportRequisition(format, toDateParams(dateRange))}
+        range={{ value: dateRange, onChange: setDateRange }}
+      />
 
       {loadError && !data ? (
         <ErrorState error={loadError} onRetry={() => void refetch()} />

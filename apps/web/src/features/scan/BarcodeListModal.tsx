@@ -7,6 +7,7 @@ import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
 import { Modal } from '@/components/Modal'
 import { useToast } from '@/components/Toast'
+import { invalidateAfter } from '@/api/invalidation'
 
 interface BarcodeListModalProps {
   barcodes: IngredientBarcode[]
@@ -32,7 +33,7 @@ export function BarcodeListModal({ barcodes, describe, onClose }: BarcodeListMod
     setIsRemoving(true)
     try {
       await barcodesApi.remove(id)
-      await queryClient.invalidateQueries({ queryKey: ['barcodes'] })
+      await invalidateAfter(queryClient, 'barcodesChanged')
       setConfirmingId(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))

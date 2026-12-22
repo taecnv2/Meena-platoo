@@ -1,34 +1,26 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { reportsApi } from '@/api/endpoints/reports'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Badge } from '@/components/Badge'
-import { Select } from '@/components/Select'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { DateRangeFilter } from '@/components/DateRangeFilter'
-import { ExportButton } from '@/components/ExportButton'
-import { usePermission } from '@/hooks/usePermission'
-import { PERMISSIONS } from '@/constants/permissions'
 import { STOCK_STATUS_COLOR, STOCK_STATUS_LABEL } from '@/constants/labels'
 import { formatCurrency, formatQuantity } from '@/utils/format'
-import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
+import { getPresetRange, toDateParams, type DateRangeValue } from '@/utils/dateRange'
 import type { InventoryReportRow } from '@/types/entities'
-import { PageHeader } from '@/components/PageHeader'
+import { ReportHeader } from '@/components/ReportHeader'
 
 export function InventoryReportPage() {
-  const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
   const [zoneFilter, setZoneFilter] = useState('')
 
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data, isLoading, error: loadError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    error: loadError,
+    refetch,
+  } = useQuery({
     queryKey: ['reports', 'inventory', dateRange.dateFrom, dateRange.dateTo, zoneFilter],
-    queryFn: () =>
-      reportsApi.inventory({
-        dateFrom: dateRange.dateFrom ?? undefined,
-        dateTo: dateRange.dateTo ?? undefined,
-        zoneId: zoneFilter || undefined,
-      }),
+    queryFn: () => reportsApi.inventory({ ...toDateParams(dateRange), zoneId: zoneFilter || undefined }),
   })
 
   const columns: Array<DataTableColumn<InventoryReportRow>> = [
@@ -46,35 +38,23 @@ export function InventoryReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title="รายงานสต๊อก" description="สต๊อกคงเหลือ สถานะ และการเคลื่อนไหวของแต่ละวัตถุดิบ" />
-        {canExport ? (
-          <ExportButton
-            onExport={(format) =>
-              reportsApi.exportInventory(format, {
-                dateFrom: dateRange.dateFrom ?? undefined,
-                dateTo: dateRange.dateTo ?? undefined,
-                zoneId: zoneFilter || undefined,
-              })
-            }
-          />
-        ) : null}
-      </div>
+      <ReportHeader
+        title="รายงานสต๊อก"
+        description="สต๊อกคงเหลือ สถานะ และการเคลื่อนไหวของแต่ละวัตถุดิบ"
+        onExport={(format) => reportsApi.exportInventory(format, { ...toDateParams(dateRange), zoneId: zoneFilter || undefined })}
+        range={{ value: dateRange, onChange: setDateRange }}
+        zone={{ value: zoneFilter, onChange: setZoneFilter }}
+      />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
-        <div className="sm:max-w-xs">
-          <Select
-            label="โซน"
-            placeholder="ทุกโซน"
-            options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
-            value={zoneFilter}
-            onChange={(event) => setZoneFilter(event.target.value)}
-          />
-        </div>
-      </div>
-
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row.ingredientId} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีข้อมูล" />
+      <DataTable
+        columns={columns}
+        rows={data ?? []}
+        rowKey={(row) => row.ingredientId}
+        isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
+        emptyMessage="ไม่มีข้อมูล"
+      />
     </div>
   )
 }

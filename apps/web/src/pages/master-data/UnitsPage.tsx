@@ -1,26 +1,25 @@
-import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Pencil } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { unitsApi } from '@/api/endpoints/units'
-import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
 import { Select } from '@/components/Select'
-import { Badge } from '@/components/Badge'
-import { Modal } from '@/components/Modal'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { ExportButton } from '@/components/ExportButton'
-import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { UNIT_TYPE_LABEL } from '@/constants/labels'
 import { UNIT_TYPES, type Unit, type UnitType } from '@/types/entities'
 import { PageHeader } from '@/components/PageHeader'
 import { Alert } from '@/components/Alert'
+import { useUnits } from '@/hooks/useMasterData'
+import { FormModal } from '@/components/FormModal'
+import { StatusBadge } from '@/components/StatusBadge'
+import { EditAction } from '@/components/RowAction'
+import { useCrudEditor } from '@/hooks/useCrudEditor'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -33,62 +32,39 @@ type FormValues = z.infer<typeof formSchema>
 const TYPE_OPTIONS = UNIT_TYPES.map((type) => ({ value: type, label: UNIT_TYPE_LABEL[type] }))
 
 export function UnitsPage() {
-  const queryClient = useQueryClient()
-  const toast = useToast()
   const canCreate = usePermission(PERMISSIONS.UNITS_CREATE)
   const canUpdate = usePermission(PERMISSIONS.UNITS_UPDATE)
   const canExport = usePermission(PERMISSIONS.UNITS_EXPORT)
-  const [editing, setEditing] = useState<Unit | 'new' | null>(null)
 
-  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: data, isLoading, error: loadError, refetch } = useUnits({ fresh: true })
 
+  const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { type: 'WEIGHT' as UnitType } })
   const {
     register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { type: 'WEIGHT' as UnitType } })
-
-  const openCreate = () => {
-    reset({ code: '', name: '', type: 'WEIGHT', conversionFactor: 1 })
-    setEditing('new')
-  }
-  const openEdit = (unit: Unit) => {
-    reset({ code: unit.code, name: unit.name, type: unit.type, conversionFactor: unit.conversionFactor })
-    setEditing(unit)
-  }
-
-  const onSubmit = async (values: FormValues) => {
-    try {
-      if (editing === 'new') {
-        await unitsApi.create(values)
-        toast.show('success', 'สร้างหน่วยนับสำเร็จ')
-      } else if (editing) {
-        await unitsApi.update(editing._id, { name: values.name, type: values.type, conversionFactor: values.conversionFactor })
-        toast.show('success', 'บันทึกการแก้ไขสำเร็จ')
-      }
-      await queryClient.invalidateQueries({ queryKey: ['units'] })
-      setEditing(null)
-    } catch (error) {
-      toast.show('error', getErrorMessage(error))
-    }
-  }
+    formState: { errors },
+  } = form
+  const editor = useCrudEditor({
+    form,
+    emptyValues: { code: '', name: '', type: 'WEIGHT', conversionFactor: 1 },
+    toValues: (unit: Unit) => ({ code: unit.code, name: unit.name, type: unit.type, conversionFactor: unit.conversionFactor }),
+    create: unitsApi.create,
+    update: (row, values) => unitsApi.update(row._id, { name: values.name, type: values.type, conversionFactor: values.conversionFactor }),
+    changed: 'unitsChanged',
+    createdMessage: 'สร้างหน่วยนับสำเร็จ',
+  })
+  const { openCreate, openEdit } = editor
 
   const columns: Array<DataTableColumn<Unit>> = [
     { key: 'code', header: 'รหัส', render: (row) => row.code },
     { key: 'name', header: 'ชื่อหน่วยนับ', render: (row) => row.name },
     { key: 'type', header: 'ประเภท', render: (row) => UNIT_TYPE_LABEL[row.type] },
-    { key: 'status', header: 'สถานะ', render: (row) => <Badge color={row.status === 'ACTIVE' ? 'success' : 'gray'}>{row.status === 'ACTIVE' ? 'ใช้งาน' : 'ปิดใช้งาน'}</Badge> },
+    { key: 'status', header: 'สถานะ', render: (row) => <StatusBadge status={row.status} /> },
     ...(canUpdate
       ? [
           {
             key: 'actions',
             header: '',
-            render: (row: Unit) => (
-              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
-                <Pencil className="size-4" /> แก้ไข
-              </button>
-            ),
+            render: (row: Unit) => <EditAction onClick={() => openEdit(row)} />,
           } satisfies DataTableColumn<Unit>,
         ]
       : []),
@@ -124,27 +100,30 @@ export function UnitsPage() {
         </ul>
       </Alert>
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีหน่วยนับ" />
+      <DataTable
+        columns={columns}
+        rows={data ?? []}
+        rowKey={(row) => row._id}
+        isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
+        emptyMessage="ยังไม่มีหน่วยนับ"
+      />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มหน่วยนับ' : 'แก้ไขหน่วยนับ'}>
-        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
-          <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
-          <Input label="ชื่อหน่วยนับ" error={errors.name?.message} {...register('name')} />
-          <Select label="ประเภท" options={TYPE_OPTIONS} error={errors.type?.message} {...register('type')} />
-          <Input
-            label="ตัวคูณเทียบหน่วยมาตรฐาน (เฉพาะน้ำหนัก/ปริมาตร)"
-            type="number"
-            step="any"
-            inputMode="decimal"
-            hint="เช่น กรัม = 0.001 (ของกิโลกรัม), มิลลิลิตร = 0.001 (ของลิตร) หน่วยอื่นใส่ 1"
-            error={errors.conversionFactor?.message}
-            {...register('conversionFactor')}
-          />
-          <Button type="submit" isLoading={isSubmitting}>
-            บันทึก
-          </Button>
-        </form>
-      </Modal>
+      <FormModal editor={editor} form={form} noun="หน่วยนับ">
+        <Input label="รหัส" disabled={!editor.isNew} error={errors.code?.message} {...register('code')} />
+        <Input label="ชื่อหน่วยนับ" error={errors.name?.message} {...register('name')} />
+        <Select label="ประเภท" options={TYPE_OPTIONS} error={errors.type?.message} {...register('type')} />
+        <Input
+          label="ตัวคูณเทียบหน่วยมาตรฐาน (เฉพาะน้ำหนัก/ปริมาตร)"
+          type="number"
+          step="any"
+          inputMode="decimal"
+          hint="เช่น กรัม = 0.001 (ของกิโลกรัม), มิลลิลิตร = 0.001 (ของลิตร) หน่วยอื่นใส่ 1"
+          error={errors.conversionFactor?.message}
+          {...register('conversionFactor')}
+        />
+      </FormModal>
     </div>
   )
 }

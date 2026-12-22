@@ -210,14 +210,12 @@ export class ProcurementService {
       ]);
     }
     // Check every line first, so a bad one doesn't leave only some of the orders created.
-    await Promise.all(
-      dto.items.map((item) =>
-        this.ingredientsService.resolveQuantity(
-          item.ingredientId,
-          item.orderedQuantity,
-          item.unitId,
-        ),
-      ),
+    await this.ingredientsService.resolveQuantities(
+      dto.items.map(({ ingredientId, orderedQuantity, unitId }) => ({
+        ingredientId,
+        quantity: orderedQuantity,
+        unitId,
+      })),
     );
     const leadTimes = new Map(
       (

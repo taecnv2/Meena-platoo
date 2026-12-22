@@ -6,9 +6,6 @@ import { z } from 'zod'
 import { Plus, Trash2 } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { purchasingApi } from '@/api/endpoints/purchasing'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Input } from '@/components/Input'
@@ -25,6 +22,8 @@ import { usePermission } from '@/hooks/usePermission'
 import { getUnitOptions } from '@/utils/units'
 import { LastPriceHint } from './components/LastPriceHint'
 import { PageHeader } from '@/components/PageHeader'
+import { useIngredients, useSuppliers, useUnits } from '@/hooks/useMasterData'
+import { useOnce } from '@/hooks/useOnce'
 
 const formSchema = z.object({
   supplierId: z.string().min(1, 'กรุณาเลือก Supplier'),
@@ -50,19 +49,19 @@ type FormValues = z.infer<typeof formSchema>
 const EMPTY_ITEM = { ingredientId: '', unitId: '', orderedQuantity: '' as unknown as number, unitCost: '' as unknown as number }
 
 export function CreatePurchaseOrderPage() {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const canSeePrices = usePermission(PERMISSIONS.PURCHASING_READ)
 
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: suppliers } = useSuppliers()
+  const { rows: ingredients, byId: ingredientById } = useIngredients()
+  const { rows: units } = useUnits()
 
   const { data: prices } = useQuery({ queryKey: ['procurement', 'prices'], queryFn: procurementApi.prices, enabled: canSeePrices })
   const pricesById = useMemo(() => new Map((prices ?? []).map((row) => [row.ingredientId, row.suppliers])), [prices])
   const supplierName = (id: string) => suppliers?.find((row) => row._id === id)?.name ?? '-'
-  const ingredientById = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
 
   const {
     register,
@@ -103,7 +102,7 @@ export function CreatePurchaseOrderPage() {
   }
   const grandTotal = fields.reduce((sum, _field, index) => sum + lineTotal(index), 0)
 
-  const onSubmit = async (values: FormValues) => {
+  const onSubmit = once(async (values: FormValues) => {
     try {
       const purchaseOrder = await purchasingApi.create({
         supplierId: values.supplierId,
@@ -121,7 +120,7 @@ export function CreatePurchaseOrderPage() {
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     }
-  }
+  })
 
   return (
     <div className="flex flex-col gap-4">

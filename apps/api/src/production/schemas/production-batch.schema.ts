@@ -88,3 +88,4 @@ export class ProductionBatch {
 export const ProductionBatchSchema =
   SchemaFactory.createForClass(ProductionBatch);
 ProductionBatchSchema.index({ zoneId: 1, createdAt: -1 });
+ProductionBatchSchema.index({ createdAt: -1 });

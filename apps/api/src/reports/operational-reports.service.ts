@@ -1,3 +1,9 @@
+import {
+  Transfer,
+  type TransferDocument,
+} from '../transfers/schemas/transfer.schema';
+import { inZones } from '../common/utils/zone-access.util';
+import { round2 } from '../common/utils/number.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -5,6 +11,7 @@ import {
   Category,
   CategoryDocument,
 } from '../categories/schemas/category.schema';
+import { BUSINESS_TIME_ZONE } from '../common/utils/business-date.util';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import {
   Ingredient,
@@ -137,13 +144,18 @@ export class OperationalReportsService {
     private readonly supplierModel: Model<SupplierDocument>,
     @InjectModel(PurchaseOrder.name)
     private readonly purchaseOrderModel: Model<PurchaseOrderDocument>,
+    @InjectModel(Transfer.name)
+    private readonly transferModel: Model<TransferDocument>,
     @InjectModel(Zone.name) private readonly zoneModel: Model<ZoneDocument>,
   ) {}
 
   async getLedger(params: {
     dateFrom?: string;
     dateTo?: string;
+    /** The zone the user picked, if any. */
     zoneId?: string;
+    /** Zones the figures cover; undefined = the whole restaurant. */
+    zoneIds?: string[];
     categoryId?: string;
   }): Promise<LedgerReport> {
     const { dateFrom, dateTo } = params;
@@ -158,11 +170,6 @@ export class OperationalReportsService {
       );
     }
 
-    for (const id of [params.zoneId, params.categoryId]) {
-      if (id && !Types.ObjectId.isValid(id)) {
-        throw new BadRequestException('ตัวกรองโซน หรือหมวดหมู่ไม่ถูกต้อง');
-      }
-    }
     const ingredientFilter: Record<string, unknown> = {};
     if (params.categoryId) {
       ingredientFilter.categoryId = new Types.ObjectId(params.categoryId);
@@ -175,13 +182,15 @@ export class OperationalReportsService {
       this.categoryModel.find().select('name').lean(),
     ]);
     const ingredientIds = ingredients.map((ingredient) => ingredient._id);
-    const zoneMatch = params.zoneId
-      ? { zoneId: new Types.ObjectId(params.zoneId) }
-      : {};
-    // Restaurant-wide (no zone) a transfer is just a move between zones -- it nets to zero,
-    // so it is left out instead of inflating both the in and out columns.
-    const typeMatch = params.zoneId
-      ? {}
+    const zoneMatch = inZones(params.zoneIds);
+    // A transfer inside the zones shown nets to zero, so it is left out instead of inflating both
+    // the in and out columns: every transfer restaurant-wide, else those between these zones.
+    const typeMatch = params.zoneIds
+      ? {
+          referenceId: {
+            $nin: await this.findTransfersWithin(params.zoneIds, range.$gte),
+          },
+        }
       : { movementType: { $nin: TRANSFER_TYPES } };
     const signedQuantity = {
       $cond: [
@@ -190,7 +199,6 @@ export class OperationalReportsService {
         { $multiply: ['$quantity', -1] },
       ],
     };
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     const [balances, after, flows] = await Promise.all([
       this.zoneStockModel.aggregate<{ _id: Types.ObjectId; quantity: number }>([
@@ -229,7 +237,7 @@ export class OperationalReportsService {
                 $dateToString: {
                   format: '%Y-%m-%d',
                   date: '$createdAt',
-                  timezone,
+                  timezone: BUSINESS_TIME_ZONE,
                 },
               },
             },
@@ -311,6 +319,24 @@ export class OperationalReportsService {
       days,
       rows,
     };
+  }
+
+  /** Transfers since `from` with both ends inside `zoneIds`. */
+  private findTransfersWithin(
+    zoneIds: string[],
+    from: Date,
+  ): Promise<Types.ObjectId[]> {
+    if (zoneIds.length < 2) {
+      return Promise.resolve([]);
+    }
+    return this.transferModel
+      .find({
+        fromZoneId: { $in: zoneIds },
+        toZoneId: { $in: zoneIds },
+        // Saved just before its movements, so one made at midnight may carry the day before.
+        createdAt: { $gte: new Date(from.getTime() - 60_000) },
+      })
+      .distinct('_id');
   }
 
   async getSupplierStatement(params: {
@@ -569,8 +595,4 @@ function soldAmount(field: string) {
       default: 0,
     },
   };
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }

@@ -1,14 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
 import { barcodesApi, type IngredientBarcode } from '@/api/endpoints/barcodes'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { inventoryApi } from '@/api/endpoints/inventory'
 import { stockCountsApi } from '@/api/endpoints/stockCounts'
-import { suppliersApi } from '@/api/endpoints/suppliers'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
@@ -35,6 +31,9 @@ import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { formatFactor, formatNumber } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
 import { STOCK_OUT_REASONS, type StockOutReason } from '@/types/entities'
+import { useIngredients, useSuppliers, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
+import { useOnce } from '@/hooks/useOnce'
 
 type Mode = 'IN' | 'OUT' | 'COUNT'
 
@@ -78,6 +77,7 @@ export function ScanPage() {
 }
 
 function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -96,11 +96,10 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
   const text = MODE_TEXT[mode]
 
   const barcodesQuery = useQuery({ queryKey: ['barcodes'], queryFn: barcodesApi.list })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list, enabled: mode === 'IN' })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
+  const { rows: ingredients, byId: ingredientMap } = useIngredients({ fresh: true })
+  const { rows: units } = useUnits()
+  const { rows: zones } = useZones()
+  const { rows: suppliers } = useSuppliers()
 
   useEffect(() => {
     try {
@@ -169,7 +168,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
 
   const isBad = (line: ScanLine) => line.quantity.trim() === '' || (mode === 'COUNT' ? !(Number(line.quantity) >= 0) : !(Number(line.quantity) > 0))
 
-  const save = async () => {
+  const save = once(async () => {
     setShowErrors(true)
     if (!zoneId || lines.length === 0 || lines.some(isBad)) {
       return
@@ -196,7 +195,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
         })
         toast.show('success', `ส่งผลตรวจนับ ${count.code} แล้ว รออนุมัติ`)
         localStorage.removeItem(draftKey)
-        await queryClient.invalidateQueries({ queryKey: ['stock-counts'] })
+        await invalidateAfter(queryClient, 'countChanged')
         navigate(`/stock-counts/${count._id}`)
         return
       }
@@ -206,12 +205,10 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     } finally {
+      await invalidateAfter(queryClient, 'stockChanged')
       setIsSaving(false)
-      await Promise.all(
-        ['stock-movements', 'inventory', 'dashboard', 'ingredients'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
-      )
     }
-  }
+  })
 
   return (
     <>
@@ -287,7 +284,7 @@ function ScanSession({ mode, draftKey }: { mode: Mode; draftKey: string }) {
             const name = ingredientMap.get(line.ingredientId)?.name ?? 'วัตถุดิบที่ถูกลบ'
             const quantity = Number(line.quantity) || 0
             return (
-              <li key={`${line.ingredientId}|${line.unitId}`} className="glass flex items-center justify-between gap-2 rounded-2xl py-3 pl-4 pr-2">
+              <li key={`${line.ingredientId}|${line.unitId}`} className="glass-row flex items-center justify-between gap-2 rounded-2xl py-3 pl-4 pr-2">
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold text-text-primary">{name}</span>
                   <span className="num text-sm text-text-secondary">

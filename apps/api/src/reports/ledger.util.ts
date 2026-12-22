@@ -1,3 +1,6 @@
+import { round4 } from '../common/utils/number.util';
+import { addDays, isCalendarDate } from '../common/utils/business-date.util';
+
 /** Per-day in/out totals for one ingredient (base unit). */
 export interface DailyFlow {
   in: number;
@@ -54,26 +57,14 @@ export function buildLedgerBalances(
   };
 }
 
-/** Inclusive list of 'YYYY-MM-DD' strings between two date-only strings. */
+/** Inclusive list of 'YYYY-MM-DD' strings between two dates; empty when either is not a date. */
 export function listDays(dateFrom: string, dateTo: string): string[] {
-  const [fy, fm, fd] = dateFrom.split('-').map(Number);
-  const [ty, tm, td] = dateTo.split('-').map(Number);
-  const cursor = new Date(fy, fm - 1, fd);
-  const end = new Date(ty, tm - 1, td);
   const days: string[] = [];
-  while (cursor <= end) {
-    days.push(
-      `${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`,
-    );
-    cursor.setDate(cursor.getDate() + 1);
+  if (!isCalendarDate(dateFrom) || !isCalendarDate(dateTo)) {
+    return days;
+  }
+  for (let day = dateFrom; day <= dateTo; day = addDays(day, 1)) {
+    days.push(day);
   }
   return days;
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
 }

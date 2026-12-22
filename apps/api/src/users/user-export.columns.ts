@@ -8,7 +8,7 @@ const STATUS_LABEL: Record<SafeUser['status'], string> = {
 
 /** Transliterated from apps/web/src/pages/management/UsersPage.tsx's `columns` array. */
 export function buildUserExportColumns(
-  roleMap: Map<string, string>,
+  roles: Map<string, { name: string; allZoneAccess: boolean }>,
   zoneMap: Map<string, string>,
 ): Array<ExportColumn<SafeUser>> {
   return [
@@ -18,16 +18,23 @@ export function buildUserExportColumns(
     {
       key: 'role',
       header: 'บทบาท',
-      value: (row) => roleMap.get(row.roleId.toString()) ?? '-',
+      value: (row) => roles.get(row.roleId.toString())?.name ?? '-',
     },
     {
       key: 'zones',
       header: 'โซน',
-      value: (row) =>
-        row.zoneIds
-          .map((id) => zoneMap.get(id.toString()))
-          .filter(Boolean)
-          .join(', ') || 'ทั้งหมด',
+      value: (row) => {
+        if (roles.get(row.roleId.toString())?.allZoneAccess) {
+          return 'ทุกโซน';
+        }
+        if (row.zoneIds.length === 0) {
+          return 'ยังไม่ได้กำหนดโซน';
+        }
+        const names = row.zoneIds.flatMap(
+          (id) => zoneMap.get(id.toString()) ?? [],
+        );
+        return names.join(', ') || '-';
+      },
     },
     {
       key: 'status',

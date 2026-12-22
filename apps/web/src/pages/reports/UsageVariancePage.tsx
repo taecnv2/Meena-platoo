@@ -1,9 +1,6 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { reportsApi, type UsageVarianceRow } from '@/api/endpoints/reports'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Alert } from '@/components/Alert'
 import { Badge } from '@/components/Badge'
 import { Card, CardBody } from '@/components/Card'
@@ -18,10 +15,12 @@ import { StatusTile } from '@/components/StatusTile'
 import { PERMISSIONS } from '@/constants/permissions'
 import { usePermission } from '@/hooks/usePermission'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
-import { getBaseUnitName } from '@/pages/inventory/components/inventoryFormat'
 import { addDays, formatShortDate, today } from '@/utils/calendarDate'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatFactor, formatNumber } from '@/utils/format'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { getBaseUnitName } from '@/utils/ingredientFormat'
+import { toDateParams } from '@/utils/dateRange'
 
 const NAMES_SHOWN = 8
 
@@ -43,18 +42,11 @@ export function UsageVariancePage() {
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['reports', 'usage-variance', range.dateFrom, range.dateTo, zoneId],
-    queryFn: () =>
-      reportsApi.usageVariance({
-        dateFrom: range.dateFrom ?? undefined,
-        dateTo: range.dateTo ?? undefined,
-        zoneId: zoneId || undefined,
-      }),
+    queryFn: () => reportsApi.usageVariance({ ...toDateParams(range), zoneId: zoneId || undefined }),
   })
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((row) => [row._id, row])), [ingredients])
-  const zoneMap = useMemo(() => new Map((zones ?? []).map((zone) => [zone._id, zone.name])), [zones])
+  const { byId: ingredientMap } = useIngredients()
+  const { rows: units } = useUnits()
+  const { rows: zones, names: zoneMap } = useZones()
   const nameOf = (ingredientId: string) => ingredientMap.get(ingredientId)?.name ?? '-'
 
   return (
@@ -125,10 +117,7 @@ export function UsageVariancePage() {
           <Card>
             <CardBody className="sm:overflow-x-auto">
               {data.rows.length === 0 ? (
-                <EmptyState
-                  title="ยังเทียบไม่ได้"
-                  description="ต้องมียอดขายที่ตัดตามสูตร และผลตรวจนับที่อนุมัติแล้วในช่วงวันที่เลือก"
-                />
+                <EmptyState title="ยังเทียบไม่ได้" description="ต้องมียอดขายที่ตัดตามสูตร และผลตรวจนับที่อนุมัติแล้วในช่วงวันที่เลือก" />
               ) : (
                 <table className="table-stack w-full text-left text-sm sm:min-w-[820px]">
                   <thead className="text-text-secondary">

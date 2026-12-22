@@ -24,6 +24,7 @@ import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { RescheduleModal } from './components/RescheduleModal'
 import { deliveredOn, isWaiting, orderTotal, receivedPercent } from './components/orderFigures'
+import { toDateParams } from '@/utils/dateRange'
 
 const TABS = [
   { value: 'all', label: 'ทั้งหมด' },
@@ -41,7 +42,7 @@ export function PurchaseOrdersListPage() {
   const [statusFilter, setStatusFilter] = useState<PurchaseOrderStatus | ''>('')
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
   const [rescheduling, setRescheduling] = useState<PurchaseOrder | null>(null)
-  const { suppliers, byId: supplierById, nameOf: supplierName } = useSuppliers()
+  const { rows: suppliers, byId: supplierById, nameOf: supplierName } = useSuppliers()
   const { nameOf: ingredientName } = useIngredientNames()
   const userNames = useUserNames()
 
@@ -62,8 +63,7 @@ export function PurchaseOrdersListPage() {
     status: tab === 'pending' ? ('PENDING' as const) : tab === 'all' ? statusFilter || undefined : undefined,
     view: tab === 'waiting' ? ('WAITING' as const) : tab === 'overdue' ? ('OVERDUE' as const) : undefined,
     supplierId: supplierFilter || undefined,
-    dateFrom: dateRange.dateFrom ?? undefined,
-    dateTo: dateRange.dateTo ?? undefined,
+    ...toDateParams(dateRange),
   }
   const { data: summary } = useQuery({ queryKey: ['purchasing', 'summary'], queryFn: purchasingApi.summary })
   const { data: orders, isLoading, error, refetch } = useQuery({

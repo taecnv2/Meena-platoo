@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, ChevronRight, LayoutDashboard, MessageCircleQuestion, Package, Plus } from 'lucide-react'
 import { insightsApi } from '@/api/endpoints/insights'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
-import { zonesApi } from '@/api/endpoints/zones'
 import { Card } from '@/components/Card'
 import { Badge } from '@/components/Badge'
 import { LoadingState } from '@/components/LoadingState'
@@ -19,6 +18,7 @@ import { formatDateTime } from '@/utils/format'
 import { cn } from '@/utils/cn'
 import { LowStockPicker } from './home/LowStockPicker'
 import { TodayTasks } from './home/TodayTasks'
+import { useZones } from '@/hooks/useMasterData'
 
 const RECENT_REQUISITIONS = 5
 
@@ -32,12 +32,7 @@ export function HomePage() {
   const canCreateRequisition = can(PERMISSIONS.REQUISITION_CREATE)
   const canReadRequisitions = can(PERMISSIONS.REQUISITION_READ)
 
-  const zonesQuery = useQuery({
-    queryKey: ['zones'],
-    queryFn: zonesApi.list,
-    enabled: can(PERMISSIONS.ZONES_READ),
-    staleTime: 5 * 60_000,
-  })
+  const { names: zoneName } = useZones()
   // Extra help only: if it fails, the page still works without it.
   const { data: insight } = useQuery({
     queryKey: ['insights', 'home'],
@@ -50,7 +45,6 @@ export function HomePage() {
     enabled: canReadRequisitions,
   })
 
-  const zoneName = useMemo(() => new Map((zonesQuery.data ?? []).map((zone) => [zone._id, zone.name])), [zonesQuery.data])
   const myZones = user?.isSuperScope ? ['ทุกโซน'] : (user?.zoneIds ?? []).map((id) => zoneName.get(id)).filter(Boolean)
   const recent = useMemo(
     () =>

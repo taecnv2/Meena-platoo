@@ -1,9 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { categoriesApi } from '@/api/endpoints/categories'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { procurementApi, type ProcurementSettings, type PurchasingRules } from '@/api/endpoints/procurement'
-import { suppliersApi } from '@/api/endpoints/suppliers'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -17,6 +14,8 @@ import { Select } from '@/components/Select'
 import { useToast } from '@/components/Toast'
 import type { Ingredient } from '@/types/entities'
 import { formatNumber } from '@/utils/format'
+import { useCategories, useIngredients, useSuppliers } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
 
 /** Everything is kept as typed text until it is saved. */
 interface RuleForm {
@@ -51,10 +50,10 @@ export function OrderSetupPage() {
   const [isConfirming, setIsConfirming] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
-  const { data: ingredients, isLoading, error, refetch } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
+  const { rows: ingredients, isLoading, error, refetch } = useIngredients({ fresh: true })
   const { data: settings } = useQuery({ queryKey: ['procurement', 'settings'], queryFn: procurementApi.settings })
-  const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list, retry: false })
+  const { rows: categories } = useCategories()
+  const { rows: suppliers } = useSuppliers()
 
   const active = useMemo(() => (ingredients ?? []).filter((ingredient) => ingredient.status === 'ACTIVE'), [ingredients])
   const formOf = (ingredient: Ingredient): RuleForm => ({ ...savedRules(ingredient), ...drafts[ingredient._id] })
@@ -111,9 +110,7 @@ export function OrderSetupPage() {
         ...Object.fromEntries(globalChanges.map((key) => [key, Number(globalText(key))])),
         ...(items.length > 0 ? { items } : {}),
       })
-      await Promise.all(
-        ['ingredients', 'procurement', 'inventory'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
-      )
+      await invalidateAfter(queryClient, 'ingredientsChanged')
       setDrafts({})
       setGlobalDraft({})
       toast.show('success', 'บันทึกการตั้งค่าแล้ว')

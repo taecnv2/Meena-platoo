@@ -3,9 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { stockCountsApi } from '@/api/endpoints/stockCounts'
-import { ingredientsApi } from '@/api/endpoints/ingredients'
-import { unitsApi } from '@/api/endpoints/units'
-import { zonesApi } from '@/api/endpoints/zones'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
 import { Card, CardBody } from '@/components/Card'
@@ -22,8 +19,11 @@ import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { useAuth } from '@/features/auth/AuthContext'
 import { cn } from '@/utils/cn'
 import { formatNumber } from '@/utils/format'
-import { getBaseUnitName, getLargestPackUnit } from '@/pages/inventory/components/inventoryFormat'
 import type { Ingredient, Unit } from '@/types/entities'
+import { useIngredients, useUnits, useZones } from '@/hooks/useMasterData'
+import { invalidateAfter } from '@/api/invalidation'
+import { getBaseUnitName, getLargestPackUnit } from '@/utils/ingredientFormat'
+import { useOnce } from '@/hooks/useOnce'
 
 /** Both empty = not counted yet, which is different from counting 0. */
 interface CountEntry {
@@ -62,7 +62,7 @@ export function CountSheetPage() {
   const accessibleZoneIds = useAccessibleZoneIds()
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { rows: zones } = useZones()
   const recountOf = searchParams.get('recountOf') ?? undefined
   const accessibleZones = (zones ?? []).filter(
     (z) => z.status === 'ACTIVE' && (!accessibleZoneIds || accessibleZoneIds.includes(z._id)),
@@ -105,6 +105,7 @@ export function CountSheetPage() {
 }
 
 function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf?: string; draftKey: string }) {
+  const once = useOnce()
   const toast = useToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -114,8 +115,8 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
   const [isConfirming, setIsConfirming] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
-  const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
-  const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { rows: ingredients, byId: ingredientMap } = useIngredients({ fresh: true })
+  const { rows: units } = useUnits()
   const { data: sheet, isLoading, error, refetch } = useQuery({
     queryKey: ['stock-counts', 'sheet', zoneId, recountOf],
     queryFn: () => stockCountsApi.sheet(zoneId, recountOf),
@@ -130,7 +131,6 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
     }
   }, [draft, draftKey])
 
-  const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
   const items = useMemo(
     () =>
       [...new Set([...(sheet?.ingredientIds ?? []), ...draft.addedIds])]
@@ -159,7 +159,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
   const setEntry = (id: string, patch: Partial<CountEntry>) =>
     setDraft((prev) => ({ ...prev, entries: { ...prev.entries, [id]: { ...(prev.entries[id] ?? EMPTY_ENTRY), ...patch } } }))
 
-  const submit = async () => {
+  const submit = once(async () => {
     setIsSaving(true)
     try {
       const created = await stockCountsApi.create({
@@ -171,7 +171,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
         })),
       })
       localStorage.removeItem(draftKey)
-      await queryClient.invalidateQueries({ queryKey: ['stock-counts'] })
+      await invalidateAfter(queryClient, 'countChanged')
       toast.show('success', `ส่งผลตรวจนับ ${created.code} แล้ว รออนุมัติ`)
       navigate(`/stock-counts/${created._id}`, { replace: true })
     } catch (submitError) {
@@ -179,7 +179,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
       setIsSaving(false)
       setIsConfirming(false)
     }
-  }
+  })
 
   return (
     <>
@@ -225,7 +225,7 @@ function CountSheet({ zoneId, recountOf, draftKey }: { zoneId: string; recountOf
             const baseUnit = getBaseUnitName(item, units)
             const done = isCounted(entry)
             return (
-              <li key={item._id} className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+              <li key={item._id} className="glass-row flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
                 <div className="flex min-w-32 flex-1 flex-col">
                   <span className="font-semibold text-text-primary">{item.name}</span>
                   <span className={done ? 'flex items-center gap-1 text-sm font-medium text-green-700' : 'text-sm text-text-secondary'}>
