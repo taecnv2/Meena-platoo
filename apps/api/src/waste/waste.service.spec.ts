@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { businessYear } from '../common/utils/business-date.util';
 import { ConflictException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -148,7 +149,7 @@ describe('WasteService', () => {
         userId,
       );
 
-      const year = new Date().getFullYear();
+      const year = businessYear();
       expect(wasteModel.create).toHaveBeenCalledWith(
         expect.objectContaining({
           code: `WS-${year}-0001`,

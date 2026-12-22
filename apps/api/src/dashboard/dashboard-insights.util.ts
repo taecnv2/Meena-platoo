@@ -1,3 +1,5 @@
+import { addDays, businessDate } from '../common/utils/business-date.util';
+
 /**
  * Pure helpers behind GET /dashboard/insights. Kept free of Mongo so the bucketing and
  * ranking rules can be unit-tested directly.
@@ -58,23 +60,12 @@ export function clampInsightDays(value: number | undefined): number {
   );
 }
 
-/** 'YYYY-MM-DD' keys (server-local, like the ledger report) for the last `count` days ending today. */
+/** The last `count` Thai days ending today, oldest first. */
 export function lastNDays(now: Date, count: number): string[] {
-  const days: string[] = [];
-  for (let offset = count - 1; offset >= 0; offset -= 1) {
-    days.push(
-      toDayKey(
-        new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset),
-      ),
-    );
-  }
-  return days;
-}
-
-export function toDayKey(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
+  const today = businessDate(now);
+  return Array.from({ length: count }, (_, index) =>
+    addDays(today, index - count + 1),
+  );
 }
 
 /** One zero-filled point per day, summing movement value into in / out / waste buckets. */

@@ -5,6 +5,7 @@ import {
   Category,
   CategoryDocument,
 } from '../categories/schemas/category.schema';
+import { BUSINESS_TIME_ZONE } from '../common/utils/business-date.util';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import {
   Ingredient,
@@ -190,7 +191,6 @@ export class OperationalReportsService {
         { $multiply: ['$quantity', -1] },
       ],
     };
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     const [balances, after, flows] = await Promise.all([
       this.zoneStockModel.aggregate<{ _id: Types.ObjectId; quantity: number }>([
@@ -229,7 +229,7 @@ export class OperationalReportsService {
                 $dateToString: {
                   format: '%Y-%m-%d',
                   date: '$createdAt',
-                  timezone,
+                  timezone: BUSINESS_TIME_ZONE,
                 },
               },
             },

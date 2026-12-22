@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { businessYear } from '../common/utils/business-date.util';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, QueryFilter, Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -259,7 +260,7 @@ export class ProductionService {
   }
 
   private async generateCode(): Promise<string> {
-    const year = new Date().getFullYear();
+    const year = businessYear();
     const count = await this.batchModel.countDocuments({
       code: new RegExp(`^PRD-${year}-`),
     });

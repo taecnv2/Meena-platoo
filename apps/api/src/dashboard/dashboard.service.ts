@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import {
+  BUSINESS_TIME_ZONE,
+  businessDate,
+  firstOfMonth,
+  startOfBusinessDate,
+} from '../common/utils/business-date.util';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import {
   buildDailyTrend,
@@ -143,7 +149,7 @@ export class DashboardService {
     dateTo?: string,
   ): Promise<DashboardSummary> {
     const now = new Date();
-    const defaultFrom = new Date(now.getFullYear(), now.getMonth(), 1);
+    const defaultFrom = startOfBusinessDate(firstOfMonth(businessDate(now)));
     const range = buildDateRangeQuery(dateFrom, dateTo) ?? {
       $gte: defaultFrom,
       $lte: now,
@@ -215,12 +221,8 @@ export class DashboardService {
   async getInsights(daysInput?: number): Promise<DashboardInsights> {
     const now = new Date();
     const days = clampInsightDays(daysInput);
-    const from = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - (days - 1),
-    );
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const dates = lastNDays(now, days);
+    const from = startOfBusinessDate(dates[0]);
 
     const [trendRows, stockByZone, levels, recentMovements] = await Promise.all(
       [
@@ -245,7 +247,7 @@ export class DashboardService {
                   $dateToString: {
                     format: '%Y-%m-%d',
                     date: '$createdAt',
-                    timezone,
+                    timezone: BUSINESS_TIME_ZONE,
                   },
                 },
                 movementType: '$movementType',
@@ -413,7 +415,7 @@ export class DashboardService {
     return {
       days,
       generatedAt: now.toISOString(),
-      trend: buildDailyTrend(lastNDays(now, days), trendRows),
+      trend: buildDailyTrend(dates, trendRows),
       stockByZone: stockByZone.map((zone) => ({
         ...zone,
         value: roundInsight(zone.value),
@@ -526,7 +528,7 @@ export class DashboardService {
 
   private async getPurchasingSummary(
     now: Date,
-    firstOfMonth: Date,
+    monthStart: Date,
   ): Promise<DashboardSummary['purchasing']> {
     const [today, thisMonth, lastMonthElapsed] = await Promise.all([
       this.sumMovementCost(
@@ -535,11 +537,11 @@ export class DashboardService {
       ),
       this.sumMovementCost(
         { referenceType: 'PURCHASE_ORDER', movementType: 'STOCK_IN' },
-        { $gte: firstOfMonth, $lte: now },
+        { $gte: monthStart, $lte: now },
       ),
       this.sumMovementCost(
         { referenceType: 'PURCHASE_ORDER', movementType: 'STOCK_IN' },
-        this.lastMonthElapsedRange(now, firstOfMonth),
+        this.lastMonthElapsedRange(now, monthStart),
       ),
     ]);
     return {
@@ -551,17 +553,17 @@ export class DashboardService {
 
   private async getWasteSummary(
     now: Date,
-    firstOfMonth: Date,
+    monthStart: Date,
   ): Promise<DashboardSummary['waste']> {
     const [today, thisMonth, lastMonthElapsed] = await Promise.all([
       this.sumMovementCost({ movementType: 'WASTE' }, this.todayRange(now)),
       this.sumMovementCost(
         { movementType: 'WASTE' },
-        { $gte: firstOfMonth, $lte: now },
+        { $gte: monthStart, $lte: now },
       ),
       this.sumMovementCost(
         { movementType: 'WASTE' },
-        this.lastMonthElapsedRange(now, firstOfMonth),
+        this.lastMonthElapsedRange(now, monthStart),
       ),
     ]);
     return {
@@ -586,7 +588,7 @@ export class DashboardService {
 
   private todayRange(now: Date): { $gte: Date; $lte: Date } {
     return {
-      $gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+      $gte: startOfBusinessDate(businessDate(now)),
       $lte: now,
     };
   }
@@ -594,17 +596,15 @@ export class DashboardService {
   /** Last month, cut off at the same elapsed duration as "this month so far" -- for a fair change%. */
   private lastMonthElapsedRange(
     now: Date,
-    firstOfMonth: Date,
+    monthStart: Date,
   ): { $gte: Date; $lte: Date } {
-    const firstOfLastMonth = new Date(
-      firstOfMonth.getFullYear(),
-      firstOfMonth.getMonth() - 1,
-      1,
+    const lastMonthStart = startOfBusinessDate(
+      firstOfMonth(businessDate(now), -1),
     );
-    const elapsedMs = now.getTime() - firstOfMonth.getTime();
+    const elapsedMs = now.getTime() - monthStart.getTime();
     return {
-      $gte: firstOfLastMonth,
-      $lte: new Date(firstOfLastMonth.getTime() + elapsedMs),
+      $gte: lastMonthStart,
+      $lte: new Date(lastMonthStart.getTime() + elapsedMs),
     };
   }
 }

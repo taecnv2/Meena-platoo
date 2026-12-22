@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { businessYear } from '../common/utils/business-date.util';
 import { InjectModel } from '@nestjs/mongoose';
 import { QueryFilter, Model, Types } from 'mongoose';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -285,7 +286,7 @@ export class StockCountsService {
   }
 
   private async generateCode(): Promise<string> {
-    const year = new Date().getFullYear();
+    const year = businessYear();
     const count = await this.stockCountModel.countDocuments({
       code: new RegExp(`^SC-${year}-`),
     });

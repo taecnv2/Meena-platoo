@@ -13,6 +13,7 @@ import {
   businessDate,
   firstOfMonth,
   startOfBusinessDate,
+  businessYear,
 } from '../common/utils/business-date.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -475,7 +476,7 @@ export class PurchasingService {
   }
 
   private async generateCode(): Promise<string> {
-    const year = new Date().getFullYear();
+    const year = businessYear();
     const count = await this.purchaseOrderModel.countDocuments({
       code: new RegExp(`^PO-${year}-`),
     });

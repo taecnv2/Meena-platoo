@@ -27,9 +27,9 @@ import {
 } from './report-export.columns';
 import {
   COMPARISON_PERIOD_TYPES,
-  ComparisonPeriodType,
-  ReportsService,
-} from './reports.service';
+  type ComparisonPeriodType,
+} from './report-period.util';
+import { ReportsService } from './reports.service';
 
 @Controller('reports')
 export class ReportsController {

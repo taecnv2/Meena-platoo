@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { businessYear } from '../common/utils/business-date.util';
 import { InjectModel } from '@nestjs/mongoose';
 import { QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
@@ -292,7 +293,7 @@ export class WasteService {
   }
 
   private async generateCode(): Promise<string> {
-    const year = new Date().getFullYear();
+    const year = businessYear();
     const count = await this.wasteModel.countDocuments({
       code: new RegExp(`^WS-${year}-`),
     });

@@ -1,7 +1,13 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { BUSINESS_TIME_ZONE } from '../common/utils/business-date.util';
+import {
+  activityRange,
+  comparisonPeriods,
+  type ComparisonPeriodType,
+  type DateRange,
+} from './report-period.util';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, PipelineStage, Types } from 'mongoose';
-import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import {
   Ingredient,
   IngredientDocument,
@@ -34,15 +40,6 @@ import { resolveStockStatus } from '../common/utils/stock-status.util';
 import { Waste, WasteDocument } from '../waste/schemas/waste.schema';
 import { Zone, ZoneDocument } from '../zones/schemas/zone.schema';
 
-export const COMPARISON_PERIOD_TYPES = [
-  'TODAY_VS_YESTERDAY',
-  'THIS_WEEK_VS_LAST_WEEK',
-  'THIS_MONTH_VS_LAST_MONTH',
-  'THIS_YEAR_VS_LAST_YEAR',
-  'CUSTOM',
-] as const;
-export type ComparisonPeriodType = (typeof COMPARISON_PERIOD_TYPES)[number];
-
 export const COMPARISON_METRICS = [
   'STOCK_VALUE',
   'PURCHASE',
@@ -54,11 +51,6 @@ export const COMPARISON_METRICS = [
   'COST',
 ] as const;
 export type ComparisonMetric = (typeof COMPARISON_METRICS)[number];
-
-interface DateRange {
-  from: Date;
-  to: Date;
-}
 
 export interface ZoneReportRow {
   zoneId: string;
@@ -192,6 +184,12 @@ const COST_MOVEMENT_TYPES: MovementType[] = [
   'ADJUSTMENT_OUT',
 ];
 const IS_CANCEL = { $eq: ['$movementType', 'AUTO_DEDUCTION_CANCEL'] };
+/** The Thai calendar day a movement happened on. */
+const BUSINESS_DAY = {
+  format: '%Y-%m-%d',
+  date: '$createdAt',
+  timezone: BUSINESS_TIME_ZONE,
+};
 const SIGNED_USAGE_COST = {
   $cond: [IS_CANCEL, { $multiply: ['$totalCost', -1] }, '$totalCost'],
 };
@@ -227,7 +225,7 @@ export class ReportsService {
     dateTo?: string,
     zoneId?: string,
   ): Promise<ZoneReportRow[]> {
-    const range = this.resolveActivityRange(dateFrom, dateTo);
+    const range = activityRange(dateFrom, dateTo);
     const zoneMatch = zoneId ? { _id: new Types.ObjectId(zoneId) } : {};
     const zones = await this.zoneModel.find(zoneMatch).lean();
 
@@ -353,7 +351,7 @@ export class ReportsService {
     dateTo?: string,
     zoneId?: string,
   ) {
-    const range = this.resolveActivityRange(dateFrom, dateTo);
+    const range = activityRange(dateFrom, dateTo);
     const match: Record<string, unknown> = {
       createdAt: { $gte: range.from, $lte: range.to },
     };
@@ -454,7 +452,7 @@ export class ReportsService {
             {
               $group: {
                 _id: {
-                  $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
+                  $dateToString: BUSINESS_DAY,
                 },
                 count: { $sum: 1 },
               },
@@ -527,7 +525,7 @@ export class ReportsService {
     dateTo?: string,
     zoneId?: string,
   ): Promise<InventoryReportRow[]> {
-    const range = this.resolveActivityRange(dateFrom, dateTo);
+    const range = activityRange(dateFrom, dateTo);
     const stockMatch: Record<string, unknown> = {};
     const movementZoneFilter: Record<string, unknown> = {};
     if (zoneId) {
@@ -654,7 +652,7 @@ export class ReportsService {
     dateTo?: string,
     supplierId?: string,
   ): Promise<PurchaseReport> {
-    const range = this.resolveActivityRange(dateFrom, dateTo);
+    const range = activityRange(dateFrom, dateTo);
     const orderMatch: Record<string, unknown> = {
       createdAt: { $gte: range.from, $lte: range.to },
       status: { $nin: ['CANCELLED', 'REJECTED'] },
@@ -775,7 +773,7 @@ export class ReportsService {
           {
             $group: {
               _id: {
-                $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
+                $dateToString: BUSINESS_DAY,
               },
               value: { $sum: '$totalCost' },
             },
@@ -831,7 +829,7 @@ export class ReportsService {
     dateTo?: string,
     zoneId?: string,
   ): Promise<WasteReport> {
-    const range = this.resolveActivityRange(dateFrom, dateTo);
+    const range = activityRange(dateFrom, dateTo);
     const approvedMatch: Record<string, unknown> = {
       status: 'APPROVED',
       createdAt: { $gte: range.from, $lte: range.to },
@@ -915,7 +913,7 @@ export class ReportsService {
                 {
                   $group: {
                     _id: {
-                      $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
+                      $dateToString: BUSINESS_DAY,
                     },
                     value: { $sum: { $multiply: ['$quantity', '$unitCost'] } },
                   },
@@ -981,7 +979,7 @@ export class ReportsService {
     dateTo?: string,
     zoneId?: string,
   ): Promise<CostReport> {
-    const range = this.resolveActivityRange(dateFrom, dateTo);
+    const range = activityRange(dateFrom, dateTo);
     const match: Record<string, unknown> = {
       movementType: { $in: COST_MOVEMENT_TYPES },
       createdAt: { $gte: range.from, $lte: range.to },
@@ -1029,7 +1027,7 @@ export class ReportsService {
               {
                 $group: {
                   _id: {
-                    $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
+                    $dateToString: BUSINESS_DAY,
                   },
                   cost: { $sum: SIGNED_USAGE_COST },
                 },
@@ -1076,7 +1074,7 @@ export class ReportsService {
     dateFrom?: string,
     dateTo?: string,
   ) {
-    const { current, previous } = this.resolvePeriods(
+    const { current, previous } = comparisonPeriods(
       periodType,
       dateFrom,
       dateTo,
@@ -1251,91 +1249,6 @@ export class ReportsService {
       .populate<{ baseUnitId: { name: string } | null }>('baseUnitId', 'name')
       .lean();
   }
-
-  private resolveActivityRange(dateFrom?: string, dateTo?: string): DateRange {
-    const built = buildDateRangeQuery(dateFrom, dateTo);
-    if (built?.$gte && built?.$lte) {
-      return { from: built.$gte, to: built.$lte };
-    }
-    const now = new Date();
-    const defaultFrom = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { from: built?.$gte ?? defaultFrom, to: built?.$lte ?? now };
-  }
-
-  private resolvePeriods(
-    periodType: ComparisonPeriodType,
-    dateFrom?: string,
-    dateTo?: string,
-  ): { current: DateRange; previous: DateRange } {
-    const now = new Date();
-
-    if (periodType === 'CUSTOM') {
-      const built = buildDateRangeQuery(dateFrom, dateTo);
-      if (!built?.$gte || !built?.$lte) {
-        throw new BadRequestException(
-          'ต้องระบุ dateFrom และ dateTo สำหรับช่วงเวลาแบบกำหนดเอง',
-        );
-      }
-      const current = { from: built.$gte, to: built.$lte };
-      const durationMs = current.to.getTime() - current.from.getTime();
-      const previous = {
-        from: new Date(current.from.getTime() - durationMs),
-        to: new Date(current.from.getTime() - 1),
-      };
-      return { current, previous };
-    }
-
-    if (periodType === 'TODAY_VS_YESTERDAY') {
-      const currentFrom = startOfDay(now);
-      const previousFrom = addDays(currentFrom, -1);
-      const elapsedMs = now.getTime() - currentFrom.getTime();
-      return {
-        current: { from: currentFrom, to: now },
-        previous: {
-          from: previousFrom,
-          to: new Date(previousFrom.getTime() + elapsedMs),
-        },
-      };
-    }
-
-    if (periodType === 'THIS_WEEK_VS_LAST_WEEK') {
-      const currentFrom = startOfWeek(now);
-      const previousFrom = addDays(currentFrom, -7);
-      const elapsedMs = now.getTime() - currentFrom.getTime();
-      return {
-        current: { from: currentFrom, to: now },
-        previous: {
-          from: previousFrom,
-          to: new Date(previousFrom.getTime() + elapsedMs),
-        },
-      };
-    }
-
-    if (periodType === 'THIS_MONTH_VS_LAST_MONTH') {
-      const currentFrom = new Date(now.getFullYear(), now.getMonth(), 1);
-      const previousFrom = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const elapsedMs = now.getTime() - currentFrom.getTime();
-      return {
-        current: { from: currentFrom, to: now },
-        previous: {
-          from: previousFrom,
-          to: new Date(previousFrom.getTime() + elapsedMs),
-        },
-      };
-    }
-
-    // THIS_YEAR_VS_LAST_YEAR
-    const currentFrom = new Date(now.getFullYear(), 0, 1);
-    const previousFrom = new Date(now.getFullYear() - 1, 0, 1);
-    const elapsedMs = now.getTime() - currentFrom.getTime();
-    return {
-      current: { from: currentFrom, to: now },
-      previous: {
-        from: previousFrom,
-        to: new Date(previousFrom.getTime() + elapsedMs),
-      },
-    };
-  }
 }
 
 function toMap<T extends { _id: Types.ObjectId }>(rows: T[]): Map<string, T> {
@@ -1350,28 +1263,4 @@ function toCountMap(
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-    0,
-    0,
-    0,
-    0,
-  );
-}
-
-function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
-}
-
-function startOfWeek(date: Date): Date {
-  const day = date.getDay();
-  const diff = day === 0 ? 6 : day - 1; // Monday-start week
-  return addDays(startOfDay(date), -diff);
 }

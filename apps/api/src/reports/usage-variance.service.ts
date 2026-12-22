@@ -5,6 +5,7 @@ import {
   addDays,
   businessDate,
   isCalendarDate,
+  startOfBusinessDate,
 } from '../common/utils/business-date.util';
 import { lastSalesDayCounted } from '../common/utils/count-coverage.util';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
@@ -123,7 +124,7 @@ export class UsageVarianceService {
       this.stockCountModel
         .find({
           status: 'APPROVED',
-          createdAt: { $gte: startOfBusinessDay(earliest) },
+          createdAt: { $gte: startOfBusinessDate(earliest) },
           ...(params.zoneIds && { zoneId: { $in: params.zoneIds } }),
         })
         .sort({ createdAt: 1 })
@@ -187,7 +188,7 @@ export class UsageVarianceService {
           zoneId,
           usages,
           ...window,
-          startAt: window.opening?.countedAt ?? startOfBusinessDay(dateFrom),
+          startAt: window.opening?.countedAt ?? startOfBusinessDate(dateFrom),
           salesFrom: window.opening
             ? addDays(window.opening.covers, 1)
             : dateFrom,
@@ -352,9 +353,4 @@ function push<T>(map: Map<string, T[]>, key: string, value: T): void {
   } else {
     map.set(key, [value]);
   }
-}
-
-/** Thailand has no daylight saving, so the offset is fixed. */
-function startOfBusinessDay(date: string): Date {
-  return new Date(`${date}T00:00:00+07:00`);
 }
