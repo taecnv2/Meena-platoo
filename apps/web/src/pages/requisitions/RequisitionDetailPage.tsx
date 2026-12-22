@@ -13,6 +13,7 @@ import { Card, CardBody, CardHeader } from '@/components/Card'
 import { Modal } from '@/components/Modal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
@@ -43,7 +44,7 @@ export function RequisitionDetailPage() {
   const [reversalReason, setReversalReason] = useState('')
   const [isMutating, setIsMutating] = useState(false)
 
-  const { data: requisition, isLoading } = useQuery({
+  const { data: requisition, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['requisitions', id],
     queryFn: () => requisitionsApi.get(id as string),
     enabled: Boolean(id),
@@ -62,7 +63,7 @@ export function RequisitionDetailPage() {
     return (
       <div className="flex flex-col">
         <span>{formatQuantity(quantity, unitByCode.get(item.unit) ?? item.unit)}</span>
-        {breakdown ? <span className="text-xs text-text-secondary">({breakdown})</span> : null}
+        {breakdown ? <span className="text-sm text-text-secondary">({breakdown})</span> : null}
       </div>
     )
   }
@@ -180,8 +181,18 @@ export function RequisitionDetailPage() {
     }
   }
 
-  if (isLoading || !requisition) {
+  if (isLoading) {
     return <LoadingState />
+  }
+  if (!requisition) {
+    return (
+      <ErrorState
+        error={loadError}
+        onRetry={() => void refetch()}
+        itemLabel="ใบเบิก"
+        backTo={{ path: '/requisitions', label: 'กลับไปรายการใบเบิก' }}
+      />
+    )
   }
 
   return (
@@ -243,8 +254,8 @@ export function RequisitionDetailPage() {
         <CardHeader>
           <span className="font-medium text-text-primary">รายการวัตถุดิบ</span>
         </CardHeader>
-        <CardBody className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-sm">
+        <CardBody className="sm:overflow-x-auto">
+          <table className="table-stack w-full text-left text-sm sm:min-w-[560px]">
             <thead className="text-text-secondary">
               <tr>
                 <th className="py-2 font-medium">วัตถุดิบ</th>
@@ -256,10 +267,10 @@ export function RequisitionDetailPage() {
             <tbody className="divide-y divide-border">
               {requisition.items.map((item) => (
                 <tr key={item.ingredientId}>
-                  <td className="py-2">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
-                  <td className="py-2">{renderQuantity(item.requestedQuantity, item)}</td>
-                  <td className="py-2">{renderQuantity(item.approvedQuantity, item)}</td>
-                  <td className="py-2">{renderQuantity(item.fulfilledQuantity, item)}</td>
+                  <td className="py-2" data-label="วัตถุดิบ">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
+                  <td className="py-2" data-label="ขอเบิก">{renderQuantity(item.requestedQuantity, item)}</td>
+                  <td className="py-2" data-label="อนุมัติ">{renderQuantity(item.approvedQuantity, item)}</td>
+                  <td className="py-2" data-label="จ่ายแล้ว">{renderQuantity(item.fulfilledQuantity, item)}</td>
                 </tr>
               ))}
             </tbody>

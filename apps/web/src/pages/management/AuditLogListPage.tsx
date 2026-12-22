@@ -7,10 +7,11 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
-import { AUDIT_ACTION_LABEL } from '@/constants/labels'
+import { AUDIT_ACTION_LABEL, AUDIT_ENTITY_LABEL } from '@/constants/labels'
 import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { AUDIT_ACTIONS, type AuditAction, type AuditLog } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const AUDIT_ENTITIES = [
   'User',
@@ -35,7 +36,7 @@ export function AuditLogListPage() {
     queryFn: usersApi.list,
     enabled: canViewUsers,
   })
-  const { data: auditLogs, isLoading } = useQuery({
+  const { data: auditLogs, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['audit-logs', entityFilter, actionFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       auditLogsApi.list({
@@ -52,23 +53,28 @@ export function AuditLogListPage() {
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
     { key: 'user', header: 'ผู้ใช้งาน', render: (row) => userMap.get(row.userId) ?? row.userId },
     { key: 'action', header: 'การกระทำ', render: (row) => AUDIT_ACTION_LABEL[row.action] },
-    { key: 'entity', header: 'ประเภทข้อมูล', render: (row) => row.entity },
-    { key: 'entityId', header: 'รหัสอ้างอิง', render: (row) => row.entityId ?? '-' },
+    { key: 'entity', header: 'ประเภทข้อมูล', render: (row) => AUDIT_ENTITY_LABEL[row.entity] ?? row.entity },
+    {
+      key: 'entityId',
+      header: 'รหัสอ้างอิง',
+      render: (row) => (
+        <span className="num text-xs text-text-secondary" title={row.entityId ?? undefined}>
+          {row.entityId ? `…${row.entityId.slice(-6)}` : '-'}
+        </span>
+      ),
+    },
     { key: 'remark', header: 'หมายเหตุ', render: (row) => row.remark ?? '-' },
   ]
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">ประวัติการใช้งาน</h1>
-        <p className="text-sm text-text-secondary">บันทึกการกระทำสำคัญทั้งหมดในระบบ</p>
-      </div>
+      <PageHeader title="ประวัติการใช้งาน" description="บันทึกการกระทำสำคัญทั้งหมดในระบบ" />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
           label="ประเภทข้อมูล"
           placeholder="ทุกประเภท"
-          options={AUDIT_ENTITIES.map((entity) => ({ value: entity, label: entity }))}
+          options={AUDIT_ENTITIES.map((entity) => ({ value: entity, label: AUDIT_ENTITY_LABEL[entity] ?? entity }))}
           value={entityFilter}
           onChange={(event) => setEntityFilter(event.target.value)}
         />
@@ -83,7 +89,7 @@ export function AuditLogListPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
-      <DataTable columns={columns} rows={auditLogs ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ไม่มีประวัติการใช้งาน" />
+      <DataTable columns={columns} rows={auditLogs ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีประวัติการใช้งาน" />
     </div>
   )
 }

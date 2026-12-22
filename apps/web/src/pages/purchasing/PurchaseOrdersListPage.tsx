@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { purchasingApi } from '@/api/endpoints/purchasing'
 import { suppliersApi } from '@/api/endpoints/suppliers'
-import { Button } from '@/components/Button'
 import { Select } from '@/components/Select'
 import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -15,6 +14,8 @@ import { PURCHASE_ORDER_STATUS_COLOR, PURCHASE_ORDER_STATUS_LABEL } from '@/cons
 import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { PURCHASE_ORDER_STATUSES, type PurchaseOrder, type PurchaseOrderStatus } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
+import { LinkButton } from '@/components/LinkButton'
 
 export function PurchaseOrdersListPage() {
   const canCreate = usePermission(PERMISSIONS.PURCHASING_CREATE)
@@ -23,7 +24,7 @@ export function PurchaseOrdersListPage() {
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
   const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
-  const { data: purchaseOrders, isLoading } = useQuery({
+  const { data: purchaseOrders, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['purchasing', statusFilter, supplierFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       purchasingApi.list({
@@ -58,17 +59,12 @@ export function PurchaseOrdersListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายการใบสั่งซื้อ</h1>
-          <p className="text-sm text-text-secondary">ใบสั่งซื้อวัตถุดิบทั้งหมดจาก Supplier</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายการใบสั่งซื้อ" description="ใบสั่งซื้อวัตถุดิบทั้งหมดจาก Supplier" />
         {canCreate ? (
-          <Link to="/purchasing/new">
-            <Button>
+          <LinkButton to="/purchasing/new">
               <Plus className="size-4" /> สร้างใบสั่งซื้อ
-            </Button>
-          </Link>
+          </LinkButton>
         ) : null}
       </div>
 
@@ -96,6 +92,8 @@ export function PurchaseOrdersListPage() {
         rows={purchaseOrders ?? []}
         rowKey={(row) => row._id}
         isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
         emptyMessage="ยังไม่มีใบสั่งซื้อ"
       />
     </div>

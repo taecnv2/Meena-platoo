@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Link } from 'react-router-dom'
 import { ArrowLeftRight, Plus, Pencil, Trash2, Upload } from 'lucide-react'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { categoriesApi } from '@/api/endpoints/categories'
@@ -24,6 +23,14 @@ import { formatCurrency, formatNumber } from '@/utils/format'
 import type { ExcelColumn } from '@/utils/excel'
 import type { Ingredient, Unit } from '@/types/entities'
 import { BaseUnitChangeModal } from './components/BaseUnitChangeModal'
+import { PageHeader } from '@/components/PageHeader'
+import { LinkButton } from '@/components/LinkButton'
+
+/** Optional number field: blank is fine, anything else must be a number that is not negative. */
+const nonNegative = z.coerce
+  .number({ invalid_type_error: 'กรุณากรอกเป็นตัวเลข' })
+  .min(0, 'ต้องไม่ติดลบ')
+  .optional()
 
 const formSchema = z
   .object({
@@ -31,9 +38,9 @@ const formSchema = z
     name: z.string().min(1, 'กรุณากรอกชื่อ'),
     categoryId: z.string().min(1, 'กรุณาเลือกหมวดหมู่'),
     baseUnitId: z.string().min(1, 'กรุณาเลือกหน่วยหลัก'),
-    minimumStock: z.coerce.number().min(0).optional(),
-    maximumStock: z.coerce.number().min(0).optional(),
-    defaultCost: z.coerce.number().min(0).optional(),
+    minimumStock: nonNegative,
+    maximumStock: nonNegative,
+    defaultCost: nonNegative,
     description: z.string().optional(),
     unitConversions: z.array(
       z.object({
@@ -89,7 +96,7 @@ export function IngredientsPage() {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
 
-  const { data, isLoading } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
+  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
 
@@ -113,7 +120,7 @@ export function IngredientsPage() {
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { unitConversions: [] } })
   const { fields: conversionFields, append: appendConversion, remove: removeConversion } = useFieldArray({
     control,
@@ -259,8 +266,8 @@ export function IngredientsPage() {
             key: 'actions',
             header: '',
             render: (row: Ingredient) => (
-              <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-                <Pencil className="inline size-4" /> แก้ไข
+              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+                <Pencil className="size-4" /> แก้ไข
               </button>
             ),
           } satisfies DataTableColumn<Ingredient>,
@@ -270,33 +277,28 @@ export function IngredientsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">วัตถุดิบ</h1>
-          <p className="text-sm text-text-secondary">จัดการข้อมูลวัตถุดิบทั้งหมด</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canImport ? (
-            <Link
-              to="/master-data/import"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-medium text-text-primary hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <Upload className="size-4" aria-hidden /> นำเข้าจาก Excel
-            </Link>
-          ) : null}
-          {canExport ? (
-            <>
-              <ExportButton onExport={(format) => ingredientsApi.exportFile(format)} />
+      <PageHeader
+        title="วัตถุดิบ"
+        description="จัดการข้อมูลวัตถุดิบทั้งหมด"
+        actions={
+          <>
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มวัตถุดิบ
+              </Button>
+            ) : null}
+            {canExport ? <ExportButton onExport={(format) => ingredientsApi.exportFile(format)} /> : null}
+            {canExport ? (
               <ExcelExportButton fileName="วัตถุดิบ" columns={exportColumns} rows={filteredRows} label="Excel (แก้แล้วนำเข้ากลับได้)" />
-            </>
-          ) : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่มวัตถุดิบ
-            </Button>
-          ) : null}
-        </div>
-      </div>
+            ) : null}
+            {canImport ? (
+              <LinkButton to="/master-data/import" variant="secondary">
+                <Upload className="size-4" aria-hidden /> นำเข้าจาก Excel
+              </LinkButton>
+            ) : null}
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full sm:w-64">
@@ -326,11 +328,13 @@ export function IngredientsPage() {
         rows={filteredRows}
         rowKey={(row) => row._id}
         isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
         emptyMessage={isFiltered ? 'ไม่พบวัตถุดิบที่ตรงกับการค้นหา' : 'ยังไม่มีวัตถุดิบ'}
       />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่มวัตถุดิบ' : 'แก้ไขวัตถุดิบ'}>
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มวัตถุดิบ' : 'แก้ไขวัตถุดิบ'}>
+        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
           <Input label="ชื่อวัตถุดิบ" error={errors.name?.message} {...register('name')} />
           <Select
@@ -362,7 +366,7 @@ export function IngredientsPage() {
           )}
           {editing && editing !== 'new' ? (
             <div className="-mt-2 flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-              <span>เปลี่ยนหน่วยหลักแล้วระบบจะแปลงสต๊อกทุก Zone ให้</span>
+              <span>เปลี่ยนหน่วยหลักแล้วระบบจะแปลงสต๊อกทุกโซน ให้</span>
               <Button
                 type="button"
                 variant="secondary"
@@ -418,7 +422,7 @@ export function IngredientsPage() {
                   <button
                     type="button"
                     onClick={() => removeConversion(index)}
-                    className="mt-7 rounded-lg p-2 text-danger hover:bg-danger-light"
+                    className="mt-6 flex size-11 shrink-0 items-center justify-center rounded-xl text-danger hover:bg-danger-light"
                     aria-label={`ลบหน่วยแพ็คแถวที่ ${index + 1}`}
                   >
                     <Trash2 className="size-4" />
@@ -436,10 +440,34 @@ export function IngredientsPage() {
           </fieldset>
 
           <div className="grid grid-cols-2 gap-3">
-            <Input label="สต๊อกขั้นต่ำ" type="number" step="0.01" {...register('minimumStock')} />
-            <Input label="สต๊อกสูงสุด" type="number" step="0.01" {...register('maximumStock')} />
+            <Input
+              label="สต๊อกขั้นต่ำ"
+              type="number"
+              step="0.01"
+              min="0"
+              inputMode="decimal"
+              error={errors.minimumStock?.message}
+              {...register('minimumStock')}
+            />
+            <Input
+              label="สต๊อกสูงสุด"
+              type="number"
+              step="0.01"
+              min="0"
+              inputMode="decimal"
+              error={errors.maximumStock?.message}
+              {...register('maximumStock')}
+            />
           </div>
-          <Input label="ต้นทุนต่อหน่วยหลัก (บาท)" type="number" step="0.01" {...register('defaultCost')} />
+          <Input
+            label="ต้นทุนต่อหน่วยหลัก (บาท)"
+            type="number"
+            step="0.01"
+            min="0"
+            inputMode="decimal"
+            error={errors.defaultCost?.message}
+            {...register('defaultCost')}
+          />
           <Input label="แท็ก (คั่นด้วย ,)" placeholder="เช่น ผัก, ของสด" {...register('tags')} />
           <Input label="เจ้าของสินค้า (กรณีฝากขาย)" hint="เว้นว่างถ้าเป็นของร้าน" {...register('consignmentOwner')} />
           <Input label="คำอธิบาย" {...register('description')} />

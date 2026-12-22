@@ -15,6 +15,7 @@ import { Card, CardBody, CardHeader } from '@/components/Card'
 import { Modal } from '@/components/Modal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
@@ -44,7 +45,7 @@ export function PurchaseOrderDetailPage() {
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
   const [isMutating, setIsMutating] = useState(false)
 
-  const { data: purchaseOrder, isLoading } = useQuery({
+  const { data: purchaseOrder, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['purchasing', id],
     queryFn: () => purchasingApi.get(id as string),
     enabled: Boolean(id),
@@ -190,8 +191,18 @@ export function PurchaseOrderDetailPage() {
     }
   }
 
-  if (isLoading || !purchaseOrder) {
+  if (isLoading) {
     return <LoadingState />
+  }
+  if (!purchaseOrder) {
+    return (
+      <ErrorState
+        error={loadError}
+        onRetry={() => void refetch()}
+        itemLabel="ใบสั่งซื้อ"
+        backTo={{ path: '/purchasing', label: 'กลับไปรายการใบสั่งซื้อ' }}
+      />
+    )
   }
 
   return (
@@ -222,8 +233,8 @@ export function PurchaseOrderDetailPage() {
             <Button onClick={openReceive}>รับสินค้า</Button>
           ) : null}
           {canCreate && ['DRAFT', 'PENDING'].includes(purchaseOrder.status) ? (
-            <Button variant="secondary" onClick={() => setIsConfirmingCancel(true)}>
-              ยกเลิก
+            <Button variant="danger" onClick={() => setIsConfirmingCancel(true)}>
+              ยกเลิกใบสั่งซื้อ
             </Button>
           ) : null}
           <Button variant="ghost" onClick={() => navigate('/purchasing')}>
@@ -242,8 +253,8 @@ export function PurchaseOrderDetailPage() {
         <CardHeader>
           <span className="font-medium text-text-primary">รายการวัตถุดิบ</span>
         </CardHeader>
-        <CardBody className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+        <CardBody className="sm:overflow-x-auto">
+          <table className="table-stack w-full text-left text-sm sm:min-w-[720px]">
             <thead className="text-text-secondary">
               <tr>
                 <th className="py-2 font-medium">วัตถุดิบ</th>
@@ -257,17 +268,17 @@ export function PurchaseOrderDetailPage() {
             <tbody className="divide-y divide-border">
               {purchaseOrder.items.map((item) => (
                 <tr key={item.ingredientId}>
-                  <td className="py-2">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
-                  <td className="py-2">
+                  <td className="py-2" data-label="วัตถุดิบ">{ingredientById.get(item.ingredientId)?.name ?? '-'}</td>
+                  <td className="py-2" data-label="หน่วยที่สั่ง">
                     <div className="flex flex-col">
                       <span>{lineUnitName(item)}</span>
-                      {lineConversion(item) ? <span className="text-xs text-text-secondary">{lineConversion(item)}</span> : null}
+                      {lineConversion(item) ? <span className="text-sm text-text-secondary">{lineConversion(item)}</span> : null}
                     </div>
                   </td>
-                  <td className="py-2">{formatQuantity(item.orderedQuantity, lineUnitName(item))}</td>
-                  <td className="py-2">{formatQuantity(item.receivedQuantity, lineUnitName(item))}</td>
-                  <td className="py-2">{formatCurrency(item.unitCost)}</td>
-                  <td className="py-2">{formatCurrency(item.unitCost * item.orderedQuantity)}</td>
+                  <td className="py-2" data-label="สั่งซื้อ">{formatQuantity(item.orderedQuantity, lineUnitName(item))}</td>
+                  <td className="py-2" data-label="รับแล้ว">{formatQuantity(item.receivedQuantity, lineUnitName(item))}</td>
+                  <td className="py-2" data-label="ราคาต่อหน่วยที่สั่ง">{formatCurrency(item.unitCost)}</td>
+                  <td className="py-2" data-label="มูลค่ารวม">{formatCurrency(item.unitCost * item.orderedQuantity)}</td>
                 </tr>
               ))}
             </tbody>
@@ -328,14 +339,14 @@ export function PurchaseOrderDetailPage() {
           </ul>
           {receivingZones.length > 0 ? (
             <Select
-              label="รับเข้า Zone"
+              label="รับเข้าโซน"
               id="receive-zone"
               options={receivingZones.map((zone) => ({ value: zone._id, label: zone.name }))}
               value={selectedReceiveZoneId}
               onChange={(event) => setReceiveZoneId(event.target.value)}
             />
           ) : (
-            <p className="text-sm text-danger">คุณไม่มีสิทธิ์ใน Zone ที่รับสินค้าได้ กรุณาติดต่อผู้ดูแลระบบ</p>
+            <p className="text-sm text-danger">คุณไม่มีสิทธิ์ในโซนที่รับสินค้าได้ กรุณาติดต่อผู้ดูแลระบบ</p>
           )}
           <Input
             label="เลขที่บิล/ใบส่งของ (ถ้ามี)"

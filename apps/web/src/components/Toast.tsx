@@ -56,20 +56,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       {createPortal(
-        <div className="fixed inset-x-0 bottom-4 z-[100] flex flex-col items-center gap-2 px-4 sm:items-end sm:right-4 sm:left-auto">
+        <div
+          role="region"
+          aria-label="การแจ้งเตือน"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[100] flex flex-col items-center gap-2 px-4 sm:right-4 sm:left-auto sm:items-end lg:bottom-4"
+        >
           {toasts.map((toast) => {
             const Icon = ICONS[toast.kind]
             return (
               <div
                 key={toast.id}
+                role={toast.kind === 'error' ? 'alert' : 'status'}
                 className={cn(
-                  'flex w-full max-w-sm items-start gap-2 rounded-lg border px-4 py-3 text-sm shadow-lg sm:w-auto',
+                  'animate-rise pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-2xl border py-1.5 pl-4 pr-1.5 text-sm shadow-lg sm:w-auto',
                   COLOR_CLASSES[toast.kind],
                 )}
               >
-                <Icon className="mt-0.5 size-4 shrink-0" />
-                <span className="flex-1">{toast.message}</span>
-                <button type="button" onClick={() => dismiss(toast.id)} aria-label="ปิดการแจ้งเตือน">
+                <Icon className="size-4 shrink-0" />
+                <span className="flex-1 py-1.5">{toast.message}</span>
+                <button
+                  type="button"
+                  onClick={() => dismiss(toast.id)}
+                  aria-label="ปิดการแจ้งเตือน"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-xl hover:bg-black/5"
+                >
                   <X className="size-4" />
                 </button>
               </div>

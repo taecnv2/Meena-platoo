@@ -9,12 +9,13 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { ZoneReportRow } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function ZoneReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'zone', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       reportsApi.zone({
@@ -24,7 +25,7 @@ export function ZoneReportPage() {
   })
 
   const columns: Array<DataTableColumn<ZoneReportRow>> = [
-    { key: 'zone', header: 'Zone', render: (row) => row.zoneName },
+    { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
     { key: 'stockQuantity', header: 'สต๊อกคงเหลือ', render: (row) => formatNumber(row.stockQuantity) },
     { key: 'stockValue', header: 'มูลค่าสต๊อก', render: (row) => formatCurrency(row.stockValue) },
     { key: 'usageValue', header: 'มูลค่าที่ใช้ไป', render: (row) => formatCurrency(row.usageValue) },
@@ -36,11 +37,8 @@ export function ZoneReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายงานตาม Zone</h1>
-          <p className="text-sm text-text-secondary">สต๊อก การใช้งาน การโอน และการเบิกสินค้าแยกตาม Zone</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายงานตามโซน" description="สต๊อก การใช้งาน การโอน และการเบิกสินค้าแยกตามโซน" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>
@@ -55,7 +53,7 @@ export function ZoneReportPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row.zoneId} isLoading={isLoading} emptyMessage="ไม่มีข้อมูล" />
+      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row.zoneId} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีข้อมูล" />
     </div>
   )
 }

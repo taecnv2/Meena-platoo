@@ -17,7 +17,7 @@ const ZONE_TYPE_LABEL: Record<ZoneType, string> = {
 /** Transliterated from apps/web/src/pages/master-data/ZonesPage.tsx's `columns` array. */
 export const ZONE_EXPORT_COLUMNS: Array<ExportColumn<Zone>> = [
   { key: 'code', header: 'รหัส', value: (row) => row.code },
-  { key: 'name', header: 'ชื่อ Zone', value: (row) => row.name },
+  { key: 'name', header: 'ชื่อโซน', value: (row) => row.name },
   { key: 'type', header: 'ประเภท', value: (row) => ZONE_TYPE_LABEL[row.type] },
   { key: 'status', header: 'สถานะ', value: (row) => STATUS_LABEL[row.status] },
 ];

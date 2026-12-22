@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, ChevronRight, PackageX, RefreshCw, ShoppingCart, Trash2, Wallet, ClipboardList } from 'lucide-react'
@@ -8,6 +8,7 @@ import { StatCard } from '@/components/StatCard'
 import { Card } from '@/components/Card'
 import { Badge, type BadgeColor } from '@/components/Badge'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { EmptyState } from '@/components/EmptyState'
 import { DataTable } from '@/components/DataTable'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -76,6 +77,10 @@ export function DashboardPage() {
 
   const summary = summaryQuery.data
   const insights = insightsQuery.data
+  const insightsError = insights ? null : (
+    <ErrorState error={insightsQuery.error} onRetry={() => void insightsQuery.refetch()} />
+  )
+  const insightsFailed = !insights && Boolean(insightsQuery.error)
   const now = new Date()
   const updatedAt = Math.max(summaryQuery.dataUpdatedAt, insightsQuery.dataUpdatedAt)
   const isRefreshing = summaryQuery.isFetching || insightsQuery.isFetching
@@ -140,7 +145,13 @@ export function DashboardPage() {
       ) : null}
 
       {!summary ? (
-        <LoadingState />
+        summaryQuery.error ? (
+          <Card>
+            <ErrorState error={summaryQuery.error} onRetry={() => void summaryQuery.refetch()} />
+          </Card>
+        ) : (
+          <LoadingState />
+        )
       ) : (
         <>
           <section aria-label="ตัวเลขหลัก" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -198,7 +209,7 @@ export function DashboardPage() {
           </section>
 
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-            <TrendCard insights={insights} days={trendDays} onDaysChange={setTrendDays} />
+            <TrendCard insights={insights} days={trendDays} onDaysChange={setTrendDays} failure={insightsFailed ? insightsError : null} />
 
             <Card className="flex flex-col gap-2 p-5">
               <div className="flex items-center justify-between">
@@ -228,8 +239,13 @@ export function DashboardPage() {
           </section>
 
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-            <LowStockCard insights={insights} canOrder={can(PERMISSIONS.PURCHASING_CREATE)} canSeeStock={can(PERMISSIONS.INVENTORY_READ)} />
-            <ZoneCard insights={insights} />
+            <LowStockCard
+              insights={insights}
+              canOrder={can(PERMISSIONS.PURCHASING_CREATE)}
+              canSeeStock={can(PERMISSIONS.INVENTORY_READ)}
+              failure={insightsFailed ? insightsError : null}
+            />
+            <ZoneCard insights={insights} failure={insightsFailed ? insightsError : null} />
           </section>
 
           <section className="flex flex-col gap-3">
@@ -242,7 +258,9 @@ export function DashboardPage() {
               ) : null}
             </div>
             <DataTable
-              isLoading={!insights}
+              isLoading={!insights && !insightsFailed}
+              error={insightsQuery.error}
+              onRetry={() => void insightsQuery.refetch()}
               rows={insights?.recentMovements ?? []}
               rowKey={(row) => row.id}
               emptyMessage="ยังไม่มีความเคลื่อนไหว"
@@ -271,10 +289,12 @@ function TrendCard({
   insights,
   days,
   onDaysChange,
+  failure,
 }: {
   insights: DashboardInsights | undefined
   days: (typeof TREND_RANGES)[number]
   onDaysChange: (days: (typeof TREND_RANGES)[number]) => void
+  failure: ReactNode
 }) {
   const hasData = insights?.trend.some((point) => point.inValue || point.outValue || point.wasteValue)
   return (
@@ -292,7 +312,7 @@ function TrendCard({
               aria-pressed={range === days}
               onClick={() => onDaysChange(range)}
               className={cn(
-                'num h-8 rounded-lg px-3 text-sm font-semibold transition-colors',
+                'num h-10 rounded-lg px-3 text-sm font-semibold transition-colors',
                 range === days ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:text-slate-900',
               )}
             >
@@ -306,7 +326,7 @@ function TrendCard({
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-violet" />ใช้ออก</span>
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-orange-500" />ของเสีย</span>
       </div>
-      {!insights ? (
+      {failure ?? (!insights ? (
         <LoadingState />
       ) : !hasData ? (
         <EmptyState title="ยังไม่มีความเคลื่อนไหวในช่วงนี้" description="เมื่อมีการรับของ จ่ายของ หรือของเสีย กราฟจะแสดงที่นี่" />
@@ -341,7 +361,7 @@ function TrendCard({
             </AreaChart>
           </ResponsiveContainer>
         </div>
-      )}
+      ))}
     </Card>
   )
 }
@@ -350,10 +370,12 @@ function LowStockCard({
   insights,
   canOrder,
   canSeeStock,
+  failure,
 }: {
   insights: DashboardInsights | undefined
   canOrder: boolean
   canSeeStock: boolean
+  failure: ReactNode
 }) {
   return (
     <Card className="flex min-w-0 flex-col gap-3 p-5 xl:col-span-2">
@@ -365,7 +387,7 @@ function LowStockCard({
           </Link>
         ) : null}
       </div>
-      {!insights ? (
+      {failure ?? (!insights ? (
         <LoadingState />
       ) : insights.lowStockItems.length === 0 ? (
         <EmptyState icon={PackageX} title="ไม่มีของต่ำกว่าขั้นต่ำ" description="วัตถุดิบที่ตั้งขั้นต่ำไว้ยังมีพอทุกรายการ" />
@@ -394,18 +416,18 @@ function LowStockCard({
             </li>
           ))}
         </ul>
-      )}
+      ))}
     </Card>
   )
 }
 
-function ZoneCard({ insights }: { insights: DashboardInsights | undefined }) {
+function ZoneCard({ insights, failure }: { insights: DashboardInsights | undefined; failure: ReactNode }) {
   const zones = insights?.stockByZone ?? []
   const total = zones.reduce((sum, zone) => sum + zone.value, 0)
   return (
     <Card className="flex min-w-0 flex-col gap-4 p-5">
       <h2 className="text-base font-bold text-text-primary">มูลค่าสต๊อกตามโซน</h2>
-      {!insights ? (
+      {failure ?? (!insights ? (
         <LoadingState />
       ) : total <= 0 ? (
         <EmptyState title="ยังไม่มีสต๊อกที่มีมูลค่า" />
@@ -437,7 +459,7 @@ function ZoneCard({ insights }: { insights: DashboardInsights | undefined }) {
             ))}
           </ul>
         </div>
-      )}
+      ))}
     </Card>
   )
 }

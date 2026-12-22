@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { requisitionsApi } from '@/api/endpoints/requisitions'
 import { zonesApi } from '@/api/endpoints/zones'
-import { Button } from '@/components/Button'
 import { Select } from '@/components/Select'
 import { Badge } from '@/components/Badge'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
@@ -16,6 +15,8 @@ import { REQUISITION_STATUS_COLOR, REQUISITION_STATUS_LABEL } from '@/constants/
 import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { REQUISITION_STATUSES, type Requisition, type RequisitionStatus } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
+import { LinkButton } from '@/components/LinkButton'
 
 export function RequisitionsListPage() {
   const canCreate = usePermission(PERMISSIONS.REQUISITION_CREATE)
@@ -24,7 +25,7 @@ export function RequisitionsListPage() {
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: requisitions, isLoading } = useQuery({
+  const { data: requisitions, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['requisitions', statusFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       requisitionsApi.list({
@@ -59,32 +60,30 @@ export function RequisitionsListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายการใบเบิก</h1>
-          <p className="text-sm text-text-secondary">ใบเบิกวัตถุดิบทั้งหมดที่คุณมีสิทธิ์เข้าถึง</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? (
-            <ExportButton
-              onExport={(format) =>
-                requisitionsApi.exportFile(format, {
-                  status: statusFilter || undefined,
-                  dateFrom: dateRange.dateFrom ?? undefined,
-                  dateTo: dateRange.dateTo ?? undefined,
-                })
-              }
-            />
-          ) : null}
-          {canCreate ? (
-            <Link to="/requisitions/new">
-              <Button>
-                <Plus className="size-4" /> สร้างใบเบิก
-              </Button>
-            </Link>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="รายการใบเบิก"
+        description="ใบเบิกวัตถุดิบทั้งหมดที่คุณมีสิทธิ์เข้าถึง"
+        actions={
+          <>
+            {canExport ? (
+              <ExportButton
+                onExport={(format) =>
+                  requisitionsApi.exportFile(format, {
+                    status: statusFilter || undefined,
+                    dateFrom: dateRange.dateFrom ?? undefined,
+                    dateTo: dateRange.dateTo ?? undefined,
+                  })
+                }
+              />
+            ) : null}
+            {canCreate ? (
+              <LinkButton to="/requisitions/new">
+                  <Plus className="size-4" /> สร้างใบเบิก
+              </LinkButton>
+            ) : null}
+          </>
+        }
+      />
 
       <div className="max-w-xs">
         <Select
@@ -98,7 +97,7 @@ export function RequisitionsListPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
-      <DataTable columns={columns} rows={requisitions ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีใบเบิกสินค้า" />
+      <DataTable columns={columns} rows={requisitions ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีใบเบิกสินค้า" />
     </div>
   )
 }

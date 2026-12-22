@@ -281,14 +281,14 @@ const T = {
 const FLOWLINE = [
   { th: [`Supplier`, `ผู้ขาย`], en: [`Supplier`, `vendor`] },
   { arrow: { th: `รับสินค้า`, en: `stock in` } },
-  { th: [`คลังสินค้า / ห้องเย็น`, `Zone ที่รับของได้`], en: [`Warehouse / Cold room`, `receiving zones`] },
+  { th: [`คลังสินค้า / ห้องเย็น`, `โซนที่รับของได้`], en: [`Warehouse / Cold room`, `receiving zones`] },
   { arrow: { th: `ใบเบิก / โอน`, en: `requisition / transfer` } },
-  { th: [`ครัว / หน้าร้าน`, `Zone ที่ใช้ของ`], en: [`Kitchen / Front`, `using zones`] },
+  { th: [`ครัว / หน้าร้าน`, `โซนที่ใช้ของ`], en: [`Kitchen / Front`, `using zones`] },
   { arrow: { th: `จ่ายออก`, en: `goes out` } },
   { th: [`ใช้ · ขาย · ของเสีย`, `ออกจากสต๊อก`], en: [`Used · Sold · Waste`, `leaves stock`] },
 ];
 const RULES = {
-  th: [`ทุกการเคลื่อนไหวถูกบันทึกและแก้ย้อนหลังไม่ได้`, `สต๊อกติดลบไม่ได้`, `ยอดแยกตาม Zone ยอดรวมร้าน = ทุก Zone รวมกัน`, `ใบเบิกยังไม่ย้ายของ จนกว่าจะกด "จ่ายสินค้า"`],
+  th: [`ทุกการเคลื่อนไหวถูกบันทึกและแก้ย้อนหลังไม่ได้`, `สต๊อกติดลบไม่ได้`, `ยอดแยกตามโซน ยอดรวมร้าน = ทุกโซน รวมกัน`, `ใบเบิกยังไม่ย้ายของ จนกว่าจะกด "จ่ายสินค้า"`],
   en: [`Every movement is logged and can never be edited`, `Stock can never go negative`, `Stock is kept per zone; the restaurant total is all zones added up`, `A requisition moves nothing until someone presses "จ่ายสินค้า" (Fulfil)`],
 };
 
@@ -305,8 +305,8 @@ const GROUPS = {
     { id: 'buy', th: `จัดซื้อ`, en: `Purchasing`, dth: `ใบสั่งซื้อจาก Supplier`, den: `Purchase orders to suppliers` },
     { id: 'control', th: `ควบคุมสต๊อก`, en: `Stock control`, dth: `แก้ยอดและดูแลความถูกต้อง`, den: `Correcting balances and keeping them right` },
     { id: 'reports', th: `ภาพรวมและรายงาน`, en: `Dashboard and reports`, dth: `ดูตัวเลข ส่งออกไฟล์ ตรวจประวัติ`, den: `Numbers, exports and the audit trail` },
-    { id: 'setup', th: `ตั้งค่าข้อมูลพื้นฐาน`, en: `Master data setup`, dth: `Zone หมวดหมู่ หน่วยนับ วัตถุดิบ Supplier และการนำเข้า Excel`, den: `Zones, categories, units, ingredients, suppliers and Excel import` },
-    { id: 'access', th: `ผู้ใช้และสิทธิ์`, en: `Users and access`, dth: `ใครทำอะไรได้ และทำได้ที่ Zone ไหน`, den: `Who can do what, and in which zones` },
+    { id: 'setup', th: `ตั้งค่าข้อมูลพื้นฐาน`, en: `Master data setup`, dth: `โซน หมวดหมู่ หน่วยนับ วัตถุดิบ Supplier และการนำเข้า Excel`, den: `Zones, categories, units, ingredients, suppliers and Excel import` },
+    { id: 'access', th: `ผู้ใช้และสิทธิ์`, en: `Users and access`, dth: `ใครทำอะไรได้ และทำได้ที่โซนไหน`, den: `Who can do what, and in which zones` },
   ],
 };
 
@@ -349,7 +349,7 @@ const FLOWS = [
       `ช่องจำนวนจะมีช่อง **หน่วย** คู่กัน เลือกหน่วยที่ถืออยู่จริงได้ เช่น ลัง แพ็ค กรัม ระบบแปลงเป็นหน่วยหลักให้เอง (เช่น 2 ลัง = 24 ขวด)`,
       `ถ้าเลือกหน่วยแล้วขึ้นว่าแปลงหน่วยไม่ได้ แปลว่าวัตถุดิบนั้นยังไม่ได้ตั้งหน่วยแพ็คนี้ ให้แจ้งผู้ดูแล`,
       `กระดิ่ง **การแจ้งเตือน** มุมขวาบน แจ้งเมื่อใบเบิก ใบสั่งซื้อ หรือรายการของเสียที่คุณสร้าง **ได้รับอนุมัติหรือถูกปฏิเสธ** (พร้อมเหตุผล)`,
-      `ไม่แน่ใจว่าต้องทำอย่างไร กดปุ่ม **ถามวิธีใช้งาน** มุมขวาล่าง แล้วพิมพ์ถาม เช่น "เบิกสินค้าทำอย่างไร" ระบบตอบเป็นขั้นตอน พร้อมปุ่ม **ไปที่หน้า** ที่ต้องใช้`,
+      `ไม่แน่ใจว่าต้องทำอย่างไร กดปุ่ม **ถามวิธีใช้งาน** มุมขวาล่าง (บนมือถือเป็นไอคอน ? ที่แถบด้านบน) แล้วพิมพ์ถาม เช่น "เบิกสินค้าทำอย่างไร" ระบบตอบเป็นขั้นตอน พร้อมปุ่ม **ไปที่หน้า** ที่ต้องใช้`,
     ],
     en: [
       `The menu is on the left; on a phone use the bottom bar **หน้าแรก · สต๊อก · ใบเบิก · ค้นหา · เมนู** (Home, Stock, Requisitions, Search, Menu). You only see **menus your role is allowed to use**. If a menu is missing, you do not have that permission yet; ask the owner.`,
@@ -358,30 +358,30 @@ const FLOWS = [
       `Every quantity box has a **unit** picker next to it. Choose the unit you are actually holding (case, pack, gram). The system converts it to the base unit, e.g. 2 cases = 24 bottles.`,
       `If a unit is refused as "cannot convert", that pack size has not been set up for the item yet. Tell an admin.`,
       `The **bell** (การแจ้งเตือน) at the top right tells you when a requisition, purchase order or waste record you created is **approved or rejected**, with the reason.`,
-      `Not sure how to do something? Tap **ถามวิธีใช้งาน** (Ask how) at the bottom right and type a question such as "how do I make a requisition". It answers with steps and a **go to page** button.`,
+      `Not sure how to do something? Tap **ถามวิธีใช้งาน** (Ask how) at the bottom right (on a phone, the ? icon in the top bar) and type a question such as "how do I make a requisition". It answers with steps and a **go to page** button.`,
     ] },
-  notes: { th: [`ระบบไม่ยอมให้สต๊อกติดลบ ถ้าของใน Zone ไม่พอจะบันทึกไม่ได้`, `บันทึกแล้วแก้ไม่ได้ ถ้าผิดให้ผู้ดูแลแก้ด้วย ปรับปรุงสต๊อก`], en: [`Stock can never go negative: if the zone does not have enough, the save is refused.`, `Saved records cannot be edited. Mistakes are fixed by an admin with a stock adjustment.`] },
+  notes: { th: [`ระบบไม่ยอมให้สต๊อกติดลบ ถ้าของในโซน ไม่พอจะบันทึกไม่ได้`, `บันทึกแล้วแก้ไม่ได้ ถ้าผิดให้ผู้ดูแลแก้ด้วย ปรับปรุงสต๊อก`, `ขึ้นว่า "โหลดข้อมูลไม่สำเร็จ" แปลว่าติดต่อเซิร์ฟเวอร์ไม่ได้ ข้อมูลไม่ได้หาย กด [[ลองใหม่]]`, `ปิดหน้าต่างกรอกข้อมูลก่อนบันทึก ระบบจะถาม ให้เลือก [[กลับไปแก้ไข]] หรือ [[ทิ้งข้อมูล]]`], en: [`Stock can never go negative: if the zone does not have enough, the save is refused.`, `Saved records cannot be edited. Mistakes are fixed by an admin with a stock adjustment.`, `"โหลดข้อมูลไม่สำเร็จ" (could not load) means the server could not be reached; nothing is lost. Press [[ลองใหม่|Try again]].`, `Closing a form window before saving asks first: [[กลับไปแก้ไข|Keep editing]] or [[ทิ้งข้อมูล|Discard]].`] },
   links: ['adjust'] },
 
 { id: 'balance', tab: 'user', group: 'look', roles: ROLE_ORDER, perm: 'inventory.read',
   title: { th: `ดูสต๊อกคงเหลือ`, en: `Check stock balance` },
-  sum: { th: `ดูว่าแต่ละ Zone มีของเหลือเท่าไร และอะไรใกล้หมด`, en: `See how much of each item is in each zone, and what is running low.` },
+  sum: { th: `ดูว่าแต่ละโซน มีของเหลือเท่าไร และอะไรใกล้หมด`, en: `See how much of each item is in each zone, and what is running low.` },
   menu: { th: `{{สต๊อกสินค้า › สต๊อกคงเหลือ}}`, en: `{{สต๊อกสินค้า › สต๊อกคงเหลือ|Stock › Stock balance}}` },
-  chips: { th: [`เปิดเมนู`, `เลือก Zone`, `ค้นหา`, `อ่านสถานะ`], en: [`Open menu`, `Pick zone`, `Search`, `Read status`] },
+  chips: { th: [`เปิดเมนู`, `เลือกโซน`, `ค้นหา`, `อ่านสถานะ`], en: [`Open menu`, `Pick zone`, `Search`, `Read status`] },
   steps: {
     th: [
       `เปิด {{สต๊อกสินค้า › สต๊อกคงเหลือ}}`,
-      `เลือก Zone ที่ต้องการ หรือปล่อยไว้ที่ [[ทุก Zone ที่มีสิทธิ์เข้าถึง]]`,
+      `เลือกโซนที่ต้องการ หรือปล่อยไว้ที่ [[ทุกโซนที่มีสิทธิ์เข้าถึง]]`,
       `พิมพ์ชื่อหรือรหัสวัตถุดิบในช่อง [[ค้นหาวัตถุดิบ]]`,
       `อ่านคอลัมน์ **จำนวนคงเหลือ** (แสดงเป็นแพ็คให้ด้วย เช่น 26 ขวด = 2 ลัง 2 ขวด) และ **สถานะสต๊อก**: ปกติ / ใกล้หมด (ต่ำกว่าหรือเท่ากับสต๊อกขั้นต่ำ) / หมดสต๊อก`,
     ],
     en: [
       `Open {{สต๊อกสินค้า › สต๊อกคงเหลือ|Stock › Stock balance}}.`,
-      `Choose a zone, or leave it on [[ทุก Zone ที่มีสิทธิ์เข้าถึง|All zones you can access]].`,
+      `Choose a zone, or leave it on [[ทุกโซนที่มีสิทธิ์เข้าถึง|All zones you can access]].`,
       `Type a name or code in [[ค้นหาวัตถุดิบ|Search ingredient]].`,
       `Read **จำนวนคงเหลือ** (quantity left, also shown as packs, e.g. 26 bottles = 2 cases 2 bottles) and **สถานะสต๊อก** (status): ปกติ normal / ใกล้หมด low (at or below minimum) / หมดสต๊อก out of stock.`,
     ] },
-  notes: { th: [`เห็นเฉพาะ Zone ที่ได้รับสิทธิ์ เจ้าของเห็นทุก Zone`, `ผู้ที่มีสิทธิ์ส่งออกจะเห็นปุ่ม CSV / PDF`], en: [`You only see zones you are assigned to; the owner sees all.`, `If you may export, CSV / PDF buttons appear.`] },
+  notes: { th: [`เห็นเฉพาะ โซนที่ได้รับสิทธิ์ เจ้าของเห็นทุกโซน`, `ผู้ที่มีสิทธิ์ส่งออกจะเห็นปุ่ม ส่งออก (เลือก CSV หรือ PDF)`], en: [`You only see zones you are assigned to; the owner sees all.`, `If you may export, an Export button appears (choose CSV or PDF).`] },
   links: ['movements', 'req-create'] },
 
 { id: 'movements', tab: 'user', group: 'look', roles: ROLE_ORDER, perm: 'inventory.read',
@@ -392,12 +392,12 @@ const FLOWS = [
   steps: {
     th: [
       `เปิด {{สต๊อกสินค้า › ประวัติการเคลื่อนไหว}}`,
-      `กรองด้วย [[วัตถุดิบ]] [[Zone]] และ [[ประเภท]] เช่น รับสินค้า, จ่ายสินค้า, รับโอน, โอนออก, ปรับเพิ่ม, ปรับลด, ของเสีย, ใช้แปรรูป, ได้จากแปรรูป`,
+      `กรองด้วย [[วัตถุดิบ]] [[โซน]] และ [[ประเภท]] เช่น รับสินค้า, จ่ายสินค้า, รับโอน, โอนออก, ปรับเพิ่ม, ปรับลด, ของเสีย, ใช้แปรรูป, ได้จากแปรรูป`,
       `คอลัมน์ **จำนวน** เป็นหน่วยหลัก ส่วน **บันทึกเป็น** คือหน่วยที่คนคีย์จริง (เช่น 2 ลัง)`,
     ],
     en: [
       `Open {{สต๊อกสินค้า › ประวัติการเคลื่อนไหว|Stock › Movement history}}.`,
-      `Filter by [[วัตถุดิบ|Ingredient]], [[Zone]] and [[ประเภท|Type]]: stock in, stock out, transfer in, transfer out, adjust up, adjust down, waste, used in portioning, made by portioning.`,
+      `Filter by [[วัตถุดิบ|Ingredient]], [[โซน]] and [[ประเภท|Type]]: stock in, stock out, transfer in, transfer out, adjust up, adjust down, waste, used in portioning, made by portioning.`,
       `**จำนวน** (quantity) is in the base unit; **บันทึกเป็น** (entered as) shows what the person actually typed, e.g. 2 cases.`,
     ] },
   links: ['balance'] },
@@ -406,30 +406,30 @@ const FLOWS = [
   title: { th: `สร้างใบเบิกสินค้า`, en: `Create a requisition` },
   sum: { th: `ครัวหรือหน้าร้านขอของจากคลังสินค้าหรือห้องเย็น ตอนสร้าง **ของยังไม่ย้าย** ต้องรออนุมัติและจ่ายของก่อน`, en: `The kitchen or front of house asks the warehouse or cold room for items. Creating it **moves nothing yet**: it still needs approval and fulfilment.` },
   menu: { th: `{{ใบเบิกสินค้า › สร้างใบเบิก}}`, en: `{{ใบเบิกสินค้า › สร้างใบเบิก|Requisitions › New requisition}}` },
-  chips: { th: [`เลือก Zone ของคุณ`, `เลือกเบิกจาก`, `ใส่รายการ`, `สร้างใบเบิก`], en: [`Your zone`, `Draw from`, `Add items`, `Create`] },
+  chips: { th: [`เลือกโซนของคุณ`, `เลือกเบิกจาก`, `ใส่รายการ`, `สร้างใบเบิก`], en: [`Your zone`, `Draw from`, `Add items`, `Create`] },
   steps: {
     th: [
       `เปิด {{ใบเบิกสินค้า › สร้างใบเบิก}} (หรือกด [[สร้างใบเบิก]] ในหน้ารายการใบเบิก)`,
-      `ช่อง [[Zone ของคุณ (ผู้เบิก)]] เลือก Zone ที่จะรับของ เช่น ครัว`,
-      `ช่อง [[เบิกจาก]] เลือกคลังสินค้า หรือ Zone ที่รับของได้ เช่น ห้องเย็น (ต้องไม่ใช่ Zone เดียวกับผู้เบิก)`,
+      `ช่อง [[โซนของคุณ (ผู้เบิก)]] เลือกโซนที่จะรับของ เช่น ครัว`,
+      `ช่อง [[เบิกจาก]] เลือกคลังสินค้า หรือโซนที่รับของได้ เช่น ห้องเย็น (ต้องไม่ใช่โซนเดียวกับผู้เบิก)`,
       `ในส่วน **รายการวัตถุดิบ** เลือก [[วัตถุดิบ]] ใส่ [[จำนวนที่ขอเบิก]] และเลือกหน่วย (คีย์เป็นแพ็คได้ เช่น 1 ลัง)`,
       `มีหลายอย่างกด [[เพิ่มรายการ]] ใส่ผิดกดไอคอนถังขยะท้ายบรรทัด`,
       `กด [[สร้างใบเบิก]] ระบบแจ้งเลขที่ใบเบิก (เช่น REQ-2026-0012) สถานะ **รออนุมัติ**`,
     ],
     en: [
       `Open {{ใบเบิกสินค้า › สร้างใบเบิก|Requisitions › New requisition}} (or press [[สร้างใบเบิก|New requisition]] on the list page).`,
-      `In [[Zone ของคุณ (ผู้เบิก)|Your zone (requester)]] choose the zone that will receive the items, e.g. Kitchen.`,
+      `In [[โซนของคุณ (ผู้เบิก)|Your zone (requester)]] choose the zone that will receive the items, e.g. Kitchen.`,
       `In [[เบิกจาก|Draw from]] choose the warehouse or a receiving zone such as the cold room. It cannot be your own zone.`,
       `Under **รายการวัตถุดิบ** (items) pick the [[วัตถุดิบ|Ingredient]], type the [[จำนวนที่ขอเบิก|Quantity requested]] and choose a unit. Packs are fine, e.g. 1 case.`,
       `For more items press [[เพิ่มรายการ|Add item]]; remove a line with the bin icon.`,
       `Press [[สร้างใบเบิก|Create requisition]]. You get a number such as REQ-2026-0012 with status **รออนุมัติ** (pending approval).`,
     ] },
-  next: { th: `ผู้จัดการร้านหรือเจ้าของ **อนุมัติ** แล้วคนดูแลคลัง **จ่ายสินค้า** ของจึงย้ายเข้า Zone ของคุณ คุณจะได้แจ้งเตือนที่กระดิ่งเมื่ออนุมัติหรือปฏิเสธ`, en: `The store manager or owner **approves** it, then the store keeper **fulfils** it; only then do the items move into your zone. The bell tells you when it is approved or rejected.` },
+  next: { th: `ผู้จัดการร้านหรือเจ้าของ **อนุมัติ** แล้วคนดูแลคลัง **จ่ายสินค้า** ของจึงย้ายเข้าโซนของคุณ คุณจะได้แจ้งเตือนที่กระดิ่งเมื่ออนุมัติหรือปฏิเสธ`, en: `The store manager or owner **approves** it, then the store keeper **fulfils** it; only then do the items move into your zone. The bell tells you when it is approved or rejected.` },
   links: ['req-track', 'req-approve', 'req-fulfil'] },
 
 { id: 'req-track', tab: 'user', group: 'req', roles: ['O','M','IM','K','F'], perm: 'requisition.read · requisition.cancel', handoff: 4,
   title: { th: `ติดตามใบเบิก ยกเลิก และเช็กว่าของมาถึง`, en: `Track, cancel and confirm a requisition` },
-  sum: { th: `ดูสถานะใบเบิก และรู้ว่าของเข้า Zone แล้วหรือยัง ไม่มีปุ่ม "รับของ" แยก ของเข้าทันทีที่ผู้จ่ายกดจ่ายสินค้า`, en: `Follow the status and know when items have arrived. There is no separate "receive" button: items land the moment the fulfiller presses Fulfil.` },
+  sum: { th: `ดูสถานะใบเบิก และรู้ว่าของเข้าโซน แล้วหรือยัง ไม่มีปุ่ม "รับของ" แยก ของเข้าทันทีที่ผู้จ่ายกดจ่ายสินค้า`, en: `Follow the status and know when items have arrived. There is no separate "receive" button: items land the moment the fulfiller presses Fulfil.` },
   menu: { th: `{{ใบเบิกสินค้า › รายการใบเบิก}}`, en: `{{ใบเบิกสินค้า › รายการใบเบิก|Requisitions › Requisition list}}` },
   chips: { th: [`เปิดรายการ`, `กดเลขที่ใบเบิก`, `อ่านสถานะ`, `เช็กสต๊อก`], en: [`Open list`, `Open the number`, `Read status`, `Check stock`] },
   steps: {
@@ -437,7 +437,7 @@ const FLOWS = [
       `เปิด {{ใบเบิกสินค้า › รายการใบเบิก}} กรอง [[สถานะ]] ได้`,
       `กดเลขที่ใบเบิกเพื่อดูรายละเอียด ตารางมีคอลัมน์ **ขอเบิก / อนุมัติ / จ่ายแล้ว**`,
       `อ่านสถานะ: **รออนุมัติ** → **อนุมัติแล้ว** → **จ่ายบางส่วน** หรือ **จ่ายครบแล้ว** ถ้า **ปฏิเสธ** จะเห็นเหตุผลสีแดงด้านบน`,
-      `เมื่อเป็น จ่ายบางส่วน หรือ จ่ายครบแล้ว ของเข้า Zone ของคุณแล้ว ตรวจของจริงกับตัวเลขใน {{สต๊อกสินค้า › สต๊อกคงเหลือ}}`,
+      `เมื่อเป็น จ่ายบางส่วน หรือ จ่ายครบแล้ว ของเข้าโซนของคุณแล้ว ตรวจของจริงกับตัวเลขใน {{สต๊อกสินค้า › สต๊อกคงเหลือ}}`,
       `ต้องการยกเลิก กด [[ยกเลิก]] แล้วยืนยัน [[ยกเลิกใบเบิก]] ทำได้เมื่อสถานะยังเป็น ร่าง / รออนุมัติ / อนุมัติแล้ว (ก่อนเริ่มจ่ายของ)`,
     ],
     en: [
@@ -454,11 +454,11 @@ const FLOWS = [
   title: { th: `รับสินค้าเข้า (ของจาก Supplier)`, en: `Stock in (goods from a supplier)` },
   sum: { th: `ใช้เมื่อของมาส่งโดยไม่มีใบสั่งซื้อในระบบ สต๊อกเพิ่มทันทีที่บันทึก`, en: `Use when goods arrive without a purchase order in the system. Stock goes up as soon as you save.` },
   menu: { th: `{{สต๊อกสินค้า › รับสินค้า}}`, en: `{{สต๊อกสินค้า › รับสินค้า|Stock › Stock in}}` },
-  chips: { th: [`เลือก Zone รับ`, `วัตถุดิบ + จำนวน + หน่วย`, `ต้นทุน / Supplier / บิล`, `บันทึก`], en: [`Receiving zone`, `Item + qty + unit`, `Cost / supplier / bill`, `Save`] },
+  chips: { th: [`เลือกโซน รับ`, `วัตถุดิบ + จำนวน + หน่วย`, `ต้นทุน / Supplier / บิล`, `บันทึก`], en: [`Receiving zone`, `Item + qty + unit`, `Cost / supplier / bill`, `Save`] },
   steps: {
     th: [
       `เปิด {{สต๊อกสินค้า › รับสินค้า}}`,
-      `[[รับเข้า Zone]] เลือกคลังสินค้า หรือ Zone ที่เปิดรับของ เช่น ห้องเย็น`,
+      `[[รับเข้าโซน]] เลือกคลังสินค้า หรือโซนที่เปิดรับของ เช่น ห้องเย็น`,
       `เลือก [[วัตถุดิบ]] ใส่ [[จำนวน]] และหน่วยที่รับจริง เช่น 2 ลัง`,
       `ถ้ารู้ราคา ใส่ [[ต้นทุนต่อ...]] ตามหน่วยที่เลือก (เว้นว่าง = ใช้ต้นทุนมาตรฐาน) เช่น ลังละ 600 = ขวดละ 50`,
       `ใส่ [[Supplier (ไม่บังคับ)]] [[เลขที่บิล/ใบส่งของ]] [[น้ำหนักรวม (กก.)]] และ [[หมายเหตุ]] ถ้ามี`,
@@ -466,7 +466,7 @@ const FLOWS = [
     ],
     en: [
       `Open {{สต๊อกสินค้า › รับสินค้า|Stock › Stock in}}.`,
-      `In [[รับเข้า Zone|Receive into zone]] choose the warehouse or a zone that can receive, e.g. Cold room.`,
+      `In [[รับเข้าโซน|Receive into zone]] choose the warehouse or a zone that can receive, e.g. Cold room.`,
       `Pick the [[วัตถุดิบ|Ingredient]], type the [[จำนวน|Quantity]] and the unit you received, e.g. 2 cases.`,
       `If you know the price, fill [[ต้นทุนต่อ...|Cost per (unit)]] for the unit you chose; blank uses the standard cost. 600 per case = 50 per bottle.`,
       `Optionally fill [[Supplier (ไม่บังคับ)|Supplier]], [[เลขที่บิล/ใบส่งของ|Invoice / delivery no.]], [[น้ำหนักรวม (กก.)|Total weight (kg)]] and [[หมายเหตุ|Remark]].`,
@@ -477,66 +477,66 @@ const FLOWS = [
 
 { id: 'stock-out', tab: 'user', group: 'store', roles: ['O','IM'], perm: 'inventory.create',
   title: { th: `จ่ายสินค้าออก (ใช้ / ขาย / อาหารพนักงาน)`, en: `Stock out (use / sale / staff meal)` },
-  sum: { th: `ตัดของออกจาก Zone พร้อมเหตุผล สต๊อกลดทันที`, en: `Take items out of a zone with a reason. Stock goes down immediately.` },
+  sum: { th: `ตัดของออกจากโซน พร้อมเหตุผล สต๊อกลดทันที`, en: `Take items out of a zone with a reason. Stock goes down immediately.` },
   menu: { th: `{{สต๊อกสินค้า › จ่ายสินค้า}}`, en: `{{สต๊อกสินค้า › จ่ายสินค้า|Stock › Stock out}}` },
-  chips: { th: [`วัตถุดิบ`, `Zone ต้นทาง`, `จำนวน + หน่วย`, `เหตุผล`, `บันทึก`], en: [`Item`, `From zone`, `Qty + unit`, `Reason`, `Save`] },
+  chips: { th: [`วัตถุดิบ`, `โซนต้นทาง`, `จำนวน + หน่วย`, `เหตุผล`, `บันทึก`], en: [`Item`, `From zone`, `Qty + unit`, `Reason`, `Save`] },
   steps: {
     th: [
       `เปิด {{สต๊อกสินค้า › จ่ายสินค้า}}`,
-      `เลือก [[วัตถุดิบ]] และ [[Zone ต้นทาง]] ที่ของอยู่`,
+      `เลือก [[วัตถุดิบ]] และ [[โซนต้นทาง]] ที่ของอยู่`,
       `ใส่ [[จำนวน]] และหน่วย`,
       `เลือก [[เหตุผลการเบิก]]: ใช้ในครัว/ร้าน, **ขาย** (ใช้คิดยอดสินค้าฝากขาย), อาหารพนักงาน, ของแถม/รับรอง, อื่นๆ`,
       `ใส่ [[น้ำหนัก (กก., ไม่บังคับ)]] และ [[หมายเหตุ]] ถ้ามี แล้วกด [[บันทึกจ่ายสินค้า]]`,
     ],
     en: [
       `Open {{สต๊อกสินค้า › จ่ายสินค้า|Stock › Stock out}}.`,
-      `Pick the [[วัตถุดิบ|Ingredient]] and the [[Zone ต้นทาง|Source zone]] it is in.`,
+      `Pick the [[วัตถุดิบ|Ingredient]] and the [[โซนต้นทาง|Source zone]] it is in.`,
       `Type the [[จำนวน|Quantity]] and unit.`,
       `Pick a [[เหตุผลการเบิก|Reason]]: kitchen/store use, **sale** (counts toward consignment sales), staff meal, complimentary, other.`,
       `Optionally add [[น้ำหนัก (กก., ไม่บังคับ)|Weight (kg)]] and [[หมายเหตุ|Remark]], then press [[บันทึกจ่ายสินค้า|Save stock out]].`,
     ] },
-  notes: { th: [`ถ้าของใน Zone ไม่พอ ระบบจะไม่บันทึก ตรวจว่าเลือก Zone ถูก`, `ของเสียให้บันทึกที่เมนูของเสีย ไม่ใช่ที่นี่`], en: [`If the zone does not have enough, the save is refused; check you picked the right zone.`, `Spoiled items go in the Waste menu, not here.`] },
+  notes: { th: [`ถ้าของในโซน ไม่พอ ระบบจะไม่บันทึก ตรวจว่าเลือกโซน ถูก`, `ของเสียให้บันทึกที่เมนูของเสีย ไม่ใช่ที่นี่`], en: [`If the zone does not have enough, the save is refused; check you picked the right zone.`, `Spoiled items go in the Waste menu, not here.`] },
   links: ['waste', 'consign'] },
 
 { id: 'transfer', tab: 'user', group: 'store', roles: ['O','IM'], perm: 'transfer.create',
-  title: { th: `โอนสินค้าระหว่าง Zone`, en: `Transfer between zones` },
+  title: { th: `โอนสินค้าระหว่างโซน`, en: `Transfer between zones` },
   sum: { th: `ย้ายของเองโดยไม่ต้องผ่านใบเบิก เสร็จทันที ยอดรวมทั้งร้านไม่เปลี่ยน`, en: `Move items yourself without a requisition. It completes at once and the restaurant total does not change.` },
   menu: { th: `{{สต๊อกสินค้า › โอนสินค้า}}`, en: `{{สต๊อกสินค้า › โอนสินค้า|Stock › Transfers}}` },
   chips: { th: [`กดโอนสินค้า`, `ต้นทาง → ปลายทาง`, `วัตถุดิบ + จำนวน`, `บันทึกการโอน`], en: [`Press Transfer`, `From → To`, `Item + qty`, `Save`] },
   steps: {
     th: [
       `เปิด {{สต๊อกสินค้า › โอนสินค้า}} แล้วกดปุ่ม [[โอนสินค้า]]`,
-      `เลือก [[Zone ต้นทาง]] และ [[Zone ปลายทาง]]`,
+      `เลือก [[โซนต้นทาง]] และ [[โซนปลายทาง]]`,
       `เลือก [[วัตถุดิบ]] ใส่ [[จำนวน]] และหน่วย`,
       `กด [[บันทึกการโอน]] รายการขึ้นในตารางพร้อมสถานะ **เสร็จสิ้น**`,
     ],
     en: [
       `Open {{สต๊อกสินค้า › โอนสินค้า|Stock › Transfers}} and press [[โอนสินค้า|Transfer]].`,
-      `Choose the [[Zone ต้นทาง|From zone]] and [[Zone ปลายทาง|To zone]].`,
+      `Choose the [[โซนต้นทาง|From zone]] and [[โซนปลายทาง|To zone]].`,
       `Pick the [[วัตถุดิบ|Ingredient]], type the [[จำนวน|Quantity]] and unit.`,
       `Press [[บันทึกการโอน|Save transfer]]. It appears in the list as **เสร็จสิ้น** (completed).`,
     ] },
-  notes: { th: [`โอนได้ครั้งละ 1 วัตถุดิบ`, `ต้องมีสิทธิ์ใน Zone ต้นทาง`, `ในตารางนี้จะเห็นการโอนที่เกิดจากการจ่ายของตามใบเบิกด้วย (ทุกคนที่มีสิทธิ์ดูการโอนเห็นได้)`], en: [`One ingredient per transfer.`, `You need access to the source zone.`, `Transfers created by requisition fulfilment also show in this list (visible to anyone allowed to view transfers).`] },
+  notes: { th: [`โอนได้ครั้งละ 1 วัตถุดิบ`, `ต้องมีสิทธิ์ในโซนต้นทาง`, `ในตารางนี้จะเห็นการโอนที่เกิดจากการจ่ายของตามใบเบิกด้วย (ทุกคนที่มีสิทธิ์ดูการโอนเห็นได้)`], en: [`One ingredient per transfer.`, `You need access to the source zone.`, `Transfers created by requisition fulfilment also show in this list (visible to anyone allowed to view transfers).`] },
   links: ['req-fulfil'] },
 
 { id: 'po-receive', tab: 'user', group: 'store', roles: ['O','M','IM'], perm: 'purchasing.receive',
   title: { th: `รับของตามใบสั่งซื้อ`, en: `Receive a purchase order` },
   sum: { th: `เมื่อของจากใบสั่งซื้อที่อนุมัติแล้วมาถึง กดรับครั้งเดียว สต๊อกเพิ่มทุกรายการที่ค้าง`, en: `When goods for an approved purchase order arrive, one press adds every outstanding line to stock.` },
   menu: { th: `{{จัดซื้อ › ใบสั่งซื้อ}}`, en: `{{จัดซื้อ › ใบสั่งซื้อ|Purchasing › Purchase orders}}` },
-  chips: { th: [`เปิดใบ "อนุมัติแล้ว"`, `รับสินค้า`, `เลือก Zone + เลขบิล`, `ยืนยัน`], en: [`Open an approved PO`, `Receive`, `Zone + bill no.`, `Confirm`] },
+  chips: { th: [`เปิดใบ "อนุมัติแล้ว"`, `รับสินค้า`, `เลือกโซน + เลขบิล`, `ยืนยัน`], en: [`Open an approved PO`, `Receive`, `Zone + bill no.`, `Confirm`] },
   steps: {
     th: [
       `เปิด {{จัดซื้อ › ใบสั่งซื้อ}} กรองสถานะ **อนุมัติแล้ว** แล้วกดเลขที่ใบ`,
       `ตรวจของจริงกับตาราง (หน่วยที่สั่ง จำนวนสั่งซื้อ รับแล้ว)`,
       `กด [[รับสินค้า]] หน้าต่างจะแสดงรายการที่ยังไม่ได้รับ`,
-      `เลือก [[รับเข้า Zone]] (ค่าเริ่มต้นคือคลังสินค้า) และใส่ [[เลขที่บิล/ใบส่งของ (ถ้ามี)]]`,
+      `เลือก [[รับเข้าโซน]] (ค่าเริ่มต้นคือคลังสินค้า) และใส่ [[เลขที่บิล/ใบส่งของ (ถ้ามี)]]`,
       `กด [[ยืนยันการรับสินค้า]] สถานะเปลี่ยนเป็น **รับสินค้าครบแล้ว** และสต๊อกเพิ่มตามหน่วยที่สั่ง (แปลงเป็นหน่วยหลักให้)`,
     ],
     en: [
       `Open {{จัดซื้อ › ใบสั่งซื้อ|Purchasing › Purchase orders}}, filter to **อนุมัติแล้ว** (approved) and press the PO number.`,
       `Check the real goods against the table (ordered unit, quantity ordered, received).`,
       `Press [[รับสินค้า|Receive]]. A window lists the lines still outstanding.`,
-      `Choose [[รับเข้า Zone|Receive into zone]] (the warehouse by default) and add the [[เลขที่บิล/ใบส่งของ (ถ้ามี)|Invoice / delivery no.]].`,
+      `Choose [[รับเข้าโซน|Receive into zone]] (the warehouse by default) and add the [[เลขที่บิล/ใบส่งของ (ถ้ามี)|Invoice / delivery no.]].`,
       `Press [[ยืนยันการรับสินค้า|Confirm receipt]]. Status becomes **รับสินค้าครบแล้ว** (fully received) and stock rises, converted from the ordered unit.`,
     ] },
   notes: { th: [`หน้าจอนี้รับ **ครบทุกรายการที่ค้างในครั้งเดียว** ยังใส่จำนวนรับบางส่วนไม่ได้ ถ้าของมาไม่ครบ ให้รอจนครบก่อนกดรับ หรือรับแล้วให้ผู้ดูแลปรับลดส่วนที่ขาดพร้อมเหตุผล`], en: [`This screen receives **all outstanding lines at once**; you cannot type a partial quantity yet. If a delivery is short, wait until it is complete, or receive it and have an admin adjust the missing amount down with a reason.`] },
@@ -544,13 +544,13 @@ const FLOWS = [
 
 { id: 'count', tab: 'user', group: 'store', roles: ['O','IM'], perm: 'stockCount.create',
   title: { th: `ตรวจนับสต๊อก (แทนชีตยอดขาด/ยอดเกิน)`, en: `Stock count (replaces the over/short sheet)` },
-  sum: { th: `กรอกจำนวนที่นับได้จริงทีละ Zone ระบบคำนวณส่วนต่าง สต๊อกยังไม่เปลี่ยนจนกว่าจะอนุมัติ`, en: `Enter what you physically counted, zone by zone. The system works out the difference; stock changes only after approval.` },
+  sum: { th: `กรอกจำนวนที่นับได้จริงทีละโซน ระบบคำนวณส่วนต่าง สต๊อกยังไม่เปลี่ยนจนกว่าจะอนุมัติ`, en: `Enter what you physically counted, zone by zone. The system works out the difference; stock changes only after approval.` },
   menu: { th: `{{สต๊อกสินค้า › ตรวจนับสต๊อก}}`, en: `{{สต๊อกสินค้า › ตรวจนับสต๊อก|Stock › Stock counts}}` },
-  chips: { th: [`ตรวจนับใหม่`, `เลือก Zone`, `กรอกยอดนับ`, `บันทึก`, `รออนุมัติ`], en: [`New count`, `Zone`, `Enter counts`, `Save`, `Awaits approval`] },
+  chips: { th: [`ตรวจนับใหม่`, `เลือกโซน`, `กรอกยอดนับ`, `บันทึก`, `รออนุมัติ`], en: [`New count`, `Zone`, `Enter counts`, `Save`, `Awaits approval`] },
   steps: {
     th: [
       `เปิด {{สต๊อกสินค้า › ตรวจนับสต๊อก}} แล้วกด [[ตรวจนับใหม่]]`,
-      `เลือก Zone ที่นับ`,
+      `เลือกโซนที่นับ`,
       `แต่ละบรรทัดเลือก [[วัตถุดิบ]] แล้วกรอกยอดที่นับได้ ถ้าวัตถุดิบมีหน่วยแพ็ค จะมีช่อง **จำนวน (ลัง)** กับ **+ เศษ (ขวด)** ให้กรอกแยก ระบบรวมให้`,
       `กด [[เพิ่มรายการ]] จนครบ แล้วกด [[บันทึกการตรวจนับ]]`,
       `รายการขึ้นสถานะ **รออนุมัติ**`,
@@ -569,11 +569,11 @@ const FLOWS = [
   title: { th: `แจ้งของเสีย`, en: `Report waste` },
   sum: { th: `บันทึกของที่หมดอายุ เน่า เสียหาย หรือเตรียมเกิน สต๊อกยังไม่ถูกตัดจนกว่าผู้จัดการอนุมัติ`, en: `Record expired, spoiled, damaged or over-prepared items. Stock is not cut until a manager approves.` },
   menu: { th: `{{ของเสีย › รายการของเสีย}}`, en: `{{ของเสีย › รายการของเสีย|Waste › Waste records}}` },
-  chips: { th: [`เลือก Zone + วัตถุดิบ`, `จำนวน + หน่วย`, `สาเหตุ`, `บันทึก`, `รออนุมัติ`], en: [`Zone + item`, `Qty + unit`, `Cause`, `Save`, `Awaits approval`] },
+  chips: { th: [`เลือกโซน + วัตถุดิบ`, `จำนวน + หน่วย`, `สาเหตุ`, `บันทึก`, `รออนุมัติ`], en: [`Zone + item`, `Qty + unit`, `Cause`, `Save`, `Awaits approval`] },
   steps: {
     th: [
       `เปิด {{ของเสีย › รายการของเสีย}}`,
-      `ในฟอร์มด้านบน เลือก Zone และ [[วัตถุดิบ]]`,
+      `ในฟอร์มด้านบน เลือกโซน และ [[วัตถุดิบ]]`,
       `ใส่ [[จำนวน]] และหน่วย`,
       `เลือก [[สาเหตุ]]: หมดอายุ, เน่าเสีย, เสียหาย, เตรียมเกินความจำเป็น, เตรียมผิดพลาด, ลูกค้าคืนสินค้า, อื่นๆ ใส่ [[หมายเหตุ (ถ้ามี)]]`,
       `กด [[บันทึกของเสีย]] ระบบแจ้งเลขที่ สถานะ **รออนุมัติ**`,
@@ -595,8 +595,8 @@ const FLOWS = [
   chips: { th: [`วัตถุดิบตั้งต้น`, `สินค้าที่ได้`, `ดูต้นทุน`, `บันทึก`], en: [`Raw input`, `Outputs`, `Check cost`, `Save`] },
   steps: {
     th: [
-      `ก่อนเริ่ม: ของที่แบ่งได้ต้องมีเป็นวัตถุดิบในระบบแล้ว (เช่น "แซลม่อนดอง 100g" หน่วย ถุง) และวัตถุดิบดิบต้องอยู่ใน Zone ที่ทำ ถ้าอยู่ห้องเย็นให้เบิกมาก่อน`,
-      `เปิด {{สต๊อกสินค้า › แปรรูป / แบ่ง Portion}} ส่วน **วัตถุดิบตั้งต้น** เลือก Zone, [[วัตถุดิบตั้งต้น]], [[จำนวน]] + หน่วย (ระบบบอกยอดคงเหลือใน Zone ให้)`,
+      `ก่อนเริ่ม: ของที่แบ่งได้ต้องมีเป็นวัตถุดิบในระบบแล้ว (เช่น "แซลม่อนดอง 100g" หน่วย ถุง) และวัตถุดิบดิบต้องอยู่ในโซนที่ทำ ถ้าอยู่ห้องเย็นให้เบิกมาก่อน`,
+      `เปิด {{สต๊อกสินค้า › แปรรูป / แบ่ง Portion}} ส่วน **วัตถุดิบตั้งต้น** เลือกโซน, [[วัตถุดิบตั้งต้น]], [[จำนวน]] + หน่วย (ระบบบอกยอดคงเหลือในโซน ให้)`,
       `ใส่ [[ราคาทุนต่อหน่วย (ไม่บังคับ)]] ถ้าไม่ใส่ใช้ต้นทุนมาตรฐาน และ [[เศษ/เสีย (ไม่บังคับ)]] ใช้คิด Yield อย่างเดียว ไม่ตัดสต๊อกเพิ่ม`,
       `ส่วน **สินค้าที่ได้** เลือก [[สินค้าที่ได้]] ใส่ [[จำนวน]] และ [[น้ำหนัก/หน่วย (กรัม)]] กด [[เพิ่มสินค้าที่ได้]] ถ้ามีหลายอย่าง`,
       `ดูกล่อง **ประมาณการต้นทุน**: ต้นทุนต่อถุง และ Yield % (ใส่น้ำหนักครบทุกรายการ ระบบแบ่งต้นทุนตามน้ำหนัก ไม่ครบจะแบ่งเท่ากันต่อหน่วย)`,
@@ -622,7 +622,7 @@ const FLOWS = [
   steps: {
     th: [
       `เปิด {{ใบเบิกสินค้า › รายการใบเบิก}} ตั้ง [[สถานะ]] = **รออนุมัติ** (หน้า ภาพรวม ก็บอกจำนวนที่รออนุมัติ)`,
-      `กดเลขที่ใบเบิก ตรวจ Zone ผู้เบิก, เบิกจาก และรายการ`,
+      `กดเลขที่ใบเบิก ตรวจโซนผู้เบิก, เบิกจาก และรายการ`,
       `อนุมัติ: กด [[อนุมัติ]] หน้าต่างถาม "อนุมัติตามจำนวนที่ขอเบิก?" กด [[อนุมัติ]] อีกครั้ง สถานะเป็น **อนุมัติแล้ว**`,
       `ปฏิเสธ: กด [[ปฏิเสธ]] พิมพ์ [[เหตุผลที่ปฏิเสธ]] แล้วกด [[ยืนยันการปฏิเสธ]] ผู้เบิกจะเห็นเหตุผล`,
     ],
@@ -632,20 +632,20 @@ const FLOWS = [
       `To approve, press [[อนุมัติ|Approve]]; the window asks to approve the requested quantities; press [[อนุมัติ|Approve]] again. Status becomes **อนุมัติแล้ว** (approved).`,
       `To reject, press [[ปฏิเสธ|Reject]], type a [[เหตุผลที่ปฏิเสธ|Rejection reason]] and press [[ยืนยันการปฏิเสธ|Confirm rejection]]. The requester sees the reason.`,
     ] },
-  notes: { th: [`อนุมัติได้เต็มจำนวนที่ขอเท่านั้น แก้จำนวนตอนอนุมัติไม่ได้ ถ้าจะให้น้อยกว่า ให้จ่ายบางส่วนตอนจ่ายสินค้า หรือปฏิเสธแล้วให้เบิกใหม่`, `ต้องมีสิทธิ์ใน **Zone ของผู้เบิก** (เช่น ครัว) จึงจะอนุมัติ/ปฏิเสธได้`], en: [`You can only approve the full requested quantity; amounts cannot be edited here. To give less, fulfil part of it, or reject and ask for a new requisition.`, `You need access to the **requesting zone** (e.g. Kitchen) to approve or reject.`] },
+  notes: { th: [`อนุมัติได้เต็มจำนวนที่ขอเท่านั้น แก้จำนวนตอนอนุมัติไม่ได้ ถ้าจะให้น้อยกว่า ให้จ่ายบางส่วนตอนจ่ายสินค้า หรือปฏิเสธแล้วให้เบิกใหม่`, `ต้องมีสิทธิ์ใน **โซนของผู้เบิก** (เช่น ครัว) จึงจะอนุมัติ/ปฏิเสธได้`], en: [`You can only approve the full requested quantity; amounts cannot be edited here. To give less, fulfil part of it, or reject and ask for a new requisition.`, `You need access to the **requesting zone** (e.g. Kitchen) to approve or reject.`] },
   links: ['req-fulfil', 'req-create', 'zonescope'] },
 
 { id: 'req-fulfil', tab: 'admin', group: 'approve', roles: ['O','M','IM'], perm: 'requisition.fulfill', handoff: 3,
   title: { th: `จ่ายสินค้าตามใบเบิก (ระบบโอนให้อัตโนมัติ)`, en: `Fulfil a requisition (auto transfer)` },
-  sum: { th: `ขั้นที่ 3 ของการเบิก ตอนนี้ของย้ายจริง ระบบสร้างรายการโอนจาก Zone ที่เบิกจากไป Zone ผู้เบิกให้เอง`, en: `Step 3 of a requisition. This is when stock actually moves: the system creates a transfer from the source zone to the requester's zone.` },
+  sum: { th: `ขั้นที่ 3 ของการเบิก ตอนนี้ของย้ายจริง ระบบสร้างรายการโอนจากโซนที่เบิกจากไปโซนผู้เบิกให้เอง`, en: `Step 3 of a requisition. This is when stock actually moves: the system creates a transfer from the source zone to the requester's zone.` },
   menu: { th: `{{ใบเบิกสินค้า › รายการใบเบิก}}`, en: `{{ใบเบิกสินค้า › รายการใบเบิก|Requisitions › Requisition list}}` },
   chips: { th: [`เปิดใบ "อนุมัติแล้ว"`, `จ่ายสินค้า`, `ใส่จำนวนที่จ่าย`, `ยืนยัน → โอนอัตโนมัติ`], en: [`Open approved`, `Fulfil`, `Enter quantities`, `Confirm → auto transfer`] },
   steps: {
     th: [
       `เปิด {{ใบเบิกสินค้า › รายการใบเบิก}} กรองสถานะ **อนุมัติแล้ว** หรือ **จ่ายบางส่วน** แล้วเปิดใบเบิก`,
-      `หยิบของจริงจาก Zone ที่เบิกจาก แล้วกด [[จ่ายสินค้า]]`,
+      `หยิบของจริงจากโซนที่เบิกจาก แล้วกด [[จ่ายสินค้า]]`,
       `หน้าต่าง **จ่ายสินค้าตามใบเบิก** แสดงแต่ละรายการพร้อม (เหลือ ...) ใส่จำนวนที่จ่ายจริงเป็น **หน่วยหลัก** จ่ายน้อยกว่าได้ แต่เกินยอดที่เหลือไม่ได้`,
-      `กด [[ยืนยันการจ่ายสินค้า]] สต๊อกออกจาก Zone ต้นทางและเข้า Zone ผู้เบิกพร้อมกัน`,
+      `กด [[ยืนยันการจ่ายสินค้า]] สต๊อกออกจากโซนต้นทางและเข้าโซนผู้เบิกพร้อมกัน`,
       `สถานะเป็น **จ่ายครบแล้ว** หรือ **จ่ายบางส่วน** (กด [[จ่ายสินค้า]] อีกครั้งภายหลังเพื่อจ่ายส่วนที่เหลือ) ส่งของให้ผู้เบิก`,
     ],
     en: [
@@ -656,7 +656,7 @@ const FLOWS = [
       `Status becomes **จ่ายครบแล้ว** (fully fulfilled) or **จ่ายบางส่วน** (partly; press [[จ่ายสินค้า|Fulfil]] again later for the rest). Hand the goods to the requester.`,
     ] },
   next: { th: `รายการโอนสถานะ เสร็จสิ้น ขึ้นที่ {{สต๊อกสินค้า › โอนสินค้า}} ผู้เบิกไม่ต้องกดรับ แค่ตรวจของกับสต๊อกคงเหลือ`, en: `A completed transfer appears in {{สต๊อกสินค้า › โอนสินค้า|Stock › Transfers}}. The requester does not press anything to receive; they just check the goods against the stock balance.` },
-  notes: { th: [`ต้องมีสิทธิ์ใน **Zone ที่เบิกจาก** (เช่น คลังสินค้า หรือห้องเย็น)`, `ถ้าของใน Zone ต้นทางไม่พอ ระบบไม่ยอมจ่าย และไม่มีอะไรย้าย`, `การจ่ายของไม่ส่งแจ้งเตือนที่กระดิ่ง บอกผู้เบิกเองเมื่อส่งของ`, `**จ่ายผิด?** เปิดใบเบิกแล้วกด [[ยกเลิกและคืนของ]] ใส่ [[เหตุผล]] แล้วกด [[ยืนยันยกเลิกและคืนของ]] ระบบโอนของที่จ่ายไปทั้งหมดกลับ Zone ที่เบิกจาก และเปลี่ยนใบเป็นยกเลิก ผู้เบิกได้แจ้งเตือน ไม่มีประวัติถูกลบ ถ้า Zone ผู้เบิกใช้ของไปแล้วจนเหลือไม่พอ ให้โอนคืนเท่าที่เหลือที่ {{สต๊อกสินค้า › โอนสินค้า}} แทน`], en: [`You need access to the **source zone** (e.g. Warehouse or Cold room).`, `If the source zone does not have enough, fulfilment is refused and nothing moves.`, `Fulfilment does not send a bell notification; tell the requester when you hand over the goods.`, `**Fulfilled by mistake?** Open the requisition, press [[ยกเลิกและคืนของ|Cancel and return stock]], enter a [[เหตุผล|Reason]] and press [[ยืนยันยกเลิกและคืนของ|Confirm cancel and return]]. Everything handed over moves back to the source zone and the requisition becomes cancelled; the requester gets a notification and no history is deleted. If the requester's zone has already used some, transfer back what is left at {{สต๊อกสินค้า › โอนสินค้า|Stock › Transfers}} instead.`] },
+  notes: { th: [`ต้องมีสิทธิ์ใน **โซนที่เบิกจาก** (เช่น คลังสินค้า หรือห้องเย็น)`, `ถ้าของในโซนต้นทางไม่พอ ระบบไม่ยอมจ่าย และไม่มีอะไรย้าย`, `การจ่ายของไม่ส่งแจ้งเตือนที่กระดิ่ง บอกผู้เบิกเองเมื่อส่งของ`, `**จ่ายผิด?** เปิดใบเบิกแล้วกด [[ยกเลิกและคืนของ]] ใส่ [[เหตุผล]] แล้วกด [[ยืนยันยกเลิกและคืนของ]] ระบบโอนของที่จ่ายไปทั้งหมดกลับโซนที่เบิกจาก และเปลี่ยนใบเป็นยกเลิก ผู้เบิกได้แจ้งเตือน ไม่มีประวัติถูกลบ ถ้าโซนผู้เบิกใช้ของไปแล้วจนเหลือไม่พอ ให้โอนคืนเท่าที่เหลือที่ {{สต๊อกสินค้า › โอนสินค้า}} แทน`], en: [`You need access to the **source zone** (e.g. Warehouse or Cold room).`, `If the source zone does not have enough, fulfilment is refused and nothing moves.`, `Fulfilment does not send a bell notification; tell the requester when you hand over the goods.`, `**Fulfilled by mistake?** Open the requisition, press [[ยกเลิกและคืนของ|Cancel and return stock]], enter a [[เหตุผล|Reason]] and press [[ยืนยันยกเลิกและคืนของ|Confirm cancel and return]]. Everything handed over moves back to the source zone and the requisition becomes cancelled; the requester gets a notification and no history is deleted. If the requester's zone has already used some, transfer back what is left at {{สต๊อกสินค้า › โอนสินค้า|Stock › Transfers}} instead.`] },
   links: ['req-track', 'transfer', 'zonescope'] },
 
 { id: 'waste-approve', tab: 'admin', group: 'approve', roles: ['O','M'], perm: 'waste.approve',
@@ -677,7 +677,7 @@ const FLOWS = [
       `Press [[อนุมัติ|Approve]] on the row and confirm [[อนุมัติ|Approve]]. Stock is cut immediately.`,
       `Or press [[ปฏิเสธ|Reject]], type a [[เหตุผลที่ปฏิเสธ|Rejection reason]] and press [[ยืนยันการปฏิเสธ|Confirm rejection]].`,
     ] },
-  notes: { th: [`ผู้แจ้งได้แจ้งเตือนที่กระดิ่งทั้งสองกรณี`, `ต้องมีสิทธิ์ใน Zone ของรายการนั้น ผู้จัดการสต๊อกไม่มีสิทธิ์อนุมัติของเสียโดยค่าเริ่มต้น`], en: [`The reporter gets a bell notification either way.`, `You need access to that zone. Inventory managers cannot approve waste by default.`] },
+  notes: { th: [`ผู้แจ้งได้แจ้งเตือนที่กระดิ่งทั้งสองกรณี`, `ต้องมีสิทธิ์ในโซนของรายการนั้น ผู้จัดการสต๊อกไม่มีสิทธิ์อนุมัติของเสียโดยค่าเริ่มต้น`], en: [`The reporter gets a bell notification either way.`, `You need access to that zone. Inventory managers cannot approve waste by default.`] },
   links: ['waste'] },
 
 { id: 'count-approve', tab: 'admin', group: 'approve', roles: ['O','M','IM'], perm: 'stockCount.approve',
@@ -688,7 +688,7 @@ const FLOWS = [
   steps: {
     th: [
       `เปิด {{สต๊อกสินค้า › ตรวจนับสต๊อก}} หาแถวสถานะ **รออนุมัติ**`,
-      `ดูจำนวนรายการและ Zone ถ้าส่วนต่างดูผิดปกติ ให้ถามคนนับก่อน`,
+      `ดูจำนวนรายการและโซน ถ้าส่วนต่างดูผิดปกติ ให้ถามคนนับก่อน`,
       `กด [[อนุมัติ]] ท้ายแถว แล้วยืนยัน [[อนุมัติ]]`,
     ],
     en: [
@@ -743,10 +743,10 @@ const FLOWS = [
   title: { th: `ปรับปรุงสต๊อก (แก้ยอดที่บันทึกผิด)`, en: `Adjust stock (fix a wrong balance)` },
   sum: { th: `ประวัติแก้ไม่ได้ ถ้าบันทึกผิดหรือของหาย ให้ปรับยอดพร้อมเหตุผล มีผลทันที และบันทึกว่าใครปรับ`, en: `History cannot be edited. When something was keyed wrong or goes missing, adjust with a reason. It takes effect at once and records who did it.` },
   menu: { th: `{{สต๊อกสินค้า › ปรับปรุงสต๊อก}}`, en: `{{สต๊อกสินค้า › ปรับปรุงสต๊อก|Stock › Adjust stock}}` },
-  chips: { th: [`วัตถุดิบ + Zone`, `จำนวน +/-`, `เหตุผล`, `บันทึก`], en: [`Item + zone`, `Qty +/-`, `Reason`, `Save`] },
+  chips: { th: [`วัตถุดิบ + โซน`, `จำนวน +/-`, `เหตุผล`, `บันทึก`], en: [`Item + zone`, `Qty +/-`, `Reason`, `Save`] },
   steps: {
     th: [
-      `เปิด {{สต๊อกสินค้า › ปรับปรุงสต๊อก}} เลือก [[วัตถุดิบ]] และ Zone`,
+      `เปิด {{สต๊อกสินค้า › ปรับปรุงสต๊อก}} เลือก [[วัตถุดิบ]] และโซน`,
       `ใส่ [[จำนวนที่ปรับ (+/-)]] ค่าบวก = เพิ่ม ค่าลบ = ลด เลือกหน่วยได้`,
       `ใส่ [[เหตุผล]] (บังคับ) และ [[หมายเหตุ]] แล้วกด [[บันทึกการปรับปรุง]]`,
     ],
@@ -789,8 +789,8 @@ const FLOWS = [
   steps: {
     th: [
       `เปิดเมนู {{รายงาน}} แล้วเลือกรายงาน (ดูตารางด้านล่าง)`,
-      `ตั้งตัวกรอง เช่น Zone, หมวดหมู่, Supplier, เจ้าของสินค้า และช่วงวันที่`,
-      `**สต๊อกรายวัน**: ยอดยกมา / รับเข้า / เบิกออก / คงเหลือ ต่อรายการ เลือกได้ไม่เกิน 62 วัน สลับเป็นแสดงแยกรายวันได้ ถ้าเลือกทุก Zone จะไม่นับการโอนระหว่าง Zone`,
+      `ตั้งตัวกรอง เช่น โซน, หมวดหมู่, Supplier, เจ้าของสินค้า และช่วงวันที่`,
+      `**สต๊อกรายวัน**: ยอดยกมา / รับเข้า / เบิกออก / คงเหลือ ต่อรายการ เลือกได้ไม่เกิน 62 วัน สลับเป็นแสดงแยกรายวันได้ ถ้าเลือกทุกโซน จะไม่นับการโอนระหว่างโซน`,
       `**ใบวางบิล Supplier**: เลือก Supplier และช่วงวันที่ ได้รายการรับสินค้าที่ระบุ Supplier พร้อมเลขที่บิลและยอดรวม`,
       `**สินค้าฝากขาย**: แยกตามเจ้าของ ยกมา + รับเข้า − ขายออก − ออกอื่นๆ = คงเหลือ`,
       `กดปุ่มส่งออก: **CSV / PDF** ในหน้ารายการและรายงานเดิม หรือ **Excel** ในสต๊อกรายวัน ใบวางบิล สินค้าฝากขาย ประวัติการแปรรูป และหน้าวัตถุดิบ (ส่งออกตามที่กรองอยู่)`,
@@ -824,7 +824,7 @@ const FLOWS = [
       `Sold: record with {{สต๊อกสินค้า › จ่ายสินค้า|Stock › Stock out}} and reason **ขาย** (sale).`,
       `At settlement, open {{รายงาน › สินค้าฝากขาย|Reports › Consignment}}, choose the [[เจ้าของสินค้า|Owner]] and dates, and read sales (at cost) and what is left.`,
     ] },
-  notes: { th: [`อยากแยก "ไวน์ในห้องสต๊อก" กับ "ในตู้แช่" ให้สร้าง Zone ตู้แช่ไวน์ แล้วใช้โอนสินค้าเมื่อย้ายขวด`], en: [`To separate wine in the store room from the display fridge, create a "wine fridge" zone and transfer bottles into it.`] },
+  notes: { th: [`อยากแยก "ไวน์ในห้องสต๊อก" กับ "ในตู้แช่" ให้สร้างโซน ตู้แช่ไวน์ แล้วใช้โอนสินค้าเมื่อย้ายขวด`], en: [`To separate wine in the store room from the display fridge, create a "wine fridge" zone and transfer bottles into it.`] },
   links: ['stock-out', 'reports'] },
 
 { id: 'audit', tab: 'admin', group: 'reports', roles: ['O','M'], perm: 'audit.read',
@@ -842,14 +842,14 @@ const FLOWS = [
   title: { th: `เริ่มใช้งานครั้งแรก (เช็กลิสต์เจ้าของร้าน)`, en: `First-time setup (owner checklist)` },
   sum: { th: `ทำตามลำดับนี้ก่อนให้พนักงานเริ่มใช้ ข้อ 4 สำคัญที่สุด`, en: `Do these in order before staff start. Step 4 matters most.` },
   menu: { th: `{{ข้อมูลพื้นฐาน}} และ {{จัดการระบบ}}`, en: `{{ข้อมูลพื้นฐาน|Master data}} and {{จัดการระบบ|System}}` },
-  chips: { th: [`Zone`, `หน่วยนับ`, `วัตถุดิบ`, `ยอดยกมา`, `ผู้ใช้`], en: [`Zones`, `Units`, `Ingredients`, `Opening stock`, `Users`] },
+  chips: { th: [`โซน`, `หน่วยนับ`, `วัตถุดิบ`, `ยอดยกมา`, `ผู้ใช้`], en: [`Zones`, `Units`, `Ingredients`, `Opening stock`, `Users`] },
   steps: {
     th: [
-      `**ตรวจ Zone**: มีให้แล้ว 4 โซน คลังสินค้า ครัว หน้าร้าน ห้องเย็น ติ๊กให้ Zone ที่รับของจาก Supplier ตรง (เช่น ห้องเย็น)`,
+      `**ตรวจโซน**: มีให้แล้ว 4 โซน คลังสินค้า ครัว หน้าร้าน ห้องเย็น ติ๊กให้โซนที่รับของจาก Supplier ตรง (เช่น ห้องเย็น)`,
       `**ตรวจหน่วยนับ**: มีหน่วยพื้นฐานให้แล้ว (กิโลกรัม กรัม ลิตร ถุง ลัง ขวด แพ็ค กล่อง ฯลฯ)`,
       `**ตรวจวัตถุดิบ**: มีรายการของร้านให้แล้ว 205 รายการ (รหัสเช่น ALC-001) เพิ่มที่ขาด หรือแก้หน่วยหลักที่ไม่ตรงก่อนเริ่มรับของ`,
-      `**ตั้งยอดยกมา** ให้ตรงของจริง: กรอกในไฟล์ meena-opening-stock.xlsx แล้วนำเข้าจาก Excel หรือนับด้วย ตรวจนับสต๊อก ทีละ Zone แล้วอนุมัติ`,
-      `**สร้างผู้ใช้งาน** กำหนดบทบาทและ Zone ให้แต่ละคน เช่น พนักงานครัวได้ Zone ครัวอย่างเดียว`,
+      `**ตั้งยอดยกมา** ให้ตรงของจริง: กรอกในไฟล์ meena-opening-stock.xlsx แล้วนำเข้าจาก Excel หรือนับด้วย ตรวจนับสต๊อก ทีละโซน แล้วอนุมัติ`,
+      `**สร้างผู้ใช้งาน** กำหนดบทบาทและโซน ให้แต่ละคน เช่น พนักงานครัวได้ โซน ครัวอย่างเดียว`,
     ],
     en: [
       `**Check zones**: four come ready (Warehouse, Kitchen, Front of House, Cold Room). Tick the ones that receive straight from suppliers (e.g. Cold Room).`,
@@ -861,26 +861,26 @@ const FLOWS = [
   links: ['zones', 'units', 'ingredients', 'import', 'users'] },
 
 { id: 'zones', tab: 'admin', group: 'setup', roles: ['O'], perm: 'zones.create · zones.update · zones.disable',
-  title: { th: `จัดการ Zone และการรับของตรง`, en: `Manage zones and direct receiving` },
-  sum: { th: `Zone คือที่เก็บของ ติ๊ก "รับสินค้าจาก Supplier เข้า Zone นี้ได้โดยตรง" เพื่อให้รับสินค้าเข้าได้ และให้ Zone อื่นเบิกจากที่นี่ได้`, en: `A zone is a storage place. Tick "receive from suppliers directly" so it can take stock-in and other zones can requisition from it.` },
-  menu: { th: `{{ข้อมูลพื้นฐาน › Zone}}`, en: `{{ข้อมูลพื้นฐาน › Zone|Master data › Zones}}` },
-  chips: { th: [`เพิ่ม Zone`, `ชื่อ รหัส ประเภท`, `ติ๊กรับของตรง`, `บันทึก`], en: [`Add zone`, `Name, code, type`, `Tick direct receiving`, `Save`] },
+  title: { th: `จัดการโซน และการรับของตรง`, en: `Manage zones and direct receiving` },
+  sum: { th: `โซน คือที่เก็บของ ติ๊ก "รับสินค้าจาก Supplier เข้าโซนนี้ได้โดยตรง" เพื่อให้รับสินค้าเข้าได้ และให้โซนอื่นเบิกจากที่นี่ได้`, en: `A zone is a storage place. Tick "receive from suppliers directly" so it can take stock-in and other zones can requisition from it.` },
+  menu: { th: `{{ข้อมูลพื้นฐาน › โซน}}`, en: `{{ข้อมูลพื้นฐาน › โซน|Master data › Zones}}` },
+  chips: { th: [`เพิ่มโซน`, `ชื่อ รหัส ประเภท`, `ติ๊กรับของตรง`, `บันทึก`], en: [`Add zone`, `Name, code, type`, `Tick direct receiving`, `Save`] },
   steps: {
     th: [
-      `เปิด {{ข้อมูลพื้นฐาน › Zone}} กด [[เพิ่ม Zone]] (หรือ [[แก้ไข]] ท้ายแถว)`,
-      `กรอก [[ชื่อ Zone]] [[รหัส]] (เปลี่ยนภายหลังไม่ได้) เลือก [[ประเภท]]: ครัว / หน้าร้าน / คลังสินค้า / ห้องเย็น / อื่นๆ และ [[คำอธิบาย]]`,
-      `ติ๊ก [[รับสินค้าจาก Supplier เข้า Zone นี้ได้โดยตรง]] ถ้าต้องการ (คลังสินค้าหลักรับได้เสมอ)`,
-      `กด [[บันทึก]] เลิกใช้ Zone กด [[ปิดใช้งาน]] (เปิดกลับด้วย [[เปิดใช้งาน]])`,
-      `อย่าลืมเพิ่ม Zone ใหม่ให้ผู้ใช้ที่ต้องทำงานในนั้น ที่ {{จัดการระบบ › ผู้ใช้งาน}}`,
+      `เปิด {{ข้อมูลพื้นฐาน › โซน}} กด [[เพิ่มโซน]] (หรือ [[แก้ไข]] ท้ายแถว)`,
+      `กรอก [[ชื่อโซน]] [[รหัส]] (เปลี่ยนภายหลังไม่ได้) เลือก [[ประเภท]]: ครัว / หน้าร้าน / คลังสินค้า / ห้องเย็น / อื่นๆ และ [[คำอธิบาย]]`,
+      `ติ๊ก [[รับสินค้าจาก Supplier เข้าโซนนี้ได้โดยตรง]] ถ้าต้องการ (คลังสินค้าหลักรับได้เสมอ)`,
+      `กด [[บันทึก]] เลิกใช้โซน กด [[ปิดใช้งาน]] (เปิดกลับด้วย [[เปิดใช้งาน]])`,
+      `อย่าลืมเพิ่มโซนใหม่ให้ผู้ใช้ที่ต้องทำงานในนั้น ที่ {{จัดการระบบ › ผู้ใช้งาน}}`,
     ],
     en: [
-      `Open {{ข้อมูลพื้นฐาน › Zone|Master data › Zones}} and press [[เพิ่ม Zone|Add zone]] (or [[แก้ไข|Edit]] on a row).`,
-      `Fill [[ชื่อ Zone|Zone name]], [[รหัส|Code]] (cannot change later), [[ประเภท|Type]]: kitchen / front / warehouse / cold room / other, and [[คำอธิบาย|Description]].`,
-      `Tick [[รับสินค้าจาก Supplier เข้า Zone นี้ได้โดยตรง|Receive from suppliers directly]] if needed (the main warehouse always can).`,
+      `Open {{ข้อมูลพื้นฐาน › โซน|Master data › Zones}} and press [[เพิ่มโซน|Add zone]] (or [[แก้ไข|Edit]] on a row).`,
+      `Fill [[ชื่อโซน|Zone name]], [[รหัส|Code]] (cannot change later), [[ประเภท|Type]]: kitchen / front / warehouse / cold room / other, and [[คำอธิบาย|Description]].`,
+      `Tick [[รับสินค้าจาก Supplier เข้าโซนนี้ได้โดยตรง|Receive from suppliers directly]] if needed (the main warehouse always can).`,
       `Press [[บันทึก|Save]]. Retire a zone with [[ปิดใช้งาน|Disable]] (bring it back with [[เปิดใช้งาน|Enable]]).`,
       `Remember to give users the new zone in {{จัดการระบบ › ผู้ใช้งาน|System › Users}}.`,
     ] },
-  notes: { th: [`ผู้จัดการร้านดู Zone ได้อย่างเดียว เจ้าของเท่านั้นที่สร้าง/แก้/ปิดได้โดยค่าเริ่มต้น`], en: [`Store managers can only view zones; by default only the owner can create, edit or disable them.`] },
+  notes: { th: [`ผู้จัดการร้านดูโซน ได้อย่างเดียว เจ้าของเท่านั้นที่สร้าง/แก้/ปิดได้โดยค่าเริ่มต้น`], en: [`Store managers can only view zones; by default only the owner can create, edit or disable them.`] },
   links: ['users', 'zonescope'] },
 
 { id: 'categories', tab: 'admin', group: 'setup', roles: ['O','M'], perm: 'categories.create · categories.update',
@@ -931,7 +931,7 @@ const FLOWS = [
       `Set [[สต๊อกขั้นต่ำ|Minimum stock]] (drives the low-stock warning), [[สต๊อกสูงสุด|Maximum stock]], [[ต้นทุนต่อหน่วยหลัก (บาท)|Cost per base unit]], [[แท็ก (คั่นด้วย ,)|Tags]] and [[เจ้าของสินค้า (กรณีฝากขาย)|Consignment owner]] if any.`,
       `Press [[บันทึก|Save]].`,
     ] },
-  notes: { th: [`ตัวอย่าง: เบียร์ หน่วยหลัก ขวด, 1 ลัง = 12 ขวด → รับ 2 ลัง = +24 ขวด | ไข่ไก่ 1 แผง = 30 ฟอง | แซลม่อน หน่วยหลัก กก. คีย์ 4,900 กรัม = 4.9 กก. (แปลงน้ำหนักให้เอง)`, `ปุ่ม Excel (แก้แล้วนำเข้ากลับได้) ได้ไฟล์หัวคอลัมน์เดียวกับไฟล์นำเข้า`, `**เปลี่ยนหน่วยหลัก** (เช่น เบียร์ ลัง → ขวด): ใน [[แก้ไข]] กด [[เปลี่ยนหน่วยหลัก]] เลือก [[หน่วยหลักใหม่]] ใส่ "1 ลัง = 12 ขวด" (กด [[สลับ]] เพื่อกรอกอีกด้าน) ดูตัวอย่างสต๊อกแต่ละ Zone ต้นทุน ขั้นต่ำ/สูงสุด แล้วกด [[ยืนยันเปลี่ยนหน่วยหลัก]] ระบบแปลงให้ทั้งหมด ต้องปิดหรือยกเลิกใบเบิก ใบสั่งซื้อ ใบตรวจนับ ของเสีย และการโอนที่ค้างของวัตถุดิบนั้นก่อน และถ้ามีสต๊อกต้องมีสิทธิ์ปรับปรุงสต๊อกในทุก Zone ที่มีของ`], en: [`Examples: beer base unit bottle, 1 case = 12 bottles → receiving 2 cases = +24 bottles | eggs 1 tray = 30 | salmon base unit kg, typing 4,900 g = 4.9 kg (weights convert automatically).`, `The Excel (edit and re-import) button gives a file with the same columns as the importer.`, `**Changing the base unit** (e.g. beer case → bottle): in [[แก้ไข|Edit]] press [[เปลี่ยนหน่วยหลัก|Change base unit]], pick the [[หน่วยหลักใหม่|New base unit]], enter "1 case = 12 bottles" ([[สลับ|Swap]] to type it the other way round), check the preview of stock per zone, cost and min/max, then press [[ยืนยันเปลี่ยนหน่วยหลัก|Confirm base unit change]]. Everything is converted for you. Open requisitions, purchase orders, stock counts, waste and transfers for the item must be closed or cancelled first, and with stock on hand you need stock-adjust permission in every zone that holds it.`] },
+  notes: { th: [`ตัวอย่าง: เบียร์ หน่วยหลัก ขวด, 1 ลัง = 12 ขวด → รับ 2 ลัง = +24 ขวด | ไข่ไก่ 1 แผง = 30 ฟอง | แซลม่อน หน่วยหลัก กก. คีย์ 4,900 กรัม = 4.9 กก. (แปลงน้ำหนักให้เอง)`, `ปุ่ม Excel (แก้แล้วนำเข้ากลับได้) ได้ไฟล์หัวคอลัมน์เดียวกับไฟล์นำเข้า`, `**เปลี่ยนหน่วยหลัก** (เช่น เบียร์ ลัง → ขวด): ใน [[แก้ไข]] กด [[เปลี่ยนหน่วยหลัก]] เลือก [[หน่วยหลักใหม่]] ใส่ "1 ลัง = 12 ขวด" (กด [[สลับ]] เพื่อกรอกอีกด้าน) ดูตัวอย่างสต๊อกแต่ละโซน ต้นทุน ขั้นต่ำ/สูงสุด แล้วกด [[ยืนยันเปลี่ยนหน่วยหลัก]] ระบบแปลงให้ทั้งหมด ต้องปิดหรือยกเลิกใบเบิก ใบสั่งซื้อ ใบตรวจนับ ของเสีย และการโอนที่ค้างของวัตถุดิบนั้นก่อน และถ้ามีสต๊อกต้องมีสิทธิ์ปรับปรุงสต๊อกในทุกโซนที่มีของ`], en: [`Examples: beer base unit bottle, 1 case = 12 bottles → receiving 2 cases = +24 bottles | eggs 1 tray = 30 | salmon base unit kg, typing 4,900 g = 4.9 kg (weights convert automatically).`, `The Excel (edit and re-import) button gives a file with the same columns as the importer.`, `**Changing the base unit** (e.g. beer case → bottle): in [[แก้ไข|Edit]] press [[เปลี่ยนหน่วยหลัก|Change base unit]], pick the [[หน่วยหลักใหม่|New base unit]], enter "1 case = 12 bottles" ([[สลับ|Swap]] to type it the other way round), check the preview of stock per zone, cost and min/max, then press [[ยืนยันเปลี่ยนหน่วยหลัก|Confirm base unit change]]. Everything is converted for you. Open requisitions, purchase orders, stock counts, waste and transfers for the item must be closed or cancelled first, and with stock on hand you need stock-adjust permission in every zone that holds it.`] },
   links: ['import', 'units', 'categories'] },
 
 { id: 'import', tab: 'admin', group: 'setup', roles: ['O','M'], perm: 'ingredients.import (+ inventory.adjust for opening stock)',
@@ -955,10 +955,10 @@ const FLOWS = [
       `Read **ผลการนำเข้า** (results). Press [[นำเข้าไฟล์ใหม่|Import another file]] to start again.`,
     ] },
   notes: {
-    th: [`คอลัมน์บังคับ: ชื่อวัตถุดิบ, หมวดหมู่, หน่วยหลัก | ไม่บังคับ: รหัส, หน่วยแพ็ค, จำนวนต่อแพ็ค, สต๊อกขั้นต่ำ, สต๊อกสูงสุด, ต้นทุนต่อหน่วยหลัก, แท็ก, เจ้าของสินค้าฝากขาย, รายละเอียด, Zone ยอดยกมา, ยอดยกมา`,
+    th: [`คอลัมน์บังคับ: ชื่อวัตถุดิบ, หมวดหมู่, หน่วยหลัก | ไม่บังคับ: รหัส, หน่วยแพ็ค, จำนวนต่อแพ็ค, สต๊อกขั้นต่ำ, สต๊อกสูงสุด, ต้นทุนต่อหน่วยหลัก, แท็ก, เจ้าของสินค้าฝากขาย, รายละเอียด, โซน ยอดยกมา, ยอดยกมา`,
          `ใส่รหัสที่มีอยู่ = อัปเดต ไม่ใส่รหัส = จับคู่ด้วยชื่อ นำเข้าไฟล์เดิมซ้ำได้ไม่สร้างซ้ำ หมวดหมู่/หน่วยที่ยังไม่มีจะสร้างให้ถ้าคุณมีสิทธิ์สร้าง`,
-         `**ยอดยกมาแทนที่ยอดเดิมของ Zone นั้น ไม่ได้บวกเพิ่ม** ถ้าจะแก้แค่ข้อมูลอื่น ให้ลบค่าในคอลัมน์ยอดยกมาออกก่อน`,
-         `ใส่ยอดยกมาได้ต้องมีสิทธิ์ปรับปรุงสต๊อกและสิทธิ์ใน Zone นั้น เปลี่ยนหน่วยหลักของรายการเดิมผ่านการนำเข้าไม่ได้`],
+         `**ยอดยกมาแทนที่ยอดเดิมของโซนนั้น ไม่ได้บวกเพิ่ม** ถ้าจะแก้แค่ข้อมูลอื่น ให้ลบค่าในคอลัมน์ยอดยกมาออกก่อน`,
+         `ใส่ยอดยกมาได้ต้องมีสิทธิ์ปรับปรุงสต๊อกและสิทธิ์ในโซนนั้น เปลี่ยนหน่วยหลักของรายการเดิมผ่านการนำเข้าไม่ได้`],
     en: [`Required columns: ชื่อวัตถุดิบ (name), หมวดหมู่ (category), หน่วยหลัก (base unit). Optional: รหัส, หน่วยแพ็ค, จำนวนต่อแพ็ค, สต๊อกขั้นต่ำ, สต๊อกสูงสุด, ต้นทุนต่อหน่วยหลัก, แท็ก, เจ้าของสินค้าฝากขาย, รายละเอียด, Zone ยอดยกมา, ยอดยกมา. Keep the Thai headers.`,
          `An existing code updates that item; no code matches by name. Re-importing the same file never duplicates. Missing categories/units are created if you may create them.`,
          `**Opening stock replaces the zone's current balance; it is not added.** To change other fields only, clear the opening-stock column first.`,
@@ -985,22 +985,22 @@ const FLOWS = [
 
 { id: 'users', tab: 'admin', group: 'access', roles: ['O'], perm: 'users.create · users.update · users.disable',
   title: { th: `เพิ่มผู้ใช้ รีเซ็ตรหัสผ่าน ปิดใช้งาน`, en: `Add users, reset passwords, disable` },
-  sum: { th: `แต่ละคนมี **บทบาท** (ทำอะไรได้) และ **Zone ที่เข้าถึงได้** (ทำที่ไหน)`, en: `Each person has a **role** (what they can do) and **zones** (where they can do it).` },
+  sum: { th: `แต่ละคนมี **บทบาท** (ทำอะไรได้) และ **โซนที่เข้าถึงได้** (ทำที่ไหน)`, en: `Each person has a **role** (what they can do) and **zones** (where they can do it).` },
   menu: { th: `{{จัดการระบบ › ผู้ใช้งาน}}`, en: `{{จัดการระบบ › ผู้ใช้งาน|System › Users}}` },
-  chips: { th: [`เพิ่มผู้ใช้งาน`, `บทบาท + Zone`, `แจ้งรหัสเริ่มต้น`, `ผู้ใช้ตั้งรหัสใหม่`], en: [`Add user`, `Role + zones`, `Share starting password`, `User sets own`] },
+  chips: { th: [`เพิ่มผู้ใช้งาน`, `บทบาท + โซน`, `แจ้งรหัสเริ่มต้น`, `ผู้ใช้ตั้งรหัสใหม่`], en: [`Add user`, `Role + zones`, `Share starting password`, `User sets own`] },
   steps: {
     th: [
       `เปิด {{จัดการระบบ › ผู้ใช้งาน}} กด [[เพิ่มผู้ใช้งาน]]`,
       `กรอก [[ชื่อผู้ใช้งาน]] (อย่างน้อย 3 ตัว เปลี่ยนภายหลังไม่ได้) [[อีเมล]] [[ชื่อ-นามสกุล]] และเลือก [[บทบาท]]`,
-      `ติ๊ก [[Zone ที่เข้าถึงได้]] ให้ตรงกับงาน (บทบาทที่ "เข้าถึงได้ทุก Zone" ไม่ต้องติ๊ก)`,
+      `ติ๊ก [[โซนที่เข้าถึงได้]] ให้ตรงกับงาน (บทบาทที่ "เข้าถึงได้ทุกโซน" ไม่ต้องติ๊ก)`,
       `หน้าต่างจะแสดง **รหัสผ่านเริ่มต้น** จดไว้แจ้งผู้ใช้ แล้วกด [[บันทึก]] ผู้ใช้ต้องตั้งรหัสใหม่ตอนเข้าครั้งแรก`,
       `ลืมรหัส: กด [[รีเซ็ตรหัสผ่าน]] ใส่ [[รหัสผ่านใหม่]] อย่างน้อย 8 ตัว แล้วกด [[บันทึกรหัสผ่านใหม่]] ผู้ใช้ต้องเปลี่ยนอีกครั้งตอนเข้าระบบ`,
-      `เปลี่ยนบทบาทหรือ Zone กด [[แก้ไข]] พนักงานลาออกกด [[ปิดใช้งาน]] (เข้าระบบไม่ได้ ประวัติยังอยู่)`,
+      `เปลี่ยนบทบาทหรือโซน กด [[แก้ไข]] พนักงานลาออกกด [[ปิดใช้งาน]] (เข้าระบบไม่ได้ ประวัติยังอยู่)`,
     ],
     en: [
       `Open {{จัดการระบบ › ผู้ใช้งาน|System › Users}} and press [[เพิ่มผู้ใช้งาน|Add user]].`,
       `Fill [[ชื่อผู้ใช้งาน|Username]] (3+ characters, fixed later), [[อีเมล|Email]], [[ชื่อ-นามสกุล|Full name]] and choose a [[บทบาท|Role]].`,
-      `Tick the [[Zone ที่เข้าถึงได้|Accessible zones]] for their job (not needed for an all-zones role).`,
+      `Tick the [[โซนที่เข้าถึงได้|Accessible zones]] for their job (not needed for an all-zones role).`,
       `The window shows the **starting password**; note it for the user and press [[บันทึก|Save]]. They must set a new one on first login.`,
       `Forgotten password: press [[รีเซ็ตรหัสผ่าน|Reset password]], enter a [[รหัสผ่านใหม่|New password]] of 8+ characters and press [[บันทึกรหัสผ่านใหม่|Save new password]]. They must change it again at login.`,
       `To change role or zones press [[แก้ไข|Edit]]. When someone leaves press [[ปิดใช้งาน|Disable]]: they cannot log in, and their history stays.`,
@@ -1012,19 +1012,19 @@ const FLOWS = [
   title: { th: `บทบาทและสิทธิ์การใช้งาน`, en: `Roles and permissions` },
   sum: { th: `บทบาทคือชุดสิทธิ์ ปรับได้โดยไม่ต้องแก้โค้ด ดูค่าเริ่มต้นในตารางสิทธิ์ด้านล่าง`, en: `A role is a set of permissions, changeable without code. Defaults are in the permission table below.` },
   menu: { th: `{{จัดการระบบ › บทบาท}}`, en: `{{จัดการระบบ › บทบาท|System › Roles}}` },
-  chips: { th: [`เพิ่ม/แก้ไขบทบาท`, `ติ๊กสิทธิ์`, `ทุก Zone?`, `บันทึก`], en: [`Add / edit role`, `Tick permissions`, `All zones?`, `Save`] },
+  chips: { th: [`เพิ่ม/แก้ไขบทบาท`, `ติ๊กสิทธิ์`, `ทุกโซน?`, `บันทึก`], en: [`Add / edit role`, `Tick permissions`, `All zones?`, `Save`] },
   steps: {
     th: [
       `เปิด {{จัดการระบบ › บทบาท}} กด [[เพิ่มบทบาท]] หรือ [[แก้ไข]]`,
       `กรอก [[ชื่อบทบาท]] และ [[คำอธิบาย]]`,
-      `ติ๊ก [[เข้าถึงได้ทุก Zone (สำหรับ Owner)]] เฉพาะบทบาทที่ต้องเห็นทุก Zone`,
+      `ติ๊ก [[เข้าถึงได้ทุกโซน (สำหรับเจ้าของร้าน)]] เฉพาะบทบาทที่ต้องเห็นทุกโซน`,
       `ในส่วน [[สิทธิ์การใช้งาน]] ติ๊กสิทธิ์ที่ต้องการ (เช่น inventory.create = รับ/จ่ายสินค้า) แล้วกด [[บันทึก]]`,
       `ผู้ใช้ที่ได้บทบาทนั้นควรรีเฟรชหน้าหรือเข้าระบบใหม่ เพื่อให้เมนูอัปเดต`,
     ],
     en: [
       `Open {{จัดการระบบ › บทบาท|System › Roles}} and press [[เพิ่มบทบาท|Add role]] or [[แก้ไข|Edit]].`,
       `Fill [[ชื่อบทบาท|Role name]] and [[คำอธิบาย|Description]].`,
-      `Tick [[เข้าถึงได้ทุก Zone (สำหรับ Owner)|Access all zones]] only for roles that must see every zone.`,
+      `Tick [[เข้าถึงได้ทุกโซน (สำหรับเจ้าของร้าน)|Access all zones]] only for roles that must see every zone.`,
       `Under [[สิทธิ์การใช้งาน|Permissions]] tick what the role may do (e.g. inventory.create = stock in/out), then press [[บันทึก|Save]].`,
       `People with that role should refresh or log in again so their menu updates.`,
     ] },
@@ -1032,17 +1032,17 @@ const FLOWS = [
   links: ['users', 'zonescope'] },
 
 { id: 'zonescope', tab: 'admin', group: 'access', roles: ['O','M'], perm: '',
-  title: { th: `สิทธิ์ + Zone ทำงานคู่กันอย่างไร`, en: `How permissions and zones work together` },
-  sum: { th: `ทำได้ต่อเมื่อ **มีสิทธิ์** และ **เข้าถึง Zone ที่เกี่ยวข้อง** ทั้งสองอย่าง ถ้าขึ้นว่า "ไม่มีสิทธิ์เข้าถึง Zone นี้" ให้เพิ่ม Zone ให้ผู้ใช้`, en: `An action works only when the person **has the permission** and **can access the zone involved**. "No access to this zone" means add the zone to that user.` },
+  title: { th: `สิทธิ์ + โซน ทำงานคู่กันอย่างไร`, en: `How permissions and zones work together` },
+  sum: { th: `ทำได้ต่อเมื่อ **มีสิทธิ์** และ **เข้าถึงโซนที่เกี่ยวข้อง** ทั้งสองอย่าง ถ้าขึ้นว่า "ไม่มีสิทธิ์เข้าถึงโซนนี้" ให้เพิ่มโซน ให้ผู้ใช้`, en: `An action works only when the person **has the permission** and **can access the zone involved**. "No access to this zone" means add the zone to that user.` },
   menu: { th: `{{จัดการระบบ › ผู้ใช้งาน}}`, en: `{{จัดการระบบ › ผู้ใช้งาน|System › Users}}` },
-  chips: { th: [`สิทธิ์ = ทำอะไร`, `Zone = ทำที่ไหน`, `ต้องผ่านทั้งคู่`], en: [`Permission = what`, `Zone = where`, `Both must pass`] },
+  chips: { th: [`สิทธิ์ = ทำอะไร`, `โซน = ทำที่ไหน`, `ต้องผ่านทั้งคู่`], en: [`Permission = what`, `Zone = where`, `Both must pass`] },
   steps: {
     th: [
-      `**สร้างใบเบิก**: ต้องเข้าถึง Zone ผู้เบิก (เช่น ครัว)`,
-      `**อนุมัติ / ปฏิเสธ / ยกเลิกใบเบิก**: ต้องเข้าถึง Zone ผู้เบิก ผู้จัดการที่ดูแลทั้งครัวและหน้าร้านจึงต้องได้ทั้งสอง Zone`,
-      `**จ่ายสินค้าตามใบเบิก** และ **โอนสินค้า**: ต้องเข้าถึง Zone ต้นทาง (คลังสินค้า / ห้องเย็น)`,
-      `**รับ / จ่าย / ปรับ / ตรวจนับ / ของเสีย / แปรรูป / รับของตามใบสั่งซื้อ**: ต้องเข้าถึง Zone ที่บันทึก`,
-      `บทบาทที่ติ๊ก "เข้าถึงได้ทุก Zone" (เจ้าของ) ผ่านทุก Zone อัตโนมัติ`,
+      `**สร้างใบเบิก**: ต้องเข้าถึงโซนผู้เบิก (เช่น ครัว)`,
+      `**อนุมัติ / ปฏิเสธ / ยกเลิกใบเบิก**: ต้องเข้าถึงโซนผู้เบิก ผู้จัดการที่ดูแลทั้งครัวและหน้าร้านจึงต้องได้ทั้งสองโซน`,
+      `**จ่ายสินค้าตามใบเบิก** และ **โอนสินค้า**: ต้องเข้าถึงโซนต้นทาง (คลังสินค้า / ห้องเย็น)`,
+      `**รับ / จ่าย / ปรับ / ตรวจนับ / ของเสีย / แปรรูป / รับของตามใบสั่งซื้อ**: ต้องเข้าถึงโซนที่บันทึก`,
+      `บทบาทที่ติ๊ก "เข้าถึงได้ทุกโซน" (เจ้าของ) ผ่านทุกโซน อัตโนมัติ`,
     ],
     en: [
       `**Create a requisition**: needs the requesting zone (e.g. Kitchen).`,
@@ -1075,7 +1075,7 @@ const MATRIX = [
   { th: `ภาพรวม / รายงาน`, en: `Dashboard / reports`, r: ['O','M','V'] },
   { th: `ประวัติการใช้งาน`, en: `Audit log`, r: ['O','M'] },
   { th: `วัตถุดิบ หมวดหมู่ หน่วย Supplier (แก้ไข) + นำเข้า Excel`, en: `Edit ingredients, categories, units, suppliers + Excel import`, r: ['O','M'] },
-  { th: `Zone (สร้าง/แก้/ปิด)`, en: `Zones (create/edit/disable)`, r: ['O'] },
+  { th: `โซน (สร้าง/แก้/ปิด)`, en: `Zones (create/edit/disable)`, r: ['O'] },
   { th: `ผู้ใช้งาน และ บทบาท`, en: `Users and roles`, r: ['O'] },
 ];
 const WHEN = [
@@ -1092,22 +1092,22 @@ const WHEN = [
 const REPORTS = [
   { th: [`สต๊อกรายวัน`, `ยกมา / รับเข้า / เบิกออก / คงเหลือ ต่อรายการ แบบชีตเดิม`], en: [`Daily ledger`, `Opening / in / out / closing per item, like the old sheet`] },
   { th: [`รายงานสต๊อก`, `ยอดและมูลค่าสต๊อก`], en: [`Inventory report`, `Quantities and stock value`] },
-  { th: [`รายงานตาม Zone`, `เปรียบเทียบแต่ละ Zone`], en: [`Zone report`, `Zone by zone`] },
-  { th: [`รายงานใบเบิกสินค้า`, `การเบิกตาม Zone และช่วงเวลา`], en: [`Requisition report`, `Requisitions by zone and period`] },
+  { th: [`รายงานตามโซน`, `เปรียบเทียบแต่ละโซน`], en: [`Zone report`, `Zone by zone`] },
+  { th: [`รายงานใบเบิกสินค้า`, `การเบิกตามโซน และช่วงเวลา`], en: [`Requisition report`, `Requisitions by zone and period`] },
   { th: [`รายงานจัดซื้อ`, `ยอดซื้อตาม Supplier`], en: [`Purchase report`, `Spend by supplier`] },
   { th: [`ใบวางบิล Supplier`, `รายการรับสินค้าที่ระบุ Supplier พร้อมเลขที่บิล`], en: [`Supplier statement`, `Stock-ins tagged with the supplier, with invoice numbers`] },
   { th: [`สินค้าฝากขาย`, `สรุปต่อเจ้าของสินค้า`], en: [`Consignment`, `Summary per owner`] },
-  { th: [`รายงานของเสีย`, `ของเสียตามสาเหตุและ Zone`], en: [`Waste report`, `Waste by cause and zone`] },
+  { th: [`รายงานของเสีย`, `ของเสียตามสาเหตุและโซน`], en: [`Waste report`, `Waste by cause and zone`] },
   { th: [`รายงานต้นทุน`, `ต้นทุนที่ใช้ไป`], en: [`Cost report`, `Cost consumed`] },
   { th: [`รายงานเปรียบเทียบ`, `วันนี้ vs เมื่อวาน, เดือนนี้ vs เดือนก่อน ฯลฯ`], en: [`Comparison report`, `Today vs yesterday, this month vs last, etc.`] },
 ];
 const FAQ = [
   { q: { th: `คีย์หน่วยแล้วขึ้นว่าแปลงหน่วยไม่ได้`, en: `"Cannot convert unit" when I pick a unit` }, a: { th: `วัตถุดิบนั้นยังไม่มีหน่วยแพ็คนี้ ให้ผู้ดูแลเพิ่มที่หน้าวัตถุดิบ`, en: `The item has no such pack unit yet. An admin adds it on the ingredient.` } },
-  { q: { th: `รับสินค้าเข้าครัวไม่ได้`, en: `I cannot receive into the kitchen` }, a: { th: `ครัวไม่ได้เปิดรับของตรง รับเข้าคลังหรือห้องเย็นแล้วเบิก/โอนไป หรือให้เจ้าของเปิดรับที่หน้า Zone`, en: `The kitchen is not a receiving zone. Receive into the warehouse or cold room and requisition/transfer, or have the owner enable receiving on the zone.` } },
+  { q: { th: `รับสินค้าเข้าครัวไม่ได้`, en: `I cannot receive into the kitchen` }, a: { th: `ครัวไม่ได้เปิดรับของตรง รับเข้าคลังหรือห้องเย็นแล้วเบิก/โอนไป หรือให้เจ้าของเปิดรับที่หน้า โซน`, en: `The kitchen is not a receiving zone. Receive into the warehouse or cold room and requisition/transfer, or have the owner enable receiving on the zone.` } },
   { q: { th: `บันทึกผิดไปแล้ว`, en: `I saved something wrong` }, a: { th: `ประวัติแก้ไม่ได้ ให้ผู้ดูแลใช้ ปรับปรุงสต๊อก ปรับยอดกลับพร้อมเหตุผล`, en: `History cannot be edited. An admin uses Adjust stock to correct it with a reason.` } },
   { q: { th: `กดอนุมัติใบเบิกแล้ว แต่ของยังไม่เข้าครัว`, en: `I approved the requisition but the kitchen has nothing` }, a: { th: `ถูกต้อง การอนุมัติยังไม่ย้ายของ ต้องมีคนกด จ่ายสินค้า ในใบเบิกนั้นก่อน`, en: `That is expected. Approval moves nothing; someone must press Fulfil on that requisition.` } },
-  { q: { th: `จ่ายของไม่ได้ ขึ้นว่าสต๊อกไม่พอ`, en: `Fulfil or stock out says not enough stock` }, a: { th: `ยอดใน Zone ที่เลือกน้อยกว่าที่จะจ่าย ตรวจว่าเลือก Zone ถูก หรือโอนของเข้า Zone นั้นก่อน`, en: `The chosen zone has less than you are sending. Check the zone, or transfer stock in first.` } },
-  { q: { th: `ขึ้นว่า "คุณไม่มีสิทธิ์เข้าถึง Zone นี้"`, en: `"You do not have access to this zone"` }, a: { th: `ผู้ใช้มีสิทธิ์ทำงานนั้น แต่ไม่ได้รับ Zone ที่เกี่ยวข้อง ให้เจ้าของเพิ่ม Zone ที่หน้าผู้ใช้งาน`, en: `The user has the permission but not that zone. The owner adds the zone on the Users page.` } },
+  { q: { th: `จ่ายของไม่ได้ ขึ้นว่าสต๊อกไม่พอ`, en: `Fulfil or stock out says not enough stock` }, a: { th: `ยอดในโซนที่เลือกน้อยกว่าที่จะจ่าย ตรวจว่าเลือกโซน ถูก หรือโอนของเข้าโซนนั้นก่อน`, en: `The chosen zone has less than you are sending. Check the zone, or transfer stock in first.` } },
+  { q: { th: `ขึ้นว่า "คุณไม่มีสิทธิ์เข้าถึงโซนนี้"`, en: `"You do not have access to this zone"` }, a: { th: `ผู้ใช้มีสิทธิ์ทำงานนั้น แต่ไม่ได้รับโซนที่เกี่ยวข้อง ให้เจ้าของเพิ่มโซนที่หน้าผู้ใช้งาน`, en: `The user has the permission but not that zone. The owner adds the zone on the Users page.` } },
   { q: { th: `ไม่เห็นเมนูที่คนอื่นเห็น`, en: `I do not see a menu others see` }, a: { th: `บทบาทของคุณไม่มีสิทธิ์นั้น ให้เจ้าของเพิ่มสิทธิ์หรือเปลี่ยนบทบาท แล้วรีเฟรชหน้า`, en: `Your role lacks that permission. The owner can add it or change your role; then refresh.` } },
   { q: { th: `ยอดในสต๊อกรายวันไม่ตรงกับสต๊อกคงเหลือ`, en: `Daily ledger differs from Stock balance` }, a: { th: `รายงานแสดงยอด ณ สิ้นวันสุดท้ายของช่วงที่เลือก เลือกช่วงที่จบวันนี้จะตรงกัน`, en: `The report shows the balance at the end of the last selected day. A range ending today matches.` } },
   { q: { th: `ลบ Supplier ไม่ได้`, en: `I cannot delete a supplier` }, a: { th: `มีใบสั่งซื้อหรือการรับสินค้าอ้างอิงอยู่ ให้เปลี่ยนสถานะเป็นปิดใช้งานแทน`, en: `A PO or stock-in references it. Set it to inactive instead.` } },
@@ -1183,7 +1183,7 @@ function handoffHTML(here) {
     { id: 'req-create', n: 1, th: [`ผู้เบิกสร้างใบเบิก`, `พนักงานครัว / หน้าร้าน`], en: [`Requester creates`, `Kitchen / front staff`], tab: 'user' },
     { id: 'req-approve', n: 2, th: [`ผู้อนุมัติกดอนุมัติ`, `ผู้จัดการร้าน / เจ้าของ`], en: [`Approver approves`, `Store manager / owner`], tab: 'admin' },
     { id: 'req-fulfil', n: 3, th: [`ผู้จ่ายกดจ่ายสินค้า → ระบบโอนให้`, `ผู้จัดการสต๊อก / ผู้จัดการร้าน`], en: [`Fulfiller fulfils → auto transfer`, `Inventory / store manager`], tab: 'admin' },
-    { id: 'req-track', n: 4, th: [`ของเข้า Zone ผู้เบิก`, `ผู้เบิกตรวจของกับสต๊อก`], en: [`Items land in requester zone`, `Requester checks the goods`], tab: 'user' },
+    { id: 'req-track', n: 4, th: [`ของเข้าโซนผู้เบิก`, `ผู้เบิกตรวจของกับสต๊อก`], en: [`Items land in requester zone`, `Requester checks the goods`], tab: 'user' },
   ];
   return `<div class="handoff" role="list">` + lanes.map(l => `
     <button class="lane${l.n === here ? ' here' : ''}" role="listitem" data-go="${l.id}">
@@ -1235,7 +1235,7 @@ function refHTML() {
       <div class="ref" id="ref-when"><h3>${th ? 'สต๊อกเปลี่ยนเมื่อไร' : 'When does stock change?'}</h3>
         <div class="tbl"><table><thead><tr><th>${th?'งาน':'Task'}</th><th>${th?'สต๊อกเปลี่ยนตอน':'Stock changes'}</th></tr></thead><tbody>${when}</tbody></table></div></div>
       <div class="ref" id="ref-roles"><h3>${th ? 'ตารางสิทธิ์ของบทบาทเริ่มต้น' : 'Default role permissions'}</h3>
-        <p style="margin:0;color:var(--muted);font-size:14px">${th ? 'ค่าเริ่มต้นจากระบบ เจ้าของปรับได้ที่ จัดการระบบ › บทบาท ทุกบทบาทต้องได้รับ Zone ที่เกี่ยวข้องด้วย (ยกเว้นเจ้าของที่เข้าถึงทุก Zone)' : 'System defaults; the owner can change them in จัดการระบบ › บทบาท (Roles). Every role also needs the relevant zones, except the owner who has all zones.'}</p>
+        <p style="margin:0;color:var(--muted);font-size:14px">${th ? 'ค่าเริ่มต้นจากระบบ เจ้าของปรับได้ที่ จัดการระบบ › บทบาท ทุกบทบาทต้องได้รับโซนที่เกี่ยวข้องด้วย (ยกเว้นเจ้าของที่เข้าถึงทุกโซน)' : 'System defaults; the owner can change them in จัดการระบบ › บทบาท (Roles). Every role also needs the relevant zones, except the owner who has all zones.'}</p>
         <div class="tbl"><table><thead><tr><th>${th?'งาน':'Task'}</th>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>
       <div class="ref" id="ref-reports"><h3>${th ? 'รายงานทั้ง 10 รายการ' : 'All 10 reports'}</h3>
         <div class="tbl"><table><thead><tr><th>${th?'รายงาน':'Report'}</th><th>${th?'ใช้ดูอะไร':'Shows'}</th></tr></thead><tbody>${reps}</tbody></table></div></div>
@@ -1257,7 +1257,7 @@ function render() {
       html += `<h1 class="printtab${i === 0 ? ' first' : ''}">${esc(t === 'user' ? (S.lang==='th'?'ผู้ใช้งาน / User':'User · ผู้ใช้งาน') : (S.lang==='th'?'ผู้ดูแล / Admin':'Admin · ผู้ดูแล'))}</h1><p class="gdesc">${esc(L(t === 'user' ? T.userTabSub : T.adminTabSub))}</p>`;
       GROUPS[t].forEach(g => {
         const list = FLOWS.filter(f => f.tab === t && f.group === g.id);
-        html += `<section class="group"><h2>${esc(S.lang === 'th' ? g.th : g.en)}</h2><p class="gdesc">${esc(S.lang === 'th' ? g.dth : g.den)}</p><div class="cards">${list.map(flowHTML).join('')}</div></section>`;
+        html += `<section class="group"><h2>${esc(S.lang === 'th' ? g.th: g.en)}</h2><p class="gdesc">${esc(S.lang === 'th' ? g.dth: g.den)}</p><div class="cards">${list.map(flowHTML).join('')}</div></section>`;
       });
     });
     content.innerHTML = html + `<h1 class="printtab">${esc(L(T.refTitle))}</h1>` + refHTML().replace(/<details>/g, '<details open>');
@@ -1279,8 +1279,8 @@ function render() {
     GROUPS[S.tab].forEach(g => {
       const list = FLOWS.filter(f => f.tab === S.tab && f.group === g.id && visible(f));
       if (!list.length) return;
-      html += `<section class="group" id="g-${g.id}"><h2>${esc(S.lang === 'th' ? g.th : g.en)}</h2><p class="gdesc">${esc(S.lang === 'th' ? g.dth : g.den)}</p><div class="cards">${list.map(flowHTML).join('')}</div></section>`;
-      tocHtml += `<h4>${esc(S.lang === 'th' ? g.th : g.en)}</h4>` + list.map(f => `<a href="#${f.id}" data-go="${f.id}">${esc(L(f.title))}</a>`).join('');
+      html += `<section class="group" id="g-${g.id}"><h2>${esc(S.lang === 'th' ? g.th: g.en)}</h2><p class="gdesc">${esc(S.lang === 'th' ? g.dth: g.den)}</p><div class="cards">${list.map(flowHTML).join('')}</div></section>`;
+      tocHtml += `<h4>${esc(S.lang === 'th' ? g.th: g.en)}</h4>` + list.map(f => `<a href="#${f.id}" data-go="${f.id}">${esc(L(f.title))}</a>`).join('');
     });
     if (!html) html = `<div class="empty">${esc(L(T.none))}</div>`;
   }

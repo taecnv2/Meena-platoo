@@ -21,6 +21,7 @@ import type { LedgerRow } from '@/types/entities'
 import { LedgerDailyTable } from './components/LedgerDailyTable'
 import { countDays, formatDayShort, MAX_LEDGER_DAYS } from './components/ledgerDays'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
+import { PageHeader } from '@/components/PageHeader'
 
 type ViewMode = 'summary' | 'daily'
 
@@ -76,7 +77,7 @@ export function LedgerReportPage() {
     return all.filter((row) => row.name.toLowerCase().includes(term) || row.code.toLowerCase().includes(term))
   }, [report, search])
 
-  const zoneLabel = zoneId ? ((zones ?? []).find((zone) => zone._id === zoneId)?.name ?? '') : 'ทุก Zone'
+  const zoneLabel = zoneId ? ((zones ?? []).find((zone) => zone._id === zoneId)?.name ?? '') : 'ทุกโซน'
 
   const summaryColumns: Array<DataTableColumn<LedgerRow>> = [
     { key: 'code', header: 'รหัส', render: (row) => row.code },
@@ -130,22 +131,19 @@ export function LedgerReportPage() {
     view === 'daily'
       ? [...baseExportColumns, ...dailyExportColumns, ...totalExportColumns]
       : [...baseExportColumns, ...totalExportColumns]
-  const exportFileName = `สต๊อกรายวัน_${zoneLabel || 'Zone'}_${dateRange.dateFrom ?? ''}_${dateRange.dateTo ?? ''}${view === 'daily' ? '_แยกรายวัน' : ''}`
+  const exportFileName = `สต๊อกรายวัน_${zoneLabel || 'โซน'}_${dateRange.dateFrom ?? ''}_${dateRange.dateTo ?? ''}${view === 'daily' ? '_แยกรายวัน' : ''}`
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">สต๊อกรายวัน</h1>
-        <p className="text-sm text-text-secondary">ยอดยกมา / รับเข้า / เบิกออก / คงเหลือ ของแต่ละวัตถุดิบ เหมือนชีตสต๊อกเดิม (หน่วยหลักของวัตถุดิบ)</p>
-      </div>
+      <PageHeader title="สต๊อกรายวัน" description="ยอดยกมา / รับเข้า / เบิกออก / คงเหลือ ของแต่ละวัตถุดิบ เหมือนชีตสต๊อกเดิม (หน่วยหลักของวัตถุดิบ)" />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:w-[28rem]">
           <Select
             id="ledger-zone"
-            label="Zone"
-            placeholder="ทุก Zone"
+            label="โซน"
+            placeholder="ทุกโซน"
             options={(zones ?? []).map((zone) => ({ value: zone._id, label: zone.name }))}
             value={zoneId}
             onChange={(event) => setZoneId(event.target.value)}
@@ -195,7 +193,7 @@ export function LedgerReportPage() {
                 aria-pressed={view === option.value}
                 onClick={() => setView(option.value)}
                 className={cn(
-                  'h-9 rounded-md px-3 text-sm font-medium transition-colors',
+                  'h-10 rounded-lg px-3 text-sm font-medium transition-colors',
                   view === option.value ? 'bg-primary text-white' : 'text-text-secondary hover:bg-slate-100',
                 )}
               >
@@ -224,7 +222,7 @@ export function LedgerReportPage() {
         rows.length === 0 ? (
           <EmptyState
             title={search ? 'ไม่พบวัตถุดิบที่ค้นหา' : 'ไม่มีสต๊อกหรือความเคลื่อนไหวในช่วงนี้'}
-            description={search ? 'ลองค้นหาด้วยคำอื่น' : 'ลองเปลี่ยนช่วงวันที่ Zone หรือหมวดหมู่'}
+            description={search ? 'ลองค้นหาด้วยคำอื่น' : 'ลองเปลี่ยนช่วงวันที่โซน หรือหมวดหมู่'}
           />
         ) : (
           <div className="flex flex-col gap-2">
@@ -246,7 +244,7 @@ export function LedgerReportPage() {
             <p>รับเข้า = รับสินค้า + โอนเข้า + ปรับเพิ่ม + ได้จากการแปรรูป · เบิกออก = จ่ายออก + โอนออก + ปรับลด + ของเสีย + ใช้แปรรูป + ตัดอัตโนมัติ</p>
           ) : (
             <p>
-              เมื่อเลือก "ทุก Zone" จะไม่นับการโอนระหว่าง Zone (เพราะโอนออกจาก Zone หนึ่งและรับเข้าอีก Zone หักล้างกันพอดี)
+              เมื่อเลือก "ทุกโซน" จะไม่นับการโอนระหว่างโซน (เพราะโอนออกจากโซนหนึ่งและรับเข้าอีกโซน หักล้างกันพอดี)
             </p>
           )}
           <p>แสดงเฉพาะวัตถุดิบที่มีสต๊อก หรือมีการเคลื่อนไหวในช่วงวันที่ที่เลือก</p>

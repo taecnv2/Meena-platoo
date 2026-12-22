@@ -107,7 +107,7 @@ export function ImportResultView({ result }: ImportResultViewProps) {
       <label className="flex w-fit items-center gap-2 text-sm font-medium text-text-primary">
         <input
           type="checkbox"
-          className="size-4 rounded border-border accent-primary"
+          className="size-5 rounded border-border accent-primary"
           checked={showErrorsOnly}
           onChange={(event) => setShowErrorsOnly(event.target.checked)}
         />

@@ -48,7 +48,7 @@ export class ZonesController {
       rows,
       ZONE_EXPORT_COLUMNS,
       {
-        title: 'รายชื่อ Zone',
+        title: 'รายชื่อโซน',
         generatedAt: new Date(),
         generatedBy: user.username,
       },

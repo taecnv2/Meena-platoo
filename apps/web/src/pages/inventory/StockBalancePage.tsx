@@ -15,6 +15,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { formatQuantity } from '@/utils/format'
 import { formatPackBreakdown } from '@/utils/units'
 import type { ZoneStock } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function StockBalancePage() {
   const canExport = usePermission(PERMISSIONS.INVENTORY_EXPORT)
@@ -25,7 +26,7 @@ export function StockBalancePage() {
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: balances, isLoading } = useQuery({
+  const { data: balances, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['inventory', 'balances', zoneFilter],
     queryFn: () => inventoryApi.balances(zoneFilter ? { zoneId: zoneFilter } : undefined),
   })
@@ -60,7 +61,7 @@ export function StockBalancePage() {
 
   const columns: Array<DataTableColumn<ZoneStock>> = [
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     {
       key: 'quantity',
       header: 'จำนวนคงเหลือ',
@@ -69,7 +70,7 @@ export function StockBalancePage() {
         return (
           <div className="flex flex-col">
             <span>{formatQuantity(row.quantity, getBaseUnitName(row))}</span>
-            {breakdown ? <span className="text-xs text-text-secondary">= {breakdown}</span> : null}
+            {breakdown ? <span className="text-sm text-text-secondary">= {breakdown}</span> : null}
           </div>
         )
       },
@@ -90,10 +91,7 @@ export function StockBalancePage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">สต๊อกคงเหลือ</h1>
-          <p className="text-sm text-text-secondary">ดูจำนวนวัตถุดิบคงเหลือแยกตาม Zone</p>
-        </div>
+        <PageHeader title="สต๊อกคงเหลือ" description="ดูจำนวนวัตถุดิบคงเหลือแยกตามโซน" />
         {canExport ? (
           <ExportButton onExport={(format) => inventoryApi.exportFile(format, zoneFilter ? { zoneId: zoneFilter } : undefined)} />
         ) : null}
@@ -110,8 +108,8 @@ export function StockBalancePage() {
         />
         <Select
           id="stock-balance-zone"
-          label="Zone"
-          placeholder="ทุก Zone ที่มีสิทธิ์เข้าถึง"
+          label="โซน"
+          placeholder="ทุกโซนที่มีสิทธิ์เข้าถึง"
           options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
           value={zoneFilter}
           onChange={(event) => setZoneFilter(event.target.value)}
@@ -123,6 +121,8 @@ export function StockBalancePage() {
         rows={rows}
         rowKey={(row) => row._id}
         isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
         emptyMessage={search.trim() ? 'ไม่พบวัตถุดิบที่ค้นหา' : 'ไม่มีข้อมูลสต๊อก'}
       />
     </div>

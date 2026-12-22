@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { stockMovementsApi } from '@/api/endpoints/inventory'
@@ -34,7 +35,7 @@ export function MovementsPage() {
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: movements, isLoading } = useQuery({
+  const { data: movements, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['stock-movements', ingredientFilter, zoneFilter, typeFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       stockMovementsApi.list({
@@ -54,7 +55,7 @@ export function MovementsPage() {
   const columns: Array<DataTableColumn<StockMovement>> = [
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     {
       key: 'type',
       header: 'ประเภท',
@@ -74,10 +75,7 @@ export function MovementsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">ประวัติการเคลื่อนไหวสต๊อก</h1>
-          <p className="text-sm text-text-secondary">ประวัติการรับ-จ่าย-โอน-ปรับปรุง-แปรรูปสต๊อกทั้งหมด</p>
-        </div>
+        <PageHeader title="ประวัติการเคลื่อนไหวสต๊อก" description="ประวัติการรับ-จ่าย-โอน-ปรับปรุง-แปรรูปสต๊อกทั้งหมด" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>
@@ -102,8 +100,8 @@ export function MovementsPage() {
           onChange={(event) => setIngredientFilter(event.target.value)}
         />
         <Select
-          label="Zone"
-          placeholder="ทุก Zone"
+          label="โซน"
+          placeholder="ทุกโซน"
           options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
           value={zoneFilter}
           onChange={(event) => setZoneFilter(event.target.value)}
@@ -119,7 +117,7 @@ export function MovementsPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
-      <DataTable columns={columns} rows={movements ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ไม่มีประวัติการเคลื่อนไหว" />
+      <DataTable columns={columns} rows={movements ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีประวัติการเคลื่อนไหว" />
     </div>
   )
 }

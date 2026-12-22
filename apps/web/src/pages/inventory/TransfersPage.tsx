@@ -28,10 +28,11 @@ import { formatDateTime, formatQuantity } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import type { Transfer } from '@/types/entities'
 import { buildUnitNameByCode, useResetUnitOnIngredientChange } from './components/inventoryFormat'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
-  fromZoneId: z.string().min(1, 'กรุณาเลือก Zone ต้นทาง'),
-  toZoneId: z.string().min(1, 'กรุณาเลือก Zone ปลายทาง'),
+  fromZoneId: z.string().min(1, 'กรุณาเลือกโซนต้นทาง'),
+  toZoneId: z.string().min(1, 'กรุณาเลือกโซนปลายทาง'),
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
   quantity: z.coerce.number().positive('กรุณากรอกจำนวนที่มากกว่า 0'),
   unitId: z.string().optional(),
@@ -47,7 +48,7 @@ export function TransfersPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
-  const { data: transfers, isLoading } = useQuery({
+  const { data: transfers, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['transfers', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       transfersApi.list({
@@ -70,7 +71,7 @@ export function TransfersPage() {
     reset,
     setValue,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { unitId: '' } })
 
   const selectedIngredient = ingredientMap.get(watch('ingredientId') ?? '')
@@ -129,46 +130,46 @@ export function TransfersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">โอนสินค้า</h1>
-          <p className="text-sm text-text-secondary">โอนวัตถุดิบระหว่าง Zone โดยตรง</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? (
-            <ExportButton
-              onExport={(format) =>
-                transfersApi.exportFile(format, {
-                  dateFrom: dateRange.dateFrom ?? undefined,
-                  dateTo: dateRange.dateTo ?? undefined,
-                })
-              }
-            />
-          ) : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> โอนสินค้า
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="โอนสินค้า"
+        description="โอนวัตถุดิบระหว่างโซน โดยตรง"
+        actions={
+          <>
+            {canExport ? (
+              <ExportButton
+                onExport={(format) =>
+                  transfersApi.exportFile(format, {
+                    dateFrom: dateRange.dateFrom ?? undefined,
+                    dateTo: dateRange.dateTo ?? undefined,
+                  })
+                }
+              />
+            ) : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> โอนสินค้า
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
-      <DataTable columns={columns} rows={transfers ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีการโอนสินค้า" />
+      <DataTable columns={columns} rows={transfers ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีการโอนสินค้า" />
 
-      <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} title="โอนสินค้า">
+      <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} isDirty={isDirty} title="โอนสินค้า">
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Select
-            label="Zone ต้นทาง"
-            placeholder="เลือก Zone ต้นทาง"
+            label="โซนต้นทาง"
+            placeholder="เลือกโซนต้นทาง"
             options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
             error={errors.fromZoneId?.message}
             {...register('fromZoneId')}
           />
           <Select
-            label="Zone ปลายทาง"
-            placeholder="เลือก Zone ปลายทาง"
+            label="โซนปลายทาง"
+            placeholder="เลือกโซนปลายทาง"
             options={(zones ?? []).map((z) => ({ value: z._id, label: z.name }))}
             error={errors.toZoneId?.message}
             {...register('toZoneId')}

@@ -19,6 +19,8 @@ import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { UserAccount } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 
 const createSchema = z.object({
   username: z.string().min(3, 'อย่างน้อย 3 ตัวอักษร'),
@@ -40,7 +42,7 @@ export function UsersPage() {
   const [resettingUser, setResettingUser] = useState<UserAccount | null>(null)
   const [newPassword, setNewPassword] = useState('')
 
-  const { data: users, isLoading } = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
+  const { data: users, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
   const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
   const { data: defaultPasswordInfo } = useQuery({
@@ -57,7 +59,7 @@ export function UsersPage() {
     control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<CreateFormValues>({ resolver: zodResolver(createSchema) })
 
   const openCreate = () => {
@@ -83,6 +85,17 @@ export function UsersPage() {
       setEditing(null)
     } catch (error) {
       toast.show('error', getErrorMessage(error))
+    }
+  }
+
+  const [deactivating, setDeactivating] = useState<UserAccount | null>(null)
+
+  /** Turning off asks first (it locks people out / hides the zone); turning back on does not. */
+  const requestToggleStatus = (user: UserAccount) => {
+    if (user.status === 'ACTIVE') {
+      setDeactivating(user)
+    } else {
+      void toggleStatus(user)
     }
   }
 
@@ -112,25 +125,25 @@ export function UsersPage() {
     { key: 'username', header: 'ชื่อผู้ใช้งาน', render: (row) => row.username },
     { key: 'name', header: 'ชื่อ-นามสกุล', render: (row) => row.name },
     { key: 'role', header: 'บทบาท', render: (row) => roleMap.get(row.roleId) ?? '-' },
-    { key: 'zones', header: 'Zone', render: (row) => row.zoneIds.map((id) => zoneMap.get(id)).filter(Boolean).join(', ') || 'ทั้งหมด' },
+    { key: 'zones', header: 'โซน', render: (row) => row.zoneIds.map((id) => zoneMap.get(id)).filter(Boolean).join(', ') || 'ทั้งหมด' },
     { key: 'status', header: 'สถานะ', render: (row) => <Badge color={row.status === 'ACTIVE' ? 'success' : 'gray'}>{row.status === 'ACTIVE' ? 'ใช้งาน' : 'ปิดใช้งาน'}</Badge> },
     {
       key: 'actions',
       header: '',
       render: (row) => (
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap justify-end gap-1">
           {canUpdate ? (
-            <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-              <Pencil className="inline size-4" /> แก้ไข
+            <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+              <Pencil className="size-4" /> แก้ไข
             </button>
           ) : null}
           {canUpdate ? (
-            <button type="button" className="text-text-secondary hover:underline" onClick={() => setResettingUser(row)}>
-              <KeyRound className="inline size-4" /> รีเซ็ตรหัสผ่าน
+            <button type="button" className="row-action text-text-secondary" onClick={() => setResettingUser(row)}>
+              <KeyRound className="size-4" /> รีเซ็ตรหัสผ่าน
             </button>
           ) : null}
           {canDisable ? (
-            <button type="button" className="text-text-secondary hover:underline" onClick={() => void toggleStatus(row)}>
+            <button type="button" className="row-action text-text-secondary" onClick={() => requestToggleStatus(row)}>
               {row.status === 'ACTIVE' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
             </button>
           ) : null}
@@ -141,24 +154,24 @@ export function UsersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">ผู้ใช้งาน</h1>
-          <p className="text-sm text-text-secondary">จัดการผู้ใช้งาน บทบาท และ Zone ที่เข้าถึงได้</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => usersApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่มผู้ใช้งาน
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="ผู้ใช้งาน"
+        description="จัดการผู้ใช้งาน บทบาท และโซนที่เข้าถึงได้"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => usersApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มผู้ใช้งาน
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-      <DataTable columns={columns} rows={users ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีผู้ใช้งาน" />
+      <DataTable columns={columns} rows={users ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีผู้ใช้งาน" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่มผู้ใช้งาน' : 'แก้ไขผู้ใช้งาน'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มผู้ใช้งาน' : 'แก้ไขผู้ใช้งาน'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="ชื่อผู้ใช้งาน" disabled={editing !== 'new'} error={errors.username?.message} {...register('username')} />
           <Input label="อีเมล" error={errors.email?.message} {...register('email')} />
@@ -178,7 +191,7 @@ export function UsersPage() {
             {...register('roleId')}
           />
           <div>
-            <p className="mb-1.5 text-sm font-medium text-text-primary">Zone ที่เข้าถึงได้</p>
+            <p className="mb-1.5 text-sm font-medium text-text-primary">โซนที่เข้าถึงได้</p>
             <Controller
               control={control}
               name="zoneIds"
@@ -188,6 +201,7 @@ export function UsersPage() {
                     <label key={zone._id} className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"
+                        className="size-5"
                         checked={field.value?.includes(zone._id) ?? false}
                         onChange={(event) => {
                           const current = field.value ?? []
@@ -221,6 +235,20 @@ export function UsersPage() {
           </Button>
         </div>
       </Modal>
+      <ConfirmDialog
+        isOpen={deactivating !== null}
+        title="ปิดใช้งานผู้ใช้"
+        message={`ปิดใช้งานผู้ใช้ ${deactivating?.username ?? ''}? ผู้ใช้นี้จะเข้าสู่ระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง ข้อมูลที่เคยบันทึกไว้ยังอยู่ครบ`}
+        confirmLabel="ปิดใช้งาน"
+        danger
+        onConfirm={() => {
+          if (deactivating) {
+            void toggleStatus(deactivating)
+          }
+          setDeactivating(null)
+        }}
+        onCancel={() => setDeactivating(null)}
+      />
     </div>
   )
 }

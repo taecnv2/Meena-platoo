@@ -16,6 +16,7 @@ import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Category } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   code: z.string().min(1, 'กรุณากรอกรหัส'),
@@ -32,13 +33,13 @@ export function CategoriesPage() {
   const canExport = usePermission(PERMISSIONS.CATEGORIES_EXPORT)
   const [editing, setEditing] = useState<Category | 'new' | null>(null)
 
-  const { data, isLoading } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
+  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema) })
 
   const openCreate = () => {
@@ -76,8 +77,8 @@ export function CategoriesPage() {
             key: 'actions',
             header: '',
             render: (row: Category) => (
-              <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-                <Pencil className="inline size-4" /> แก้ไข
+              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+                <Pencil className="size-4" /> แก้ไข
               </button>
             ),
           } satisfies DataTableColumn<Category>,
@@ -87,24 +88,24 @@ export function CategoriesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">หมวดหมู่</h1>
-          <p className="text-sm text-text-secondary">จัดการหมวดหมู่วัตถุดิบ</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => categoriesApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่มหมวดหมู่
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="หมวดหมู่"
+        description="จัดการหมวดหมู่วัตถุดิบ"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => categoriesApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มหมวดหมู่
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีหมวดหมู่" />
+      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีหมวดหมู่" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่มหมวดหมู่' : 'แก้ไขหมวดหมู่'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มหมวดหมู่' : 'แก้ไขหมวดหมู่'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
           <Input label="ชื่อหมวดหมู่" error={errors.name?.message} {...register('name')} />

@@ -22,6 +22,7 @@ import type { ExcelColumn } from '@/utils/excel'
 import type { ProductionBatch } from '@/types/entities'
 import { ProductionForm } from './components/ProductionForm'
 import { ProductionDetailModal } from './components/ProductionDetailModal'
+import { PageHeader } from '@/components/PageHeader'
 
 export function ProductionPage() {
   const canCreate = usePermission(PERMISSIONS.PRODUCTION_CREATE)
@@ -70,7 +71,7 @@ export function ProductionPage() {
   const columns: Array<DataTableColumn<ProductionBatch>> = [
     { key: 'code', header: 'เลขที่', render: (row) => <span className="font-medium">{row.code}</span> },
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
-    { key: 'zone', header: 'Zone', render: (row) => zoneName(row.zoneId) },
+    { key: 'zone', header: 'โซน', render: (row) => zoneName(row.zoneId) },
     {
       key: 'input',
       header: 'วัตถุดิบตั้งต้น',
@@ -94,7 +95,7 @@ export function ProductionPage() {
   const exportColumns: Array<ExcelColumn<ProductionBatch>> = [
     { header: 'เลขที่', value: (row) => row.code },
     { header: 'วันที่', value: (row) => formatDateTime(row.createdAt) },
-    { header: 'Zone', value: (row) => zoneName(row.zoneId) },
+    { header: 'โซน', value: (row) => zoneName(row.zoneId) },
     { header: 'วัตถุดิบตั้งต้น', value: (row) => ingredientName(String(row.input.ingredientId)), width: 24 },
     { header: 'จำนวน', value: (row) => row.input.inputQuantity },
     { header: 'หน่วย', value: (row) => unitName(row.input.inputUnit) },
@@ -109,20 +110,17 @@ export function ProductionPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">แปรรูป / แบ่ง Portion</h1>
-        <p className="text-sm text-text-secondary">
+      <PageHeader title="แปรรูป / แบ่ง Portion" description="
           ตัดวัตถุดิบดิบ เช่น แซลม่อน 4.9 กก. → ได้แซลม่อนดอง 10 ถุง + ซาชิมิ 9 ถุง ระบบตัดสต๊อกวัตถุดิบและเพิ่มสต๊อก portion
           ให้อัตโนมัติ พร้อมคำนวณต้นทุนต่อถุง
-        </p>
-      </div>
+        " />
 
       {canCreate ? (
         formDataReady ? (
           formZones.length === 0 ? (
             <Card>
               <CardBody>
-                <EmptyState title="ไม่มี Zone ที่คุณบันทึกการแปรรูปได้" description="ติดต่อผู้ดูแลระบบเพื่อเพิ่มสิทธิ์เข้าถึง Zone" />
+                <EmptyState title="ไม่มีโซนที่คุณบันทึกการแปรรูปได้" description="ติดต่อผู้ดูแลระบบเพื่อเพิ่มสิทธิ์เข้าถึงโซน" />
               </CardBody>
             </Card>
           ) : (

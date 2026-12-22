@@ -163,7 +163,7 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   USER_UPDATED: 'แก้ไขผู้ใช้งาน',
   ROLE_CHANGED: 'เปลี่ยนแปลงบทบาท',
   PERMISSION_CHANGED: 'เปลี่ยนแปลงสิทธิ์การใช้งาน',
-  ZONE_CREATED: 'สร้าง Zone',
+  ZONE_CREATED: 'สร้างโซน',
   INGREDIENT_UPDATED: 'แก้ไขวัตถุดิบ',
   REQUISITION_APPROVED: 'อนุมัติใบเบิก',
   TRANSFER_COMPLETED: 'โอนสินค้าสำเร็จ',
@@ -174,4 +174,44 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   PRODUCTION_CREATED: 'บันทึกการแปรรูป/แบ่ง Portion',
   DATA_EXPORTED: 'ส่งออกข้อมูล',
   SUPPLIER_DELETED: 'ลบ Supplier',
+}
+
+/** Thai names for audit-log entity types (the API stores the model name). */
+export const AUDIT_ENTITY_LABEL: Record<string, string> = {
+  User: 'ผู้ใช้งาน',
+  Role: 'บทบาท',
+  Zone: 'โซน',
+  Ingredient: 'วัตถุดิบ',
+  Requisition: 'ใบเบิก',
+  Transfer: 'การโอน',
+  ZoneStock: 'สต๊อกในโซน',
+  PurchaseOrder: 'ใบสั่งซื้อ',
+  Waste: 'ของเสีย',
+  StockCount: 'ตรวจนับสต๊อก',
+  Supplier: 'Supplier',
+  Category: 'หมวดหมู่',
+  Unit: 'หน่วยนับ',
+  Production: 'แปรรูป',
+}
+
+/** Thai group names for permission modules on the role editor. */
+export const PERMISSION_MODULE_LABEL: Record<string, string> = {
+  AUDIT: 'ประวัติการใช้งาน',
+  CATEGORY: 'หมวดหมู่',
+  DASHBOARD: 'ภาพรวม',
+  INGREDIENT: 'วัตถุดิบ',
+  INVENTORY: 'สต๊อกสินค้า',
+  PERMISSION: 'สิทธิ์การใช้งาน',
+  PRODUCTION: 'แปรรูป / แบ่ง Portion',
+  PURCHASING: 'จัดซื้อ',
+  REPORTS: 'รายงาน',
+  REQUISITION: 'ใบเบิกสินค้า',
+  ROLE: 'บทบาท',
+  STOCK_COUNT: 'ตรวจนับสต๊อก',
+  SUPPLIER: 'Supplier',
+  TRANSFER: 'โอนสินค้า',
+  UNIT: 'หน่วยนับ',
+  USER: 'ผู้ใช้งาน',
+  WASTE: 'ของเสีย',
+  ZONE: 'โซน',
 }

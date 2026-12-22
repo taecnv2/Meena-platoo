@@ -59,7 +59,7 @@ export function buildStockMovementExportColumns(
     },
     {
       key: 'zone',
-      header: 'Zone',
+      header: 'โซน',
       value: (row) => zoneMap.get(row.zoneId.toString()) ?? '-',
     },
     {

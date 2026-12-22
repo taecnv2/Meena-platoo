@@ -177,7 +177,7 @@ function MobileTabBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void; 
   return (
     <nav
       aria-label="เมนูลัด"
-      className="glass-strong fixed inset-x-3 bottom-3 z-30 flex rounded-3xl p-1 lg:hidden print:hidden"
+      className="glass-strong fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex rounded-3xl p-1 lg:hidden print:hidden"
     >
       <NavLink to={NAV_HOME.path} className={tabClass}>
         <NAV_HOME.icon className="size-5" />
@@ -284,10 +284,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <span className="hidden md:inline">ค้นหา</span>
               <kbd className="num hidden rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 md:inline">⌘K</kbd>
             </button>
+            <button
+              type="button"
+              onClick={openHelpChat}
+              aria-label="ถามวิธีใช้งาน"
+              className="flex size-10 items-center justify-center rounded-xl bg-white/70 text-text-secondary transition-colors hover:bg-white hover:text-primary lg:hidden"
+            >
+              <MessageCircleQuestion className="size-5" />
+            </button>
             <NotificationBell />
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto px-3 pb-28 sm:px-4 lg:px-1 lg:pb-20 print:overflow-visible print:p-0">
+        <main className="flex-1 overflow-y-auto px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-4 lg:px-1 lg:pb-20 print:overflow-visible print:p-0">
           {children}
         </main>
       </div>

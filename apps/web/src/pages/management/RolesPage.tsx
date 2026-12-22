@@ -17,6 +17,8 @@ import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Role } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
+import { PERMISSION_MODULE_LABEL } from '@/constants/labels'
 
 const formSchema = z.object({
   name: z.string().min(1, 'กรุณากรอกชื่อบทบาท'),
@@ -34,7 +36,7 @@ export function RolesPage() {
   const canExport = usePermission(PERMISSIONS.ROLES_EXPORT)
   const [editing, setEditing] = useState<Role | 'new' | null>(null)
 
-  const { data: roles, isLoading } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
+  const { data: roles, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
   const { data: permissions } = useQuery({ queryKey: ['permissions'], queryFn: permissionsApi.list })
 
   const permissionsByModule = useMemo(() => {
@@ -52,7 +54,7 @@ export function RolesPage() {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { permissions: [] } })
 
   const openCreate = () => {
@@ -91,8 +93,8 @@ export function RolesPage() {
             key: 'actions',
             header: '',
             render: (row: Role) => (
-              <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-                <Pencil className="inline size-4" /> แก้ไข
+              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+                <Pencil className="size-4" /> แก้ไข
               </button>
             ),
           } satisfies DataTableColumn<Role>,
@@ -102,30 +104,30 @@ export function RolesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">บทบาท</h1>
-          <p className="text-sm text-text-secondary">จัดการบทบาทและสิทธิ์การใช้งาน</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => rolesApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่มบทบาท
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="บทบาท"
+        description="จัดการบทบาทและสิทธิ์การใช้งาน"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => rolesApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มบทบาท
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-      <DataTable columns={columns} rows={roles ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีบทบาท" />
+      <DataTable columns={columns} rows={roles ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีบทบาท" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่มบทบาท' : 'แก้ไขบทบาท'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มบทบาท' : 'แก้ไขบทบาท'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="ชื่อบทบาท" error={errors.name?.message} {...register('name')} />
           <Input label="คำอธิบาย" {...register('description')} />
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...register('allZoneAccess')} />
-            เข้าถึงได้ทุก Zone (สำหรับ Owner)
+            <input type="checkbox" className="size-5" {...register('allZoneAccess')} />
+            เข้าถึงได้ทุกโซน (สำหรับเจ้าของร้าน)
           </label>
           <div>
             <p className="mb-1.5 text-sm font-medium text-text-primary">สิทธิ์การใช้งาน</p>
@@ -136,12 +138,13 @@ export function RolesPage() {
                 <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-lg border border-border p-3">
                   {Array.from(permissionsByModule.entries()).map(([module, modulePermissions]) => (
                     <div key={module}>
-                      <p className="mb-1 text-xs font-semibold uppercase text-text-secondary">{module}</p>
+                      <p className="mb-1 text-sm font-semibold text-text-secondary">{PERMISSION_MODULE_LABEL[module] ?? module}</p>
                       <div className="grid grid-cols-2 gap-1">
                         {(modulePermissions ?? []).map((permission) => (
                           <label key={permission._id} className="flex items-center gap-2 text-sm">
                             <input
                               type="checkbox"
+                              className="size-5"
                               checked={field.value.includes(permission.code)}
                               onChange={(event) => {
                                 field.onChange(

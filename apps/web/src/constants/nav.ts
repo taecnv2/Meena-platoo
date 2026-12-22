@@ -107,7 +107,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'สต๊อกรายวัน', path: '/reports/ledger', permission: PERMISSIONS.REPORTS_READ, icon: CalendarDays },
       { label: 'รายงานสต๊อก', path: '/reports/inventory', permission: PERMISSIONS.REPORTS_READ, icon: Wheat },
-      { label: 'รายงานตาม Zone', path: '/reports/zone', permission: PERMISSIONS.REPORTS_READ, icon: MapPinned },
+      { label: 'รายงานตามโซน', path: '/reports/zone', permission: PERMISSIONS.REPORTS_READ, icon: MapPinned },
       { label: 'รายงานใบเบิกสินค้า', path: '/reports/requisition', permission: PERMISSIONS.REPORTS_READ, icon: ClipboardList },
       { label: 'รายงานจัดซื้อ', path: '/reports/purchase', permission: PERMISSIONS.REPORTS_READ, icon: ShoppingCart },
       { label: 'ใบวางบิล Supplier', path: '/reports/supplier-statement', permission: PERMISSIONS.REPORTS_READ, icon: Receipt },
@@ -126,7 +126,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'หมวดหมู่', path: '/master-data/categories', permission: PERMISSIONS.CATEGORIES_READ, icon: Tags },
       { label: 'หน่วยนับ', path: '/master-data/units', permission: PERMISSIONS.UNITS_READ, icon: Ruler },
       { label: 'Supplier', path: '/master-data/suppliers', permission: PERMISSIONS.SUPPLIERS_READ, icon: Truck },
-      { label: 'Zone', path: '/master-data/zones', permission: PERMISSIONS.ZONES_READ, icon: MapPin },
+      { label: 'โซน', path: '/master-data/zones', permission: PERMISSIONS.ZONES_READ, icon: MapPin },
     ],
   },
   {

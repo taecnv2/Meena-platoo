@@ -10,11 +10,13 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { PurchaseReportIngredientRow, PurchaseReportSupplierRow } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function PurchaseReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
@@ -22,7 +24,7 @@ export function PurchaseReportPage() {
   const [supplierFilter, setSupplierFilter] = useState('')
 
   const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: suppliersApi.list })
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'purchase', dateRange.dateFrom, dateRange.dateTo, supplierFilter],
     queryFn: () =>
       reportsApi.purchase({
@@ -46,11 +48,8 @@ export function PurchaseReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายงานจัดซื้อ</h1>
-          <p className="text-sm text-text-secondary">สรุปการสั่งซื้อและรับสินค้าตาม Supplier และวัตถุดิบ</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายงานจัดซื้อ" description="สรุปการสั่งซื้อและรับสินค้าตาม Supplier และวัตถุดิบ" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>
@@ -77,7 +76,9 @@ export function PurchaseReportPage() {
         </div>
       </div>
 
-      {isLoading || !data ? (
+      {loadError && !data ? (
+        <ErrorState error={loadError} onRetry={() => void refetch()} />
+      ) : isLoading || !data ? (
         <LoadingState />
       ) : (
         <>

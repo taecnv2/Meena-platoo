@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { EmptyState } from './EmptyState'
 import { LoadingState } from './LoadingState'
+import { ErrorState } from './ErrorState'
 import { cn } from '@/utils/cn'
 
 export interface DataTableColumn<T> {
@@ -16,11 +17,17 @@ interface DataTableProps<T> {
   rowKey: (row: T) => string
   emptyMessage?: string
   isLoading?: boolean
+  /** The query's error: shown with a retry button instead of the empty message. */
+  error?: unknown
+  onRetry?: () => void
 }
 
-export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'ไม่มีข้อมูล', isLoading }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'ไม่มีข้อมูล', isLoading, error, onRetry }: DataTableProps<T>) {
   if (isLoading) {
     return <LoadingState />
+  }
+  if (error && rows.length === 0) {
+    return <ErrorState error={error} onRetry={onRetry} />
   }
   if (rows.length === 0) {
     return <EmptyState title={emptyMessage} />
@@ -56,12 +63,19 @@ export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'ไม่�
       <div className="flex flex-col gap-3 sm:hidden">
         {rows.map((row) => (
           <div key={rowKey(row)} className="glass rounded-2xl p-4">
-            {columns.map((column) => (
-              <div key={column.key} className="flex items-center justify-between gap-3 py-1 text-sm first:pt-0 last:pb-0">
-                <span className="shrink-0 text-text-secondary">{column.header}</span>
-                <span className="text-right font-medium text-text-primary">{column.render(row)}</span>
-              </div>
-            ))}
+            {columns.map((column) =>
+              column.header ? (
+                <div key={column.key} className="flex items-center justify-between gap-3 py-1 text-sm first:pt-0 last:pb-0">
+                  <span className="shrink-0 text-text-secondary">{column.header}</span>
+                  <span className="text-right font-medium text-text-primary">{column.render(row)}</span>
+                </div>
+              ) : (
+                // Unlabelled column = row actions: give them their own full-width strip.
+                <div key={column.key} className="mt-2 flex justify-end border-t border-slate-200/70 pt-2 text-sm">
+                  {column.render(row)}
+                </div>
+              ),
+            )}
           </div>
         ))}
       </div>

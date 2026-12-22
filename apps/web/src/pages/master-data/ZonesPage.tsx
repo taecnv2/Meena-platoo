@@ -19,6 +19,8 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { ZONE_TYPE_LABEL } from '@/constants/labels'
 import { WAREHOUSE_ZONE_CODE } from '@/constants/zones'
 import { ZONE_TYPES, type Zone, type ZoneType } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 
 const formSchema = z.object({
   name: z.string().min(1, 'กรุณากรอกชื่อ'),
@@ -43,13 +45,13 @@ export function ZonesPage() {
   const canExport = usePermission(PERMISSIONS.ZONES_EXPORT)
   const [editing, setEditing] = useState<Zone | 'new' | null>(null)
 
-  const { data, isLoading } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
+  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { type: 'OTHER' as ZoneType, allowReceiving: false } })
 
   const openCreate = () => {
@@ -67,7 +69,7 @@ export function ZonesPage() {
     try {
       if (editing === 'new') {
         await zonesApi.create(values)
-        toast.show('success', 'สร้าง Zone สำเร็จ')
+        toast.show('success', 'สร้างโซน สำเร็จ')
       } else if (editing) {
         await zonesApi.update(editing._id, {
           name: values.name,
@@ -85,6 +87,17 @@ export function ZonesPage() {
     }
   }
 
+  const [deactivating, setDeactivating] = useState<Zone | null>(null)
+
+  /** Turning off asks first (it locks people out / hides the zone); turning back on does not. */
+  const requestToggleStatus = (zone: Zone) => {
+    if (zone.status === 'ACTIVE') {
+      setDeactivating(zone)
+    } else {
+      void toggleStatus(zone)
+    }
+  }
+
   const toggleStatus = async (zone: Zone) => {
     try {
       await zonesApi.setStatus(zone._id, zone.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')
@@ -97,7 +110,7 @@ export function ZonesPage() {
 
   const columns: Array<DataTableColumn<Zone>> = [
     { key: 'code', header: 'รหัส', render: (row) => row.code },
-    { key: 'name', header: 'ชื่อ Zone', render: (row) => row.name },
+    { key: 'name', header: 'ชื่อโซน', render: (row) => row.name },
     { key: 'type', header: 'ประเภท', render: (row) => ZONE_TYPE_LABEL[row.type] },
     {
       key: 'receiving',
@@ -109,14 +122,14 @@ export function ZonesPage() {
       key: 'actions',
       header: '',
       render: (row) => (
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap justify-end gap-1">
           {canUpdate ? (
-            <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-              <Pencil className="inline size-4" /> แก้ไข
+            <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+              <Pencil className="size-4" /> แก้ไข
             </button>
           ) : null}
           {canDisable ? (
-            <button type="button" className="text-text-secondary hover:underline" onClick={() => void toggleStatus(row)}>
+            <button type="button" className="row-action text-text-secondary" onClick={() => requestToggleStatus(row)}>
               {row.status === 'ACTIVE' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
             </button>
           ) : null}
@@ -127,26 +140,26 @@ export function ZonesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">Zone</h1>
-          <p className="text-sm text-text-secondary">จัดการโซนของร้าน (สามารถเพิ่มโซนใหม่ได้ตามต้องการ)</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => zonesApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่ม Zone
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="โซน"
+        description="จัดการโซนของร้าน (สามารถเพิ่มโซนใหม่ได้ตามต้องการ)"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => zonesApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มโซน
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มี Zone" />
+      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีโซน" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่ม Zone' : 'แก้ไข Zone'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มโซน' : 'แก้ไขโซน'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
-          <Input label="ชื่อ Zone" error={errors.name?.message} {...register('name')} />
+          <Input label="ชื่อโซน" error={errors.name?.message} {...register('name')} />
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
           <Select label="ประเภท" options={TYPE_OPTIONS} error={errors.type?.message} {...register('type')} />
           <Input label="คำอธิบาย" {...register('description')} />
@@ -154,16 +167,16 @@ export function ZonesPage() {
             <label className="flex items-start gap-2 text-sm text-text-primary">
               <input
                 type="checkbox"
-                className="mt-0.5 size-4 accent-primary"
+                className="mt-0.5 size-5 accent-primary"
                 disabled={isWarehouse}
                 {...register('allowReceiving')}
               />
-              รับสินค้าจาก Supplier เข้า Zone นี้ได้โดยตรง
+              รับสินค้าจาก Supplier เข้าโซนนี้ได้โดยตรง
             </label>
             <span className="pl-6 text-sm text-text-secondary">
               {isWarehouse
                 ? 'คลังสินค้าหลักรับสินค้าได้เสมอ'
-                : 'เช่น ห้องเย็น ที่รับของจาก Supplier เข้าโดยตรง และให้ Zone อื่นเบิกจากที่นี่ได้'}
+                : 'เช่น ห้องเย็น ที่รับของจาก Supplier เข้าโดยตรง และให้โซนอื่นเบิกจากที่นี่ได้'}
             </span>
           </div>
           <Button type="submit" isLoading={isSubmitting}>
@@ -171,6 +184,20 @@ export function ZonesPage() {
           </Button>
         </form>
       </Modal>
+      <ConfirmDialog
+        isOpen={deactivating !== null}
+        title="ปิดใช้งานโซน"
+        message={`ปิดใช้งานโซน ${deactivating?.name ?? ''}? โซนนี้จะไม่ให้เลือกในงานใหม่ (รับ เบิก โอน ตรวจนับ) สต๊อกและประวัติเดิมยังอยู่ครบ เปิดใช้งานกลับได้ภายหลัง`}
+        confirmLabel="ปิดใช้งาน"
+        danger
+        onConfirm={() => {
+          if (deactivating) {
+            void toggleStatus(deactivating)
+          }
+          setDeactivating(null)
+        }}
+        onCancel={() => setDeactivating(null)}
+      />
     </div>
   )
 }

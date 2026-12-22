@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ClipboardList, ListChecks, Wallet, TrendingUp } from 'lucide-react'
@@ -8,6 +9,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
@@ -22,7 +24,7 @@ export function RequisitionReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'requisition', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       reportsApi.requisition({
@@ -38,7 +40,7 @@ export function RequisitionReportPage() {
   ]
 
   const zoneColumns: Array<DataTableColumn<RequisitionReportZoneRow>> = [
-    { key: 'zone', header: 'Zone', render: (row) => row.zoneName },
+    { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
     { key: 'count', header: 'จำนวนใบเบิก', render: (row) => formatNumber(row.count) },
     { key: 'value', header: 'มูลค่า', render: (row) => formatCurrency(row.value) },
   ]
@@ -51,11 +53,8 @@ export function RequisitionReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายงานใบเบิกสินค้า</h1>
-          <p className="text-sm text-text-secondary">สรุปการเบิกสินค้าตามวัตถุดิบ Zone และผู้เบิก</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายงานใบเบิกสินค้า" description="สรุปการเบิกสินค้าตามวัตถุดิบ โซน และผู้เบิก" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>
@@ -70,7 +69,9 @@ export function RequisitionReportPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
 
-      {isLoading || !data ? (
+      {loadError && !data ? (
+        <ErrorState error={loadError} onRetry={() => void refetch()} />
+      ) : isLoading || !data ? (
         <LoadingState />
       ) : (
         <>
@@ -98,7 +99,7 @@ export function RequisitionReportPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <span className="font-medium text-text-primary">การเบิกตาม Zone</span>
+                <span className="font-medium text-text-primary">การเบิกตามโซน</span>
               </CardHeader>
               <CardBody>
                 <DataTable columns={zoneColumns} rows={data.requestsByZone} rowKey={(row) => row.zoneId} emptyMessage="ไม่มีข้อมูล" />

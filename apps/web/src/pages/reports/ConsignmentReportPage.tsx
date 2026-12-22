@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { AlertCircle, Info, Wine } from 'lucide-react'
+import { AlertCircle, Wine } from 'lucide-react'
 import { reportsApi } from '@/api/endpoints/reports'
 import { ingredientsApi } from '@/api/endpoints/ingredients'
 import { getErrorMessage } from '@/api/errors'
@@ -18,6 +18,8 @@ import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import type { ConsignmentItemRow } from '@/types/entities'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
+import { PageHeader } from '@/components/PageHeader'
+import { Alert } from '@/components/Alert'
 
 type ExportRow = ConsignmentItemRow & { owner: string }
 
@@ -98,13 +100,9 @@ export function ConsignmentReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">สินค้าฝากขาย</h1>
-        <p className="text-sm text-text-secondary">สรุปรับเข้า ขายออก และคงเหลือของสินค้าฝากขาย แยกตามเจ้าของสินค้า</p>
-      </div>
+      <PageHeader title="สินค้าฝากขาย" description="สรุปรับเข้า ขายออก และคงเหลือของสินค้าฝากขาย แยกตามเจ้าของสินค้า" />
 
-      <div className="flex items-start gap-2 rounded-lg border border-info bg-info-light px-4 py-3 text-sm text-sky-900">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <Alert>
         <ul className="flex flex-col gap-0.5">
           <li>
             บันทึกการขายด้วยหน้า{' '}
@@ -119,10 +117,10 @@ export function ConsignmentReportPage() {
               วัตถุดิบ
             </Link>
           </li>
-          <li>ยกมา + รับเข้า − ขายออก − ออกอื่นๆ = คงเหลือ ณ วันสุดท้ายของช่วงที่เลือก (รวมทุก Zone ไม่นับการโอนระหว่าง Zone)</li>
+          <li>ยกมา + รับเข้า − ขายออก − ออกอื่นๆ = คงเหลือ ณ วันสุดท้ายของช่วงที่เลือก (รวมทุกโซน ไม่นับการโอนระหว่างโซน)</li>
           <li>มูลค่าคิดจากต้นทุนมาตรฐานของสินค้า ณ ตอนที่บันทึก — ตั้งต้นทุนมาตรฐานที่หน้าวัตถุดิบก่อนเริ่มขาย</li>
         </ul>
-      </div>
+      </Alert>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
         <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />

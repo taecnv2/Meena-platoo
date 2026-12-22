@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Info, RotateCcw, Upload } from 'lucide-react'
+import { RotateCcw, Upload } from 'lucide-react'
 import { importsApi } from '@/api/endpoints/imports'
 import { getErrorMessage } from '@/api/errors'
 import { Button } from '@/components/Button'
@@ -17,6 +17,8 @@ import { formatNumber } from '@/utils/format'
 import type { ExcelColumn } from '@/utils/excel'
 import { readSpreadsheet } from '@/utils/excel'
 import type { ImportIngredientRow, ImportResult } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
+import { Alert } from '@/components/Alert'
 
 type TemplateRow = Array<string | number>
 
@@ -48,20 +50,7 @@ function StepHeading({ step, title, description }: { step: number; title: string
 }
 
 function Notice({ tone, children }: { tone: 'error' | 'info'; children: ReactNode }) {
-  const Icon = tone === 'error' ? AlertCircle : Info
-  return (
-    <div
-      role={tone === 'error' ? 'alert' : 'status'}
-      className={
-        tone === 'error'
-          ? 'flex items-start gap-2 rounded-lg border border-danger bg-danger-light px-4 py-3 text-sm text-red-800'
-          : 'flex items-start gap-2 rounded-lg border border-info bg-info-light px-4 py-3 text-sm text-sky-900'
-      }
-    >
-      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <div className="flex-1">{children}</div>
-    </div>
-  )
+  return <Alert tone={tone === 'error' ? 'danger' : 'info'}>{children}</Alert>
 }
 
 export function ImportIngredientsPage() {
@@ -170,7 +159,7 @@ export function ImportIngredientsPage() {
     ? [
         `นำเข้า ${formatNumber(importableCount)} รายการ (สร้างใหม่ ${formatNumber(preview.summary.create)} / อัปเดต ${formatNumber(preview.summary.update)})`,
         preview.summary.openingBalances > 0
-          ? `และตั้งยอดยกมา ${formatNumber(preview.summary.openingBalances)} รายการ (สต๊อกของ Zone นั้นจะถูกตั้งเป็นตัวเลขในไฟล์)`
+          ? `และตั้งยอดยกมา ${formatNumber(preview.summary.openingBalances)} รายการ (สต๊อกของโซนนั้นจะถูกตั้งเป็นตัวเลขในไฟล์)`
           : '',
         preview.summary.error > 0 ? `แถวที่มีปัญหา ${formatNumber(preview.summary.error)} แถวจะถูกข้าม ไม่นำเข้า` : '',
       ]
@@ -182,12 +171,9 @@ export function ImportIngredientsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">นำเข้าวัตถุดิบจาก Excel</h1>
-        <p className="text-sm text-text-secondary">
+      <PageHeader title="นำเข้าวัตถุดิบจาก Excel" description="
           เพิ่มหรืออัปเดตวัตถุดิบหลายรายการพร้อมกันจากไฟล์ Excel และตั้งยอดยกมาได้ในครั้งเดียว ระบบจะให้ตรวจสอบก่อนบันทึกจริงเสมอ
-        </p>
-      </div>
+        " />
 
       <Card>
         <CardHeader>

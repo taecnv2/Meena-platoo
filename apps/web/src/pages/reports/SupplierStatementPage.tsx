@@ -16,6 +16,7 @@ import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { ExcelColumn } from '@/utils/excel'
 import { SupplierStatementDocument } from './components/SupplierStatementDocument'
 import { useUnitNameByCode } from './components/useUnitNameByCode'
+import { PageHeader } from '@/components/PageHeader'
 
 /** A4 page setup while this page is mounted; AppLayout itself drops its fixed-height shell in print. */
 const PRINT_STYLES = `
@@ -50,7 +51,7 @@ const EXPORT_COLUMNS: Array<ExcelColumn<ExportRow>> = [
   { header: 'จำนวนเงิน', value: (row) => row.amount, width: 14 },
   { header: 'เลขที่บิล', value: (row) => row.invoiceNo, width: 16 },
   { header: 'อ้างอิง', value: (row) => row.reference, width: 16 },
-  { header: 'รับเข้า Zone', value: (row) => row.zone, width: 16 },
+  { header: 'รับเข้าโซน', value: (row) => row.zone, width: 16 },
 ]
 
 export function SupplierStatementPage() {
@@ -120,12 +121,9 @@ export function SupplierStatementPage() {
       <style>{PRINT_STYLES}</style>
 
       <div className="flex flex-col gap-4 print:hidden">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">ใบวางบิล Supplier</h1>
-          <p className="text-sm text-text-secondary">
+        <PageHeader title="ใบวางบิล Supplier" description="
             รวมรายการรับสินค้าจาก Supplier ในช่วงวันที่ที่เลือก ใช้ตรวจยอดกับบิลของ Supplier และพิมพ์เป็นใบวางบิล
-          </p>
-        </div>
+          " />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <div className="lg:w-80">

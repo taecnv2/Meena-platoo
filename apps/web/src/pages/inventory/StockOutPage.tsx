@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -34,7 +35,7 @@ import {
 
 const formSchema = z.object({
   ingredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบ'),
-  zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
+  zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
   quantity: z.coerce.number().positive('กรุณากรอกจำนวนที่มากกว่า 0'),
   unitId: z.string().optional(),
   reason: z.enum(STOCK_OUT_REASONS),
@@ -54,7 +55,7 @@ export function StockOutPage() {
   const ingredientMap = useMemo(() => new Map((ingredients ?? []).map((i) => [i._id, i])), [ingredients])
   const zoneMap = useMemo(() => new Map((zones ?? []).map((z) => [z._id, z.name])), [zones])
   const unitNameByCode = useMemo(() => buildUnitNameByCode(units), [units])
-  const { data: history, isLoading: isHistoryLoading } = useQuery({
+  const { data: history, isLoading: isHistoryLoading, error: historyError, refetch: refetchHistory } = useQuery({
     queryKey: ['stock-movements', 'STOCK_OUT', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       stockMovementsApi.list({
@@ -104,7 +105,7 @@ export function StockOutPage() {
   const historyColumns: Array<DataTableColumn<StockMovement>> = [
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => ingredientMap.get(row.ingredientId)?.name ?? '-' },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     { key: 'quantity', header: 'จำนวน', render: (row) => formatKeyedQuantity(row, unitNameByCode) },
     { key: 'reason', header: 'เหตุผล', render: (row) => formatMovementReason(row.reason) ?? '-' },
     { key: 'weight', header: 'น้ำหนัก (กก.)', render: (row) => formatWeight(row.weight) },
@@ -113,10 +114,7 @@ export function StockOutPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">จ่ายสินค้า</h1>
-        <p className="text-sm text-text-secondary">บันทึกการจ่ายวัตถุดิบออกจากสต๊อก เลือกหน่วยที่จ่ายจริงได้ ระบบจะแปลงเป็นหน่วยหลักให้</p>
-      </div>
+      <PageHeader title="จ่ายสินค้า" description="บันทึกการจ่ายวัตถุดิบออกจากสต๊อก เลือกหน่วยที่จ่ายจริงได้ ระบบจะแปลงเป็นหน่วยหลักให้" />
       <Card className="max-w-lg">
         <CardBody>
           <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
@@ -128,8 +126,8 @@ export function StockOutPage() {
               {...register('ingredientId')}
             />
             <Select
-              label="Zone ต้นทาง"
-              placeholder="เลือก Zone"
+              label="โซนต้นทาง"
+              placeholder="เลือกโซน"
               options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
               error={errors.zoneId?.message}
               {...register('zoneId')}
@@ -174,6 +172,8 @@ export function StockOutPage() {
           rows={history ?? []}
           rowKey={(row) => row._id}
           isLoading={isHistoryLoading}
+          error={historyError}
+          onRetry={() => void refetchHistory()}
           emptyMessage="ยังไม่มีประวัติการจ่ายสินค้า"
         />
       </div>

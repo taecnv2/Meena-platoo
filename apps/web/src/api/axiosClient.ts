@@ -1,5 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { getAccessToken, setAccessToken } from './tokenStore'
+import type { AuthResponse } from '@/types/auth'
 
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000/api'
 
@@ -25,13 +26,26 @@ axiosClient.interceptors.request.use((config) => {
   return config
 })
 
-let refreshPromise: Promise<string> | null = null
+let refreshPromise: Promise<AuthResponse> | null = null
 
-async function refreshAccessToken(): Promise<string> {
-  const response = await axios.post<Envelope>(`${API_URL}/auth/refresh`, {}, { withCredentials: true })
-  const data = response.data.data as { accessToken: string }
-  setAccessToken(data.accessToken)
-  return data.accessToken
+/**
+ * Exchanges the refresh cookie for a new access token. The server rotates the refresh token on
+ * every call, so two calls sent with the same cookie make the second one fail ("เซสชันหมดอายุ")
+ * and log the user out. Every caller (app start-up, which React StrictMode runs twice in dev,
+ * and the 401 retry below) therefore shares one in-flight request.
+ */
+export function refreshSession(): Promise<AuthResponse> {
+  refreshPromise ??= axios
+    .post<Envelope>(`${API_URL}/auth/refresh`, {}, { withCredentials: true })
+    .then((response) => {
+      const data = response.data.data as AuthResponse
+      setAccessToken(data.accessToken)
+      return data
+    })
+    .finally(() => {
+      refreshPromise = null
+    })
+  return refreshPromise
 }
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean }
@@ -50,10 +64,7 @@ axiosClient.interceptors.response.use(
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthRoute) {
       originalRequest._retry = true
       try {
-        refreshPromise ??= refreshAccessToken().finally(() => {
-          refreshPromise = null
-        })
-        const token = await refreshPromise
+        const { accessToken: token } = await refreshSession()
         originalRequest.headers.set('Authorization', `Bearer ${token}`)
         return await axiosClient(originalRequest)
       } catch (refreshError) {

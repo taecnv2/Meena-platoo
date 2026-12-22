@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFieldArray, useForm, useWatch, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
@@ -33,7 +34,7 @@ import {
 } from '@/pages/inventory/components/inventoryFormat'
 
 const formSchema = z.object({
-  zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
+  zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
   items: z
     .array(
       z.object({
@@ -73,7 +74,7 @@ export function StockCountsPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [approving, setApproving] = useState<StockCount | null>(null)
 
-  const { data: stockCounts, isLoading } = useQuery({ queryKey: ['stock-counts'], queryFn: stockCountsApi.list })
+  const { data: stockCounts, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['stock-counts'], queryFn: stockCountsApi.list })
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
@@ -87,7 +88,7 @@ export function StockCountsPage() {
     control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { zoneId: '', items: [{ ...EMPTY_ITEM }] } })
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
 
@@ -131,7 +132,7 @@ export function StockCountsPage() {
   const columns: Array<DataTableColumn<StockCount>> = [
     { key: 'code', header: 'เลขที่', render: (row) => row.code },
     { key: 'date', header: 'วันที่', render: (row) => formatDateTime(row.createdAt) },
-    { key: 'zone', header: 'Zone', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
+    { key: 'zone', header: 'โซน', render: (row) => zoneMap.get(row.zoneId) ?? '-' },
     {
       key: 'items',
       header: 'รายการ',
@@ -151,7 +152,7 @@ export function StockCountsPage() {
       header: '',
       render: (row) =>
         canApprove && row.status === 'PENDING_APPROVAL' ? (
-          <button type="button" className="text-primary hover:underline" onClick={() => setApproving(row)}>
+          <button type="button" className="row-action text-primary" onClick={() => setApproving(row)}>
             <CheckCircle2 className="inline size-4" /> อนุมัติ
           </button>
         ) : null,
@@ -160,28 +161,28 @@ export function StockCountsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">ตรวจนับสต๊อก</h1>
-          <p className="text-sm text-text-secondary">บันทึกและอนุมัติการตรวจนับสต๊อก</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => stockCountsApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> ตรวจนับใหม่
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="ตรวจนับสต๊อก"
+        description="บันทึกและอนุมัติการตรวจนับสต๊อก"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => stockCountsApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> ตรวจนับใหม่
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-      <DataTable columns={columns} rows={stockCounts ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีรายการตรวจนับ" />
+      <DataTable columns={columns} rows={stockCounts ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีรายการตรวจนับ" />
 
-      <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} title="สร้างรายการตรวจนับสต๊อก">
+      <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} isDirty={isDirty} title="สร้างรายการตรวจนับสต๊อก">
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Select
-            label="Zone"
-            placeholder="เลือก Zone"
+            label="โซน"
+            placeholder="เลือกโซน"
             options={accessibleZones.map((z) => ({ value: z._id, label: z.name }))}
             error={errors.zoneId?.message}
             {...register('zoneId')}
@@ -253,7 +254,7 @@ function CountItemRow({ index, control, register, errors, ingredients, ingredien
             {...register(`items.${index}.ingredientId`)}
           />
         </div>
-        <button type="button" onClick={onRemove} className="mb-2.5 p-2 text-danger" aria-label="ลบรายการ">
+        <button type="button" onClick={onRemove} className="mb-0.5 flex size-11 items-center justify-center rounded-xl text-danger hover:bg-danger-light" aria-label="ลบรายการ">
           <Trash2 className="size-4" />
         </button>
       </div>
@@ -281,7 +282,7 @@ function CountItemRow({ index, control, register, errors, ingredients, ingredien
               {...register(`items.${index}.looseCount`)}
             />
           </div>
-          <span className="text-xs text-text-secondary">
+          <span className="text-sm text-text-secondary">
             1 {pack.name} = {formatNumber(pack.factor)} {baseUnitName} · รวมนับได้{' '}
             <span className="font-medium text-text-primary">
               {formatNumber(item ? toBaseQuantity(item, ingredient, units) : 0)} {baseUnitName}

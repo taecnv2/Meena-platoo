@@ -18,6 +18,7 @@ import { UnitSelect } from '@/components/UnitSelect'
 import { Card, CardBody } from '@/components/Card'
 import { useToast } from '@/components/Toast'
 import { formatCurrency } from '@/utils/format'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   supplierId: z.string().min(1, 'กรุณาเลือก Supplier'),
@@ -87,10 +88,7 @@ export function CreatePurchaseOrderPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">สร้างใบสั่งซื้อ</h1>
-        <p className="text-sm text-text-secondary">สั่งซื้อวัตถุดิบจาก Supplier เพื่อรับเข้าคลังสินค้า</p>
-      </div>
+      <PageHeader title="สร้างใบสั่งซื้อ" description="สั่งซื้อวัตถุดิบจาก Supplier เพื่อรับเข้าคลังสินค้า" />
 
       <Card className="max-w-2xl">
         <CardBody>
@@ -129,7 +127,7 @@ export function CreatePurchaseOrderPage() {
                       <button
                         type="button"
                         onClick={() => remove(index)}
-                        className="mb-1 rounded-lg p-2.5 text-danger hover:bg-danger-light"
+                        className="mb-0.5 flex size-11 items-center justify-center rounded-xl text-danger hover:bg-danger-light"
                         aria-label={`ลบรายการที่ ${index + 1}`}
                       >
                         <Trash2 className="size-4" />

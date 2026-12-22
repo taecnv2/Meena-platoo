@@ -35,7 +35,7 @@ const optionalPositiveText = z
 
 const formSchema = z
   .object({
-    zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
+    zoneId: z.string().min(1, 'กรุณาเลือกโซน'),
     inputIngredientId: z.string().min(1, 'กรุณาเลือกวัตถุดิบตั้งต้น'),
     inputQuantity: positiveText('กรุณากรอกจำนวนที่มากกว่า 0'),
     // Optional: UnitSelect disables itself when the ingredient has a single unit, and RHF may then drop the value.
@@ -247,8 +247,8 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
             <legend className="mb-2 text-sm font-semibold text-text-primary">วัตถุดิบตั้งต้น (ตัดออกจากสต๊อก)</legend>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Select
-                label="Zone"
-                placeholder="เลือก Zone"
+                label="โซน"
+                placeholder="เลือกโซน"
                 options={zones.map((zone) => ({ value: zone._id, label: zone.name }))}
                 error={errors.zoneId?.message}
                 {...register('zoneId')}
@@ -269,7 +269,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
                 error={errors.inputQuantity?.message}
                 hint={
                   available !== null && rawBaseUnit
-                    ? `คงเหลือใน Zone นี้ ${formatNumber(available)} ${rawBaseUnit.name}`
+                    ? `คงเหลือในโซนนี้ ${formatNumber(available)} ${rawBaseUnit.name}`
                     : undefined
                 }
                 {...register('inputQuantity')}
@@ -310,7 +310,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
             {available !== null && inputBaseQuantity > available ? (
               <p role="alert" className="flex items-center gap-2 text-sm text-danger">
                 <AlertTriangle className="size-4 shrink-0" aria-hidden />
-                สต๊อกใน Zone นี้ไม่พอ (ต้องใช้ {formatNumber(inputBaseQuantity)} มีอยู่ {formatNumber(available)} {rawBaseUnit?.name ?? ''})
+                สต๊อกในโซนนี้ไม่พอ (ต้องใช้ {formatNumber(inputBaseQuantity)} มีอยู่ {formatNumber(available)} {rawBaseUnit?.name ?? ''})
               </p>
             ) : null}
           </fieldset>
@@ -329,7 +329,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
                       <button
                         type="button"
                         onClick={() => remove(index)}
-                        className="rounded-lg p-2 text-danger hover:bg-danger-light"
+                        className="flex size-11 items-center justify-center rounded-xl text-danger hover:bg-danger-light"
                         aria-label={`ลบรายการที่ ${index + 1}`}
                       >
                         <Trash2 className="size-4" />
@@ -442,7 +442,7 @@ export function ProductionForm({ zones, ingredients, units }: ProductionFormProp
 
           {canUpdateCost ? (
             <label className="flex items-start gap-2 text-sm text-text-primary">
-              <input type="checkbox" className="mt-0.5 size-4 rounded border-border accent-primary" {...register('updateDefaultCost')} />
+              <input type="checkbox" className="mt-0.5 size-5 rounded border-border accent-primary" {...register('updateDefaultCost')} />
               <span>
                 อัปเดตต้นทุนมาตรฐานของสินค้าที่ได้
                 <span className="block text-xs text-text-secondary">ใช้ต้นทุนต่อหน่วยที่คำนวณได้เป็นต้นทุนมาตรฐานใหม่ของแต่ละสินค้า</span>
