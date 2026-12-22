@@ -28,20 +28,20 @@ export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'ไม่�
 
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-xl border border-border shadow-sm sm:block">
+      <div className="glass hidden overflow-x-auto rounded-2xl sm:block print:border print:border-border print:bg-white print:shadow-none">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-slate-50 text-text-secondary">
+          <thead className="sticky top-0 z-10 bg-slate-50/80 text-text-secondary backdrop-blur">
             <tr>
               {columns.map((column) => (
-                <th key={column.key} className="px-4 py-3 font-medium">
+                <th key={column.key} scope="col" className="border-b border-slate-200/80 px-4 py-3 font-semibold">
                   {column.header}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-slate-200/60">
             {rows.map((row) => (
-              <tr key={rowKey(row)} className="transition-colors hover:bg-slate-50/70">
+              <tr key={rowKey(row)} className="transition-colors hover:bg-primary/[0.04]">
                 {columns.map((column) => (
                   <td key={column.key} className={cn('px-4 py-3 align-middle', column.className)}>
                     {column.render(row)}
@@ -55,7 +55,7 @@ export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'ไม่�
 
       <div className="flex flex-col gap-3 sm:hidden">
         {rows.map((row) => (
-          <div key={rowKey(row)} className="rounded-xl border border-border bg-white p-4 shadow-sm">
+          <div key={rowKey(row)} className="glass rounded-2xl p-4">
             {columns.map((column) => (
               <div key={column.key} className="flex items-center justify-between gap-3 py-1 text-sm first:pt-0 last:pb-0">
                 <span className="shrink-0 text-text-secondary">{column.header}</span>

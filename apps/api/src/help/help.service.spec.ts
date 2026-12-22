@@ -74,6 +74,8 @@ describe('searchArticles', () => {
     ['ขึ้นว่าไม่มีสิทธิ์เข้าถึง zone นี้', 'zone-access'],
     ['ใบวางบิลปลาทู', 'supplier-statement'],
     ['ของเหลือเท่าไหร่', 'stock-balance'],
+    ['หาเมนูไม่เจอ', 'search-menu'],
+    ['ดูแดชบอร์ดภาพรวมร้าน', 'dashboard'],
   ])('"%s" → %s', (question, expectedId) => {
     const [best] = searchArticles(question, HELP_ARTICLES);
     expect(best?.article.id).toBe(expectedId);

@@ -1,53 +1,64 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { Card, CardBody } from './Card'
+import { Sparkline } from './Sparkline'
 import { cn } from '@/utils/cn'
 
 interface StatCardProps {
   label: string
   value: string
   icon?: LucideIcon
-  trend?: { value: number; label?: string }
+  /** `upIsGood: false` for costs like waste, where a drop is the good news. */
+  trend?: { value: number; label?: string; upIsGood?: boolean }
   tone?: 'default' | 'success' | 'warning' | 'danger'
+  sparkline?: { values: number[]; color?: string; label?: string }
+  footer?: ReactNode
 }
 
 const TONE_ICON_CLASSES: Record<NonNullable<StatCardProps['tone']>, string> = {
-  default: 'text-white',
+  default: 'bg-gradient-to-br from-primary to-accent text-white',
   success: 'bg-gradient-to-br from-green-400 to-green-600 text-white',
   warning: 'bg-gradient-to-br from-amber-400 to-amber-600 text-white',
   danger: 'bg-gradient-to-br from-red-400 to-red-600 text-white',
 }
 
-export function StatCard({ label, value, icon: Icon, trend, tone = 'default' }: StatCardProps) {
-  const isPositive = trend ? trend.value >= 0 : false
-  const TrendIcon = isPositive ? TrendingUp : TrendingDown
+export function StatCard({ label, value, icon: Icon, trend, tone = 'default', sparkline, footer }: StatCardProps) {
+  const isUp = trend ? trend.value >= 0 : false
+  const isGood = trend ? (trend.upIsGood === false ? trend.value <= 0 : isUp) : false
+  const TrendIcon = isUp ? TrendingUp : TrendingDown
 
   return (
     <Card interactive>
-      <CardBody className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
+      <CardBody className="flex h-full flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
           <span className="text-sm text-text-secondary">{label}</span>
-          <span className="text-2xl font-semibold text-text-primary">{value}</span>
-          {trend ? (
-            <span
-              className={cn(
-                'inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-                isPositive ? 'bg-success-light text-success' : 'bg-danger-light text-danger',
-              )}
-            >
-              <TrendIcon className="size-3" />
-              {isPositive ? '+' : ''}
-              {trend.value.toFixed(1)}% {trend.label ?? ''}
+          {Icon ? (
+            <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl shadow-sm', TONE_ICON_CLASSES[tone])}>
+              <Icon className="size-5" />
             </span>
           ) : null}
         </div>
-        {Icon ? (
-          <span
-            className={cn('flex size-10 shrink-0 items-center justify-center rounded-lg shadow-sm', TONE_ICON_CLASSES[tone])}
-            style={tone === 'default' ? { backgroundImage: 'var(--gradient-primary)' } : undefined}
-          >
-            <Icon className="size-5" />
-          </span>
+        <span className="num text-2xl font-bold text-text-primary sm:text-[1.7rem]">{value}</span>
+        {trend || sparkline || footer ? (
+          <div className="mt-auto flex items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              {trend ? (
+                <span
+                  className={cn(
+                    'num inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
+                    isGood ? 'bg-success-light text-green-700' : 'bg-danger-light text-red-700',
+                  )}
+                >
+                  <TrendIcon className="size-3" />
+                  {isUp ? '+' : ''}
+                  {trend.value.toFixed(1)}% <span className="font-normal">{trend.label ?? ''}</span>
+                </span>
+              ) : null}
+              {footer ? <span className="text-xs text-text-secondary">{footer}</span> : null}
+            </div>
+            {sparkline ? <Sparkline values={sparkline.values} color={sparkline.color} label={sparkline.label} /> : null}
+          </div>
         ) : null}
       </CardBody>
     </Card>

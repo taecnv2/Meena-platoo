@@ -34,6 +34,7 @@ import {
   CalendarDays,
   Receipt,
   Wine,
+  Home,
 } from 'lucide-react'
 import { PERMISSIONS, type PermissionCode } from './permissions'
 
@@ -49,6 +50,13 @@ export interface NavGroup {
   icon: LucideIcon
   items: NavItem[]
 }
+
+/** Everyone's start page (quick actions + their latest requisitions); needs no permission. */
+export const NAV_HOME = {
+  label: 'หน้าแรก',
+  path: '/home',
+  icon: Home,
+} as const
 
 export const NAV_STANDALONE: NavItem = {
   label: 'ภาพรวม',
@@ -132,17 +140,103 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
-/** First nav destination this user actually has permission to see -- used to redirect after login. */
-export function getDefaultRouteForUser(user: { isSuperScope: boolean; permissions: string[] }): string {
-  const has = (permission: PermissionCode) => user.isSuperScope || user.permissions.includes(permission)
-  if (has(NAV_STANDALONE.permission)) {
-    return NAV_STANDALONE.path
+export interface QuickAction {
+  label: string
+  description: string
+  path: string
+  permission: PermissionCode
+  icon: LucideIcon
+  /** Tailwind classes for the icon chip. */
+  chip: string
+}
+
+/** The everyday jobs, surfaced as big buttons on the dashboard, the home page and the search box. */
+export const QUICK_ACTIONS: QuickAction[] = [
+  {
+    label: 'รับสินค้าเข้า',
+    description: 'ของเข้าจาก Supplier',
+    path: '/inventory/stock-in',
+    permission: PERMISSIONS.INVENTORY_CREATE,
+    icon: PackagePlus,
+    chip: 'bg-green-100 text-green-700',
+  },
+  {
+    label: 'จ่ายสินค้าออก',
+    description: 'ใช้ / ขาย / อาหารพนักงาน',
+    path: '/inventory/stock-out',
+    permission: PERMISSIONS.INVENTORY_CREATE,
+    icon: PackageMinus,
+    chip: 'bg-blue-100 text-blue-700',
+  },
+  {
+    label: 'สร้างใบเบิก',
+    description: 'ขอของจากคลังเข้าโซน',
+    path: '/requisitions/new',
+    permission: PERMISSIONS.REQUISITION_CREATE,
+    icon: FilePlus,
+    chip: 'bg-indigo-100 text-indigo-700',
+  },
+  {
+    label: 'บันทึกของเสีย',
+    description: 'ของเสีย / หมดอายุ',
+    path: '/waste',
+    permission: PERMISSIONS.WASTE_CREATE,
+    icon: Trash2,
+    chip: 'bg-red-100 text-red-700',
+  },
+  {
+    label: 'ตรวจนับสต๊อก',
+    description: 'นับของจริงเทียบระบบ',
+    path: '/stock-counts',
+    permission: PERMISSIONS.STOCK_COUNT_CREATE,
+    icon: ClipboardCheck,
+    chip: 'bg-sky-100 text-sky-700',
+  },
+]
+
+type NavUser = { isSuperScope: boolean; permissions: string[] }
+
+export function hasNavPermission(user: NavUser | null | undefined, permission: PermissionCode): boolean {
+  return Boolean(user && (user.isSuperScope || user.permissions.includes(permission)))
+}
+
+/** Every nav destination this user can open, flattened with its group label (for search and breadcrumbs). */
+export function getVisibleNavItems(user: NavUser | null | undefined): Array<NavItem & { group: string }> {
+  const items: Array<NavItem & { group: string }> = []
+  if (hasNavPermission(user, NAV_STANDALONE.permission)) {
+    items.push({ ...NAV_STANDALONE, group: 'ภาพรวม' })
   }
   for (const group of NAV_GROUPS) {
-    const item = group.items.find((candidate) => has(candidate.permission))
-    if (item) {
-      return item.path
+    for (const item of group.items) {
+      if (hasNavPermission(user, item.permission)) {
+        items.push({ ...item, group: group.label })
+      }
     }
   }
-  return '/dashboard'
+  return items
+}
+
+/** The nav entry (and its group) whose path best matches the current location -- longest prefix wins. */
+export function findNavItemForPath(pathname: string): { label: string; group?: string } | null {
+  if (pathname === NAV_HOME.path) {
+    return { label: NAV_HOME.label }
+  }
+  if (pathname === NAV_STANDALONE.path) {
+    return { label: NAV_STANDALONE.label }
+  }
+  let best: { label: string; group: string; length: number } | null = null
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      const matches = pathname === item.path || pathname.startsWith(`${item.path}/`)
+      if (matches && (!best || item.path.length > best.length)) {
+        best = { label: item.label, group: group.label, length: item.path.length }
+      }
+    }
+  }
+  return best ? { label: best.label, group: best.group } : null
+}
+
+/** Where to land after login: the dashboard for those who can see it, otherwise the home page. */
+export function getDefaultRouteForUser(user: NavUser): string {
+  return hasNavPermission(user, NAV_STANDALONE.permission) ? NAV_STANDALONE.path : NAV_HOME.path
 }

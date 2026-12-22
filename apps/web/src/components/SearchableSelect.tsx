@@ -146,10 +146,10 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
             onKeyDown={handleKeyDown}
             onBlur={() => setIsOpen(false)}
             className={cn(
-              'h-11 w-full rounded-lg border bg-white pl-9 pr-9 text-sm text-text-primary outline-none transition-colors',
-              'placeholder:text-text-secondary focus:border-primary focus:ring-2 focus:ring-primary-light',
+              'h-11 w-full rounded-xl border bg-white/90 pl-9 pr-9 text-sm text-text-primary outline-none transition-colors',
+              'placeholder:text-text-secondary focus:border-primary focus:ring-4 focus:ring-primary/15',
               'disabled:cursor-not-allowed disabled:bg-slate-50',
-              error ? 'border-danger' : 'border-border',
+              error ? 'border-danger' : 'border-slate-300/80',
               className,
             )}
           />
@@ -159,7 +159,7 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
               id={listId}
               ref={listRef}
               role="listbox"
-              className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-border bg-white py-1 shadow-lg"
+              className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-white/80 glass-strong py-1 shadow-lg"
             >
               {visible.length === 0 ? (
                 <li className="px-3 py-2 text-sm text-text-secondary">ไม่พบรายการที่ตรงกับ "{query}"</li>

@@ -3,6 +3,20 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import {
+  buildDailyTrend,
+  clampInsightDays,
+  lastNDays,
+  rankLowStock,
+  round2 as roundInsight,
+  TREND_IN_TYPES,
+  TREND_OUT_TYPES,
+  TREND_WASTE_TYPES,
+  type LowStockItem,
+  type LowStockLevel,
+  type TrendPoint,
+  type TrendRow,
+} from './dashboard-insights.util';
+import {
   Ingredient,
   IngredientDocument,
 } from '../ingredients/schemas/ingredient.schema';
@@ -62,9 +76,44 @@ export interface DashboardSummary {
   operations: {
     pendingApprovals: number;
     pendingTransfers: number;
+    /** pendingApprovals split by document type, for the dashboard's "waiting for you" list. */
+    pending: {
+      requisitions: number;
+      purchaseOrders: number;
+      waste: number;
+      stockCounts: number;
+    };
     stockCountStatus: Record<string, number>;
   };
 }
+
+export interface DashboardInsights {
+  days: number;
+  generatedAt: string;
+  trend: TrendPoint[];
+  stockByZone: Array<{
+    zoneId: string;
+    zoneName: string;
+    zoneType: string;
+    value: number;
+    itemCount: number;
+  }>;
+  lowStockItems: LowStockItem[];
+  recentMovements: Array<{
+    id: string;
+    createdAt: Date;
+    movementType: string;
+    ingredientName: string;
+    zoneName: string;
+    quantity: number;
+    unit: string;
+    totalCost: number;
+    performedByName: string;
+  }>;
+}
+
+const LOW_STOCK_LIMIT = 8;
+const RECENT_MOVEMENTS_LIMIT = 8;
 
 @Injectable()
 export class DashboardService {
@@ -106,6 +155,7 @@ export class DashboardService {
       pendingRequests,
       pendingPurchaseOrders,
       pendingWaste,
+      pendingStockCounts,
       topZone,
       pendingTransfers,
       stockCountStatus,
@@ -121,6 +171,7 @@ export class DashboardService {
       this.requisitionModel.countDocuments({ status: 'PENDING' }),
       this.purchaseOrderModel.countDocuments({ status: 'PENDING' }),
       this.wasteModel.countDocuments({ status: 'PENDING_APPROVAL' }),
+      this.stockCountModel.countDocuments({ status: 'PENDING_APPROVAL' }),
       this.getTopRequestingZone(range),
       this.transferModel.countDocuments({ status: 'PENDING' }),
       this.getStockCountStatus(range),
@@ -143,8 +194,217 @@ export class DashboardService {
         pendingApprovals:
           pendingRequests + pendingPurchaseOrders + pendingWaste,
         pendingTransfers,
+        pending: {
+          requisitions: pendingRequests,
+          purchaseOrders: pendingPurchaseOrders,
+          waste: pendingWaste,
+          stockCounts: pendingStockCounts,
+        },
         stockCountStatus,
       },
+    };
+  }
+
+  /**
+   * Chart data for the dashboard: daily in/out/waste value over the last `days` days
+   * (transfers are internal and excluded), stock value per zone, the most urgent low-stock
+   * items and the latest movements.
+   */
+  async getInsights(daysInput?: number): Promise<DashboardInsights> {
+    const now = new Date();
+    const days = clampInsightDays(daysInput);
+    const from = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - (days - 1),
+    );
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    const [trendRows, stockByZone, levels, recentMovements] = await Promise.all(
+      [
+        this.stockMovementModel.aggregate<TrendRow>([
+          {
+            $match: {
+              createdAt: { $gte: from, $lte: now },
+              movementType: {
+                $in: [
+                  ...TREND_IN_TYPES,
+                  ...TREND_OUT_TYPES,
+                  ...TREND_WASTE_TYPES,
+                ],
+              },
+            },
+          },
+          {
+            $group: {
+              _id: {
+                day: {
+                  $dateToString: {
+                    format: '%Y-%m-%d',
+                    date: '$createdAt',
+                    timezone,
+                  },
+                },
+                movementType: '$movementType',
+              },
+              totalCost: { $sum: '$totalCost' },
+              count: { $sum: 1 },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              day: '$_id.day',
+              movementType: '$_id.movementType',
+              totalCost: 1,
+              count: 1,
+            },
+          },
+        ]),
+        this.zoneStockModel.aggregate<DashboardInsights['stockByZone'][number]>(
+          [
+            { $match: { quantity: { $gt: 0 } } },
+            {
+              $lookup: {
+                from: 'ingredients',
+                localField: 'ingredientId',
+                foreignField: '_id',
+                as: 'ingredient',
+              },
+            },
+            { $unwind: '$ingredient' },
+            {
+              $group: {
+                _id: '$zoneId',
+                value: {
+                  $sum: { $multiply: ['$quantity', '$ingredient.defaultCost'] },
+                },
+                itemCount: { $sum: 1 },
+              },
+            },
+            {
+              $lookup: {
+                from: 'zones',
+                localField: '_id',
+                foreignField: '_id',
+                as: 'zone',
+              },
+            },
+            { $unwind: '$zone' },
+            {
+              $project: {
+                _id: 0,
+                zoneId: { $toString: '$_id' },
+                zoneName: '$zone.name',
+                zoneType: '$zone.type',
+                value: 1,
+                itemCount: 1,
+              },
+            },
+            { $sort: { value: -1 } },
+          ],
+        ),
+        this.ingredientModel.aggregate<LowStockLevel>([
+          { $match: { status: 'ACTIVE', minimumStock: { $gt: 0 } } },
+          {
+            $lookup: {
+              from: 'zoneStocks',
+              localField: '_id',
+              foreignField: 'ingredientId',
+              as: 'stocks',
+            },
+          },
+          {
+            $project: {
+              code: 1,
+              name: 1,
+              baseUnitId: 1,
+              minimumStock: 1,
+              totalQuantity: { $sum: '$stocks.quantity' },
+            },
+          },
+          { $match: { $expr: { $lte: ['$totalQuantity', '$minimumStock'] } } },
+          {
+            $lookup: {
+              from: 'units',
+              localField: 'baseUnitId',
+              foreignField: '_id',
+              as: 'unit',
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              ingredientId: { $toString: '$_id' },
+              code: 1,
+              name: 1,
+              unitName: { $ifNull: [{ $arrayElemAt: ['$unit.name', 0] }, ''] },
+              minimumStock: 1,
+              totalQuantity: 1,
+            },
+          },
+        ]),
+        this.stockMovementModel.aggregate<
+          DashboardInsights['recentMovements'][number]
+        >([
+          { $sort: { createdAt: -1 } },
+          { $limit: RECENT_MOVEMENTS_LIMIT },
+          {
+            $lookup: {
+              from: 'ingredients',
+              localField: 'ingredientId',
+              foreignField: '_id',
+              as: 'ingredient',
+            },
+          },
+          {
+            $lookup: {
+              from: 'zones',
+              localField: 'zoneId',
+              foreignField: '_id',
+              as: 'zone',
+            },
+          },
+          {
+            $lookup: {
+              from: 'users',
+              localField: 'performedBy',
+              foreignField: '_id',
+              as: 'user',
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              id: { $toString: '$_id' },
+              createdAt: 1,
+              movementType: 1,
+              quantity: 1,
+              unit: 1,
+              totalCost: 1,
+              ingredientName: {
+                $ifNull: [{ $arrayElemAt: ['$ingredient.name', 0] }, '-'],
+              },
+              zoneName: { $ifNull: [{ $arrayElemAt: ['$zone.name', 0] }, '-'] },
+              performedByName: {
+                $ifNull: [{ $arrayElemAt: ['$user.name', 0] }, '-'],
+              },
+            },
+          },
+        ]),
+      ],
+    );
+
+    return {
+      days,
+      generatedAt: now.toISOString(),
+      trend: buildDailyTrend(lastNDays(now, days), trendRows),
+      stockByZone: stockByZone.map((zone) => ({
+        ...zone,
+        value: roundInsight(zone.value),
+      })),
+      lowStockItems: rankLowStock(levels, LOW_STOCK_LIMIT),
+      recentMovements,
     };
   }
 
