@@ -179,7 +179,7 @@ export function StockCountsPage() {
       <DataTable columns={columns} rows={stockCounts ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีรายการตรวจนับ" />
 
       <Modal isOpen={isCreating} onClose={() => setIsCreating(false)} isDirty={isDirty} title="สร้างรายการตรวจนับสต๊อก">
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Select
             label="โซน"
             placeholder="เลือกโซน"

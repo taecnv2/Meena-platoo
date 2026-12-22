@@ -50,7 +50,7 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+    <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
       <div>
         <h1 className="text-lg font-semibold text-text-primary">เปลี่ยนรหัสผ่าน</h1>
         <p className="text-sm text-text-secondary">กรุณาตั้งรหัสผ่านใหม่ก่อนเริ่มใช้งานระบบ</p>
@@ -78,7 +78,11 @@ export function ChangePasswordPage() {
         error={errors.confirmPassword?.message}
         {...register('confirmPassword')}
       />
-      {formError ? <p className="text-sm text-danger">{formError}</p> : null}
+      {formError ? (
+        <p role="alert" className="text-sm text-danger">
+          {formError}
+        </p>
+      ) : null}
       <Button type="submit" isLoading={isSubmitting} className="mt-2 w-full">
         เปลี่ยนรหัสผ่าน
       </Button>

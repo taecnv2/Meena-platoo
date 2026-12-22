@@ -252,7 +252,7 @@ export function DashboardPage() {
             <div className="flex items-center justify-between px-1">
               <h2 className="text-base font-bold text-text-primary">ความเคลื่อนไหวล่าสุด</h2>
               {can(PERMISSIONS.INVENTORY_READ) ? (
-                <Link to="/inventory/movements" className="text-sm font-semibold text-primary hover:underline">
+                <Link to="/inventory/movements" className="-my-2 inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline">
                   ประวัติทั้งหมด
                 </Link>
               ) : null}
@@ -273,7 +273,7 @@ export function DashboardPage() {
                 },
                 { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => <span className="font-medium">{row.ingredientName}</span> },
                 { key: 'zone', header: 'โซน', render: (row) => row.zoneName },
-                { key: 'qty', header: 'จำนวน', className: 'text-right num', render: (row) => `${formatNumber(row.quantity)} ${row.unit}` },
+                { key: 'qty', header: 'จำนวน', className: 'text-right num', render: (row) => `${formatNumber(row.quantity)} ${row.unitName ?? row.unit}` },
                 { key: 'value', header: 'มูลค่า', className: 'text-right num', render: (row) => formatCurrency(row.totalCost) },
                 { key: 'by', header: 'โดย', render: (row) => row.performedByName },
               ]}
@@ -382,7 +382,7 @@ function LowStockCard({
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold text-text-primary">ของใกล้หมด · เรียงตามความเร่งด่วน</h2>
         {canSeeStock ? (
-          <Link to="/inventory/balances" className="text-sm font-semibold text-primary hover:underline">
+          <Link to="/inventory/balances" className="-my-2 inline-flex min-h-10 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline">
             ดูสต๊อกทั้งหมด
           </Link>
         ) : null}

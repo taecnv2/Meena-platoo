@@ -585,7 +585,9 @@ export class ReportsService {
       ]),
       this.ingredientModel
         .find({ status: 'ACTIVE' })
-        .populate<{ baseUnitId: { code: string } | null }>('baseUnitId', 'code')
+        .populate<{
+          baseUnitId: { code: string; name: string } | null;
+        }>('baseUnitId', 'code name')
         .lean(),
     ]);
 
@@ -608,7 +610,8 @@ export class ReportsService {
       return {
         ingredientId: id,
         ingredientName: ingredient.name,
-        unit: ingredient.baseUnitId?.code ?? '-',
+        // Thai unit name for people reading the report and its CSV/PDF export.
+        unit: ingredient.baseUnitId?.name ?? ingredient.baseUnitId?.code ?? '-',
         totalQuantity,
         totalValue: round2(stock?.value ?? 0),
         minimumStock: ingredient.minimumStock,
