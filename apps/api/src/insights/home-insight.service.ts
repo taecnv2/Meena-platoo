@@ -10,13 +10,10 @@ import {
 } from '../common/utils/business-date.util';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import type { Ingredient } from '../ingredients/schemas/ingredient.schema';
+import { zoneMinimumOf } from '../ingredients/zone-minimum.util';
 import { InventoryService } from '../inventory/inventory.service';
 import { StockExpiryService } from '../inventory/stock-expiry.service';
-import {
-  DAY_MS,
-  usageSpanDays,
-  USAGE_WINDOW_DAYS,
-} from '../inventory/stock-overview.util';
+import { UsageForecastService } from '../inventory/usage-forecast.service';
 import {
   Requisition,
   type RequisitionDocument,
@@ -24,15 +21,9 @@ import {
 } from '../requisitions/schemas/requisition.schema';
 import { CountRoundsService } from '../stock-counts/count-rounds.service';
 import {
-  StockMovement,
-  type StockMovementDocument,
-} from '../stock-movements/schemas/stock-movement.schema';
-import {
   SupplierBillsService,
   type BillTotals,
 } from '../supplier-bills/supplier-bills.service';
-import type { Unit } from '../units/schemas/unit.schema';
-import { UnitsService } from '../units/units.service';
 import type { Zone } from '../zones/schemas/zone.schema';
 import { ZonesService } from '../zones/zones.service';
 import { zoneNeed } from './zone-need.util';
@@ -81,6 +72,8 @@ export interface HomeInsight {
     quantity: number;
     /** Usable in the warehouse. */
     warehouseQuantity: number;
+    /** The zone's own minimum; 0 = not set. */
+    minimumStock: number;
     daysLeft: number | null;
     suggestedQuantity: number | null;
   }>;
@@ -92,11 +85,9 @@ export class HomeInsightService {
   constructor(
     @InjectModel(Requisition.name)
     private readonly requisitionModel: Model<RequisitionDocument>,
-    @InjectModel(StockMovement.name)
-    private readonly movementModel: Model<StockMovementDocument>,
     private readonly zonesService: ZonesService,
     private readonly ingredientsService: IngredientsService,
-    private readonly unitsService: UnitsService,
+    private readonly usageForecastService: UsageForecastService,
     private readonly inventoryService: InventoryService,
     private readonly stockExpiryService: StockExpiryService,
     private readonly countRoundsService: CountRoundsService,
@@ -131,7 +122,7 @@ export class HomeInsightService {
         !user.isSuperScope &&
         can(PERMISSION_CODES.INVENTORY_READ) &&
         can(PERMISSION_CODES.REQUISITION_CREATE)
-          ? this.getLowStock(idsOf(supplied), warehouse._id.toString())
+          ? this.getLowStock(idsOf(supplied), warehouse._id.toString(), today)
           : [],
         can(PERMISSION_CODES.PURCHASING_APPROVE)
           ? this.supplierBillsService.getSummary(today)
@@ -233,114 +224,58 @@ export class HomeInsightService {
     ];
   }
 
+  /** Items these zones work with, plus those they have a minimum for. */
   private async getLowStock(
     zoneIds: string[],
     warehouseId: string,
+    today: string,
   ): Promise<HomeInsight['lowStock']> {
     if (zoneIds.length === 0) {
       return [];
     }
-    const now = new Date();
-    const since = new Date(now.getTime() - USAGE_WINDOW_DAYS * DAY_MS);
-    const [activity, first, ingredients, units, warehouse, ...zoneStocks] =
+    const [usage, patterns, ingredients, warehouse, ...zoneStocks] =
       await Promise.all([
-        this.movementModel.aggregate<{
-          _id: {
-            ingredientId: Types.ObjectId;
-            zoneId: Types.ObjectId;
-            unit: string;
-          };
-          used: number;
-        }>([
-          {
-            $match: {
-              zoneId: { $in: zoneIds.map((id) => new Types.ObjectId(id)) },
-              createdAt: { $gte: since },
-              movementType: {
-                $in: [
-                  'STOCK_OUT',
-                  'AUTO_DEDUCTION',
-                  'PRODUCTION_OUT',
-                  'AUTO_DEDUCTION_CANCEL',
-                  // Not usage, but it shows that this zone works with the item.
-                  'TRANSFER_IN',
-                ],
-              },
-            },
-          },
-          {
-            $group: {
-              _id: {
-                ingredientId: '$ingredientId',
-                zoneId: '$zoneId',
-                unit: '$unit',
-              },
-              used: {
-                $sum: {
-                  $switch: {
-                    branches: [
-                      {
-                        case: { $eq: ['$movementType', 'TRANSFER_IN'] },
-                        then: 0,
-                      },
-                      {
-                        case: {
-                          $eq: ['$movementType', 'AUTO_DEDUCTION_CANCEL'],
-                        },
-                        then: { $multiply: ['$quantity', -1] },
-                      },
-                    ],
-                    default: '$quantity',
-                  },
-                },
-              },
-            },
-          },
-        ]),
-        this.movementModel
-          .findOne()
-          .sort({ _id: 1 })
-          .select('createdAt')
-          .lean<{ createdAt: Date } | null>(),
+        this.usageForecastService.getZoneUsage(zoneIds),
+        this.usageForecastService.getPatterns(),
         this.ingredientsService.findAll() as Promise<Array<WithId<Ingredient>>>,
-        this.unitsService.findAll() as Promise<Array<WithId<Unit>>>,
         this.inventoryService.getUsableQuantities(warehouseId),
         ...zoneIds.map((id) => this.inventoryService.getUsableQuantities(id)),
       ]);
-    const days = usageSpanDays(now, first?.createdAt ?? null);
-    const unitCode = new Map(units.map((u) => [u._id.toString(), u.code]));
-    const activeUnit = new Map(
-      ingredients
-        .filter((row) => row.status === 'ACTIVE')
-        .map((row) => [
-          row._id.toString(),
-          unitCode.get(row.baseUnitId.toString()),
-        ]),
+    const usageByPlace = new Map(
+      usage.map((row) => [`${row.ingredientId}|${row.zoneId}`, row.dailyUsage]),
     );
-    const stockByZone = new Map(
-      zoneIds.map((zoneId, index) => [zoneId, zoneStocks[index]]),
-    );
-    return activity
-      .flatMap((row) => {
-        const ingredientId = row._id.ingredientId.toString();
-        const zoneId = row._id.zoneId.toString();
-        if (activeUnit.get(ingredientId) !== row._id.unit) {
-          return [];
-        }
-        const quantity = stockByZone.get(zoneId)?.get(ingredientId) ?? 0;
-        const need = zoneNeed(quantity, row.used / days);
-        return need
-          ? [
-              {
-                ingredientId,
-                zoneId,
-                quantity,
-                warehouseQuantity: warehouse.get(ingredientId) ?? 0,
-                ...need,
-              },
-            ]
-          : [];
-      })
+    const active = ingredients.filter((row) => row.status === 'ACTIVE');
+    return zoneIds
+      .flatMap((zoneId, index) =>
+        active.flatMap((ingredient) => {
+          const ingredientId = ingredient._id.toString();
+          const dailyUsage = usageByPlace.get(`${ingredientId}|${zoneId}`);
+          const minimumStock = zoneMinimumOf(ingredient, zoneId);
+          if (dailyUsage === undefined && minimumStock <= 0) {
+            return [];
+          }
+          const quantity = zoneStocks[index].get(ingredientId) ?? 0;
+          const need = zoneNeed({
+            usableQuantity: quantity,
+            dailyUsage: dailyUsage ?? 0,
+            pattern: patterns.get(ingredientId) ?? null,
+            today,
+            minimumStock,
+          });
+          return need
+            ? [
+                {
+                  ingredientId,
+                  zoneId,
+                  quantity,
+                  warehouseQuantity: warehouse.get(ingredientId) ?? 0,
+                  minimumStock,
+                  ...need,
+                },
+              ]
+            : [];
+        }),
+      )
       .sort(
         (a, b) =>
           Number(a.quantity > 0) - Number(b.quantity > 0) ||

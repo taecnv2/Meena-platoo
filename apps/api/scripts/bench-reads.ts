@@ -97,6 +97,8 @@ async function main(): Promise<void> {
       require('../src/stock-movements/stock-movements.service') as typeof import('../src/stock-movements/stock-movements.service');
     const { IngredientInsightService } =
       require('../src/insights/ingredient-insight.service') as typeof import('../src/insights/ingredient-insight.service');
+    const { UsageForecastService } =
+      require('../src/inventory/usage-forecast.service') as typeof import('../src/inventory/usage-forecast.service');
     /* eslint-enable @typescript-eslint/no-require-imports */
     const app = await NestFactory.createApplicationContext(AppModule, {
       logger: ['error'],
@@ -112,6 +114,7 @@ async function main(): Promise<void> {
     const reports = app.get(OperationalReportsService, strict);
     const movements = app.get(StockMovementsService, strict);
     const insight = app.get(IngredientInsightService, strict);
+    const forecast = app.get(UsageForecastService, strict);
     const owner = {
       id: new Types.ObjectId().toString(),
       isSuperScope: true,
@@ -136,6 +139,7 @@ async function main(): Promise<void> {
         'ledger 30 days',
         () => reports.getLedger({ dateFrom: day(30), dateTo: day(1) }),
       ],
+      ['weekday patterns', () => forecast.getPatterns()],
       ['movement list', () => movements.findAll({})],
     ];
 

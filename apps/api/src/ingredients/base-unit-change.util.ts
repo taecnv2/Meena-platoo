@@ -28,6 +28,7 @@ export interface BaseUnitChangeFields {
   defaultCost: number;
   minimumStock: number;
   maximumStock: number;
+  zoneMinimums: Array<{ zoneId: string; quantity: number }>;
 }
 
 /**
@@ -43,6 +44,10 @@ export function convertIngredientToNewBase(
     defaultCost: number;
     minimumStock: number;
     maximumStock: number;
+    zoneMinimums?: Array<{
+      zoneId: { toString(): string };
+      quantity: number;
+    }>;
   },
   newBaseUnitId: string,
   factor: number,
@@ -67,6 +72,10 @@ export function convertIngredientToNewBase(
     defaultCost: roundCost(ingredient.defaultCost / factor),
     minimumStock: roundQuantity(ingredient.minimumStock * factor),
     maximumStock: roundQuantity(ingredient.maximumStock * factor),
+    zoneMinimums: (ingredient.zoneMinimums ?? []).map((row) => ({
+      zoneId: row.zoneId.toString(),
+      quantity: roundQuantity(row.quantity * factor),
+    })),
   };
 }
 

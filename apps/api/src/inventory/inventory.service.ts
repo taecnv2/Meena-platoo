@@ -10,6 +10,7 @@ import { ClientSession, Connection, QueryFilter, Model, Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
+import { zoneMinimumOf } from '../ingredients/zone-minimum.util';
 import {
   type MovementLot,
   type MovementType,
@@ -62,14 +63,14 @@ export interface BalanceFilter {
   zoneIds?: string[];
 }
 
+/** Ingredient, then zone, then the net change in base units. */
+type StockChanges = Map<string, Map<string, number>>;
+
 @Injectable()
 export class InventoryService {
   private readonly logger = new Logger(InventoryService.name);
-  /** Net base-unit change per ingredient for each open transaction, to spot items running low. */
-  private readonly pendingChanges = new WeakMap<
-    ClientSession,
-    Map<string, number>
-  >();
+  /** Net base-unit change per ingredient and zone of each open transaction, to spot items running low. */
+  private readonly pendingChanges = new WeakMap<ClientSession, StockChanges>();
 
   /** Purchases of each open transaction, to compare prices once it is committed. */
   private readonly pendingReceipts = new WeakMap<ClientSession, Receipt[]>();
@@ -520,6 +521,7 @@ export class InventoryService {
       if (changes) {
         // After commit and not awaited: an alert must never slow down or fail the stock change.
         void this.notifyStockRunningLow(changes);
+        void this.notifyZonesRunningLow(changes);
       }
       const receipts = this.pendingReceipts.get(session);
       if (receipts?.length) {
@@ -571,18 +573,26 @@ export class InventoryService {
       return;
     }
     const changes = this.pendingChanges.get(session);
-    changes?.set(
-      input.ingredientId,
-      (changes.get(input.ingredientId) ?? 0) + delta,
-    );
+    if (!changes) {
+      return;
+    }
+    const byZone = changes.get(input.ingredientId) ?? new Map<string, number>();
+    byZone.set(input.zoneId, (byZone.get(input.zoneId) ?? 0) + delta);
+    changes.set(input.ingredientId, byZone);
   }
 
   /** Tells the people who restock when this change pushed an item to its minimum or to zero. */
-  private async notifyStockRunningLow(
-    changes: Map<string, number>,
-  ): Promise<void> {
+  private async notifyStockRunningLow(changes: StockChanges): Promise<void> {
     try {
-      const reduced = [...changes].filter(([, delta]) => delta < 0);
+      const reduced = [...changes]
+        .map(
+          ([ingredientId, byZone]) =>
+            [
+              ingredientId,
+              [...byZone.values()].reduce((sum, delta) => sum + delta, 0),
+            ] as const,
+        )
+        .filter(([, delta]) => delta < 0);
       const low: string[] = [];
       const out: string[] = [];
       const ids = reduced.map(([ingredientId]) => ingredientId);
@@ -630,6 +640,65 @@ export class InventoryService {
     } catch (error) {
       this.logger.error(
         'Failed to send the low-stock notification',
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+
+  /** Tells the people who requisition for a zone when this change took an item to that zone's minimum. */
+  private async notifyZonesRunningLow(changes: StockChanges): Promise<void> {
+    try {
+      const reduced = [...changes].flatMap(([ingredientId, byZone]) =>
+        [...byZone]
+          .filter(([, delta]) => delta < 0)
+          .map(([zoneId, delta]) => ({ ingredientId, zoneId, delta })),
+      );
+      if (reduced.length === 0) {
+        return;
+      }
+      const ingredients = await this.ingredientsService.findManyWithUnit(
+        reduced.map((row) => row.ingredientId),
+      );
+      const watched = reduced.flatMap((row) => {
+        const ingredient = ingredients.get(row.ingredientId)!;
+        const minimum = zoneMinimumOf(ingredient, row.zoneId);
+        return minimum > 0 ? [{ ...row, name: ingredient.name, minimum }] : [];
+      });
+      const lowByZone = new Map<string, string[]>();
+      for (const zoneId of new Set(watched.map((row) => row.zoneId))) {
+        const rows = watched.filter((row) => row.zoneId === zoneId);
+        const quantities = await this.getQuantities(
+          zoneId,
+          rows.map((row) => row.ingredientId),
+        );
+        const crossed = rows.filter((row) => {
+          const now = quantities.get(row.ingredientId) ?? 0;
+          return (
+            now <= row.minimum && roundQuantity(now - row.delta) > row.minimum
+          );
+        });
+        if (crossed.length > 0) {
+          lowByZone.set(
+            zoneId,
+            crossed.map((row) => row.name),
+          );
+        }
+      }
+      for (const [zoneId, names] of lowByZone) {
+        const zone = await this.zonesService.findById(zoneId);
+        await this.notificationsService.notifyByPermission({
+          permissions: [PERMISSION_CODES.REQUISITION_CREATE],
+          zoneId,
+          type: 'STOCK_LOW',
+          title: `ของใน ${zone.name} ถึงขั้นต่ำ`,
+          message: `ควรเบิกเพิ่ม: ${summarizeNames(names)}`,
+          entity: 'Zone',
+          entityId: zoneId,
+        });
+      }
+    } catch (error) {
+      this.logger.error(
+        'Failed to send the low-stock notification of a zone',
         error instanceof Error ? error.stack : undefined,
       );
     }

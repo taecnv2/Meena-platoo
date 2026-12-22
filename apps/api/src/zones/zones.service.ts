@@ -83,6 +83,19 @@ export class ZonesService {
     return zone;
   }
 
+  /** The main warehouse is restocked by purchasing, which goes by the whole restaurant's minimum. */
+  async assertCanHaveMinimum(zoneId: string): Promise<void> {
+    const zone = await this.findById(zoneId);
+    if (zone.status !== 'ACTIVE') {
+      throw new BadRequestException('โซนนี้ปิดใช้งานอยู่');
+    }
+    if (zone.code === WAREHOUSE_ZONE_CODE) {
+      throw new BadRequestException(
+        'คลังสินค้าหลักใช้ขั้นต่ำทั้งร้าน ตั้งได้ที่หน้า ตั้งราคาและขั้นต่ำ',
+      );
+    }
+  }
+
   /** Zones stock is drawn from on requisitions: the WAREHOUSE plus any zone that receives goods. */
   async isStockSource(zoneId: string): Promise<boolean> {
     const zone = await this.zoneModel.findById(zoneId).lean();

@@ -47,6 +47,7 @@ describe('convertIngredientToNewBase', () => {
         defaultCost: 600,
         minimumStock: 2,
         maximumStock: 10,
+        zoneMinimums: [{ zoneId: 'kitchen', quantity: 1.5 }],
       },
       'bottle',
       12,
@@ -57,6 +58,7 @@ describe('convertIngredientToNewBase', () => {
         { unitId: 'case', factor: 12 },
         { unitId: 'pallet', factor: 600 },
       ],
+      zoneMinimums: [{ zoneId: 'kitchen', quantity: 18 }],
       defaultCost: 50,
       minimumStock: 24,
       maximumStock: 120,
@@ -78,6 +80,7 @@ describe('convertIngredientToNewBase', () => {
 
     expect(result).toEqual({
       unitConversions: [{ unitId: 'bottle', factor: 0.083333333 }],
+      zoneMinimums: [],
       defaultCost: 600,
       minimumStock: 2,
       maximumStock: 0,

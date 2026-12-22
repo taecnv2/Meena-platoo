@@ -14,6 +14,8 @@ import {
 } from '../ingredients/unit-conversion.util';
 import { StockLotsService } from '../inventory/stock-lots.service';
 import { StockOverviewService } from '../inventory/stock-overview.service';
+import { UsageForecastService } from '../inventory/usage-forecast.service';
+import { usageByWeekday } from '../inventory/usage-forecast.util';
 import {
   PurchaseOrder,
   type PurchaseOrderDocument,
@@ -56,6 +58,10 @@ export interface ReorderRow {
   /** On submitted purchase orders, not delivered yet; base unit. */
   incoming: number;
   averageDailyUsage: number;
+  /** Expected use of each weekday, Monday first; null when it can't be told yet. */
+  usageByWeekday: number[] | null;
+  /** Expected use over the days the order has to cover. */
+  expectedUsage: number;
   daysLeft: number | null;
   isUrgent: boolean;
   isCappedByShelfLife: boolean;
@@ -97,6 +103,7 @@ export class ProcurementService {
     private readonly suppliersService: SuppliersService,
     private readonly stockOverviewService: StockOverviewService,
     private readonly stockLotsService: StockLotsService,
+    private readonly usageForecastService: UsageForecastService,
     private readonly stockSettingsService: StockSettingsService,
     private readonly purchasingService: PurchasingService,
     private readonly auditLogsService: AuditLogsService,
@@ -106,7 +113,7 @@ export class ProcurementService {
   async getReorderSuggestions(
     days = DEFAULT_REORDER_DAYS,
   ): Promise<ReorderSuggestions> {
-    const [context, overview, expired, incoming, madeInHouse] =
+    const [context, overview, expired, incoming, madeInHouse, patterns] =
       await Promise.all([
         this.loadContext(),
         this.stockOverviewService.getOverview(),
@@ -115,7 +122,9 @@ export class ProcurementService {
         this.movementModel.distinct('ingredientId', {
           movementType: 'PRODUCTION_IN',
         }),
+        this.usageForecastService.getPatterns(),
       ]);
+    const today = businessDate();
     const overviewById = new Map(
       overview.rows.map((row) => [row.ingredientId, row]),
     );
@@ -140,10 +149,13 @@ export class ProcurementService {
         roundQuantity(stock.quantity - (expired.get(id) ?? 0)),
       );
       const onOrder = roundQuantity(incoming.get(id) ?? 0);
+      const pattern = patterns.get(id) ?? null;
       const plan = planReorder({
         onHand,
         incoming: onOrder,
         dailyUsage: stock.averageDailyConsumption,
+        pattern,
+        today,
         minimumStock: ingredient.minimumStock,
         leadTimeDays: ingredient.leadTimeDays ?? 1,
         shelfLifeDays: ingredient.trackExpiry
@@ -160,6 +172,8 @@ export class ProcurementService {
         onHand,
         incoming: onOrder,
         averageDailyUsage: stock.averageDailyConsumption,
+        usageByWeekday: usageByWeekday(stock.averageDailyConsumption, pattern),
+        expectedUsage: plan.expectedUsage,
         daysLeft: plan.daysLeft,
         isUrgent: plan.isUrgent,
         isCappedByShelfLife: plan.isCappedByShelfLife,

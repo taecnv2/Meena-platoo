@@ -5,6 +5,8 @@ describe('planReorder', () => {
     onHand: 10,
     incoming: 0,
     dailyUsage: 5,
+    pattern: null,
+    today: '2026-12-21',
     minimumStock: 0,
     leadTimeDays: 1,
     shelfLifeDays: null,
@@ -16,6 +18,7 @@ describe('planReorder', () => {
     expect(planReorder(base)).toEqual({
       quantity: 30,
       daysLeft: 2,
+      expectedUsage: 40,
       isUrgent: true,
       isCappedByShelfLife: false,
     });
@@ -38,6 +41,24 @@ describe('planReorder', () => {
     expect(
       planReorder({ ...base, dailyUsage: 0, onHand: 2, minimumStock: 6 }),
     ).toMatchObject({ quantity: 4, daysLeft: null, isUrgent: true });
+  });
+
+  it('orders for the weekend when the weekend is coming', () => {
+    const pattern = [0.6, 0.6, 0.6, 0.6, 0.6, 2, 2];
+    const order = (today: string) =>
+      planReorder({ ...base, onHand: 9, pattern, days: 3, today });
+    // Monday to Thursday uses 12, Friday to Monday 26.
+    expect(order('2026-12-21')).toMatchObject({
+      quantity: 3,
+      expectedUsage: 12,
+      daysLeft: 3,
+    });
+    expect(order('2026-12-25')).toMatchObject({
+      quantity: 17,
+      expectedUsage: 26,
+      daysLeft: 1,
+      isUrgent: true,
+    });
   });
 
   it('orders nothing when stock is enough', () => {

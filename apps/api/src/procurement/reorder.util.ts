@@ -1,4 +1,9 @@
 import { roundQuantity } from '../ingredients/unit-conversion.util';
+import {
+  daysCovered,
+  forecastUsage,
+  type WeekdayPattern,
+} from '../inventory/usage-forecast.util';
 
 /** Goods running out this many days after a delivery could arrive are worth ordering today. */
 const URGENT_MARGIN_DAYS = 2;
@@ -9,6 +14,10 @@ export interface ReorderInput {
   /** Ordered but not delivered yet, base unit. */
   incoming: number;
   dailyUsage: number;
+  /** Which weekdays use more; null spreads the use evenly. */
+  pattern: WeekdayPattern | null;
+  /** The first day the goods have to last. */
+  today: string;
   minimumStock: number;
   leadTimeDays: number;
   /** Null when the goods don't expire. */
@@ -23,6 +32,8 @@ export interface ReorderPlan {
   /** In order units; 0 = nothing to order. */
   quantity: number;
   daysLeft: number | null;
+  /** Expected use until the next order arrives, base unit. */
+  expectedUsage: number;
   isUrgent: boolean;
   /** The quantity was held back so the goods are used before they expire. */
   isCappedByShelfLife: boolean;
@@ -38,11 +49,20 @@ export function planReorder(input: ReorderInput): ReorderPlan {
   const coverDays = isCappedByShelfLife
     ? (input.shelfLifeDays as number)
     : wantedDays;
-  const target = Math.max(input.dailyUsage * coverDays, input.minimumStock);
-  const daysLeft =
-    input.dailyUsage > 0
-      ? Math.floor(roundQuantity(available / input.dailyUsage))
-      : null;
+  const expectedUsage = forecastUsage(
+    input.dailyUsage,
+    input.pattern,
+    input.today,
+    coverDays,
+  );
+  const target = Math.max(expectedUsage, input.minimumStock);
+  const covered = daysCovered(
+    available,
+    input.dailyUsage,
+    input.pattern,
+    input.today,
+  );
+  const daysLeft = covered === null ? null : Math.floor(covered);
   const isBelowMinimum =
     input.minimumStock > 0 && available <= input.minimumStock;
   const quantity = roundUpToOrder(
@@ -52,6 +72,7 @@ export function planReorder(input: ReorderInput): ReorderPlan {
   return {
     quantity,
     daysLeft,
+    expectedUsage,
     isUrgent:
       quantity > 0 &&
       (isBelowMinimum ||

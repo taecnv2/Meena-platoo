@@ -4,6 +4,7 @@ import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { Unit, UnitSchema } from '../units/schemas/unit.schema';
 import { CategoriesModule } from '../categories/categories.module';
 import { UnitsModule } from '../units/units.module';
+import { ZonesModule } from '../zones/zones.module';
 import { Ingredient, IngredientSchema } from './schemas/ingredient.schema';
 import { IngredientsController } from './ingredients.controller';
 import { IngredientsService } from './ingredients.service';
@@ -17,6 +18,7 @@ import { IngredientsService } from './ingredients.service';
     AuditLogsModule,
     CategoriesModule,
     UnitsModule,
+    ZonesModule,
   ],
   controllers: [IngredientsController],
   providers: [IngredientsService],

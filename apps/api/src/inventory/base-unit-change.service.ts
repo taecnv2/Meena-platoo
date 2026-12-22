@@ -15,6 +15,7 @@ import {
   suggestBaseUnitFactor,
 } from '../ingredients/base-unit-change.util';
 import { IngredientsService } from '../ingredients/ingredients.service';
+import { toZoneMinimums } from '../ingredients/zone-minimum.util';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
 import {
   PurchaseOrder,
@@ -232,6 +233,7 @@ export class BaseUnitChangeService {
       defaultCost: ingredient.defaultCost,
       minimumStock: ingredient.minimumStock,
       maximumStock: ingredient.maximumStock,
+      zoneMinimums: toZoneMinimums(ingredient.zoneMinimums),
     };
 
     const [balances, zones] = await Promise.all([

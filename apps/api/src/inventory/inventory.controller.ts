@@ -36,7 +36,12 @@ import {
   type StockOverview,
 } from './stock-overview.service';
 import { DateStockDto, SetLotExpiryDto } from './dto/stock-lot.dto';
+import { ZoneUsageQueryDto } from './dto/zone-usage-query.dto';
 import { InventoryService } from './inventory.service';
+import {
+  UsageForecastService,
+  type ZoneMinimumSuggestion,
+} from './usage-forecast.service';
 import {
   StockExpiryService,
   type ExpiryOverview,
@@ -63,6 +68,7 @@ export class InventoryController {
     private readonly stockExpiryService: StockExpiryService,
     private readonly stockLotsService: StockLotsService,
     private readonly auditLogsService: AuditLogsService,
+    private readonly usageForecastService: UsageForecastService,
   ) {}
 
   /** One row per ingredient (empty ones included): quantity by zone, status, days left, last price. */
@@ -72,6 +78,16 @@ export class InventoryController {
     return this.stockOverviewService.getOverview({
       zoneIds: user.isSuperScope ? undefined : user.zoneIds,
     });
+  }
+
+  /** How much one zone uses a day, and the minimum that suggests. */
+  @RequirePermission(PERMISSION_CODES.INVENTORY_READ)
+  @ZoneScope({ source: 'query', field: 'zoneId' })
+  @Get('zone-usage')
+  getZoneUsage(
+    @Query() { zoneId }: ZoneUsageQueryDto,
+  ): Promise<ZoneMinimumSuggestion[]> {
+    return this.usageForecastService.getZoneMinimumSuggestions(zoneId);
   }
 
   /** Dated stock, soonest expiry first, plus tracked stock that still has no date. */

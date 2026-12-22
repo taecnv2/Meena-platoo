@@ -89,22 +89,60 @@ describe('judgeDelivery', () => {
 });
 
 describe('zoneNeed', () => {
+  const FRIDAY = '2026-12-25';
+  const need = (
+    usableQuantity: number,
+    dailyUsage: number,
+    extra: Partial<Parameters<typeof zoneNeed>[0]> = {},
+  ) =>
+    zoneNeed({
+      usableQuantity,
+      dailyUsage,
+      pattern: null,
+      today: FRIDAY,
+      minimumStock: 0,
+      ...extra,
+    });
+
   it('leaves a zone with enough stock alone', () => {
-    expect(zoneNeed(25, 10)).toBeNull();
-    expect(zoneNeed(5, 0)).toBeNull();
+    expect(need(25, 10)).toBeNull();
+    expect(need(5, 0)).toBeNull();
+    expect(need(6, 0, { minimumStock: 5 })).toBeNull();
   });
 
   it('suggests filling up for two days', () => {
-    expect(zoneNeed(6, 9)).toEqual({ daysLeft: 0.7, suggestedQuantity: 12 });
-    expect(zoneNeed(0, 9)).toEqual({ daysLeft: 0, suggestedQuantity: 18 });
+    expect(need(6, 9)).toEqual({ daysLeft: 0.7, suggestedQuantity: 12 });
+    expect(need(0, 9)).toEqual({ daysLeft: 0, suggestedQuantity: 18 });
   });
 
   it('asks for at least a day of use, and keeps small amounts exact', () => {
-    expect(zoneNeed(19, 10)?.suggestedQuantity).toBe(10);
-    expect(zoneNeed(0, 0.2)?.suggestedQuantity).toBe(0.4);
+    expect(need(19, 10)?.suggestedQuantity).toBe(10);
+    expect(need(0, 0.2)?.suggestedQuantity).toBe(0.4);
   });
 
   it('still reports an empty zone when nobody records its use', () => {
-    expect(zoneNeed(0, 0)).toEqual({ daysLeft: null, suggestedQuantity: null });
+    expect(need(0, 0)).toEqual({ daysLeft: null, suggestedQuantity: null });
+  });
+
+  it('warns before a busy weekend, not before quiet days', () => {
+    const pattern = [0.6, 0.6, 0.6, 0.6, 0.6, 2, 2];
+    expect(need(22, 10, { pattern })).toEqual({
+      daysLeft: 1.8,
+      suggestedQuantity: 10,
+    });
+    expect(need(22, 10, { pattern, today: '2026-12-21' })).toBeNull();
+  });
+
+  it('warns at the minimum of the zone however slowly it is used', () => {
+    expect(need(5, 0, { minimumStock: 5 })).toEqual({
+      daysLeft: null,
+      suggestedQuantity: null,
+    });
+    expect(need(2, 0, { minimumStock: 5 })?.suggestedQuantity).toBe(3);
+    expect(need(5, 1, { minimumStock: 5 })).toEqual({
+      daysLeft: 5,
+      suggestedQuantity: 1,
+    });
+    expect(need(2, 1, { minimumStock: 8 })?.suggestedQuantity).toBe(7);
   });
 });
