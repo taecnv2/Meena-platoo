@@ -1,6 +1,5 @@
 import { createWithCode } from '../common/utils/document-code.util';
-import { round4 } from '../common/utils/number.util';
-import { round2 } from '../common/utils/number.util';
+import { round2, round4 } from '../common/utils/number.util';
 import {
   BadRequestException,
   ForbiddenException,
@@ -8,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, QueryFilter } from 'mongoose';
+import { Model, QueryFilter, Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import type { RequestUser } from '../common/types/authenticated-request';
@@ -20,6 +19,7 @@ import {
 import { InventoryService } from '../inventory/inventory.service';
 import { CreateProductionDto } from './dto/create-production.dto';
 import { allocateProductionCost } from './production-cost.util';
+import { toLine, withInputs } from './production-line.util';
 import {
   ProductionBatch,
   ProductionBatchDocument,
@@ -34,6 +34,17 @@ export interface FindProductionFilter {
   dateTo?: string;
 }
 
+/** Everything about a batch that is decided before its number is given out. */
+export type ProductionDraft = Pick<
+  ProductionBatch,
+  | 'inputs'
+  | 'outputs'
+  | 'wasteQuantity'
+  | 'yieldPercent'
+  | 'totalCost'
+  | 'remark'
+> & { zoneId: string; prepRecipeId: Types.ObjectId | null };
+
 @Injectable()
 export class ProductionService {
   constructor(
@@ -44,7 +55,7 @@ export class ProductionService {
     private readonly auditLogsService: AuditLogsService,
   ) {}
 
-  findAll(filter: FindProductionFilter): Promise<ProductionBatch[]> {
+  async findAll(filter: FindProductionFilter): Promise<ProductionBatch[]> {
     const query: QueryFilter<ProductionBatchDocument> = {};
     if (filter.zoneIds) {
       // A requested zone narrows the user's own zones; it never widens them.
@@ -59,6 +70,7 @@ export class ProductionService {
     if (filter.ingredientId) {
       query.$or = [
         { 'input.ingredientId': filter.ingredientId },
+        { 'inputs.ingredientId': filter.ingredientId },
         { 'outputs.ingredientId': filter.ingredientId },
       ];
     }
@@ -66,11 +78,12 @@ export class ProductionService {
     if (createdAt) {
       query.createdAt = createdAt;
     }
-    return this.batchModel
+    const batches = await this.batchModel
       .find(query)
       .sort({ createdAt: -1 })
       .limit(300)
       .lean();
+    return batches.map(withInputs);
   }
 
   async findById(id: string): Promise<ProductionBatch> {
@@ -78,7 +91,7 @@ export class ProductionService {
     if (!batch) {
       throw new NotFoundException('ไม่พบรายการแปรรูปนี้');
     }
-    return batch;
+    return withInputs(batch);
   }
 
   async findZoneIdById(id: string, field: string): Promise<string> {
@@ -141,77 +154,25 @@ export class ProductionService {
       })),
     );
 
-    const inputLine = toLine(input, inputUnitCost, null);
     const outputLines = outputs.map((output, index) =>
-      toLine(
-        output,
-        outputUnitCosts[index],
-        dto.outputs[index].portionWeight ?? null,
-      ),
+      toLine(output, outputUnitCosts[index], {
+        portionWeight: dto.outputs[index].portionWeight,
+      }),
     );
-
-    const batch = await createWithCode({
-      prefix: 'PRD',
-      count: (code) => this.batchModel.countDocuments({ code }),
-      create: (code) =>
-        this.inventoryService.withTransaction(async (session) => {
-          const [doc] = await this.batchModel.create(
-            [
-              {
-                code,
-                zoneId: dto.zoneId,
-                input: inputLine,
-                outputs: outputLines,
-                wasteQuantity: dto.wasteQuantity ?? null,
-                yieldPercent: computeYield(input, outputs, dto),
-                totalCost,
-                performedBy: userId,
-                remark: dto.remark?.trim() || null,
-              },
-            ],
-            { session },
-          );
-          const referenceId = doc._id.toString();
-          await this.inventoryService.decrement(
-            {
-              ingredientId: dto.inputIngredientId,
-              zoneId: dto.zoneId,
-              quantity: inputLine.quantity,
-              unit: inputLine.unit,
-              movementType: 'PRODUCTION_OUT',
-              referenceType: 'PRODUCTION',
-              referenceId,
-              unitCost: inputLine.unitCost,
-              performedBy: userId,
-              inputQuantity: inputLine.inputQuantity,
-              inputUnit: inputLine.inputUnit,
-              remark: code,
-            },
-            session,
-          );
-          for (const line of outputLines) {
-            await this.inventoryService.increment(
-              {
-                ingredientId: line.ingredientId.toString(),
-                zoneId: dto.zoneId,
-                quantity: line.quantity,
-                unit: line.unit,
-                movementType: 'PRODUCTION_IN',
-                referenceType: 'PRODUCTION',
-                referenceId,
-                unitCost: line.unitCost,
-                performedBy: userId,
-                inputQuantity: line.inputQuantity,
-                inputUnit: line.inputUnit,
-                remark: code,
-              },
-              session,
-            );
-          }
-          return doc.toObject();
-        }),
-      conflictMessage: 'ไม่สามารถสร้างเลขที่รายการแปรรูปได้ กรุณาลองใหม่',
-    });
+    const batch = await this.saveBatch(
+      {
+        zoneId: dto.zoneId,
+        prepRecipeId: null,
+        inputs: [toLine(input, inputUnitCost, {})],
+        outputs: outputLines,
+        wasteQuantity: dto.wasteQuantity ?? null,
+        yieldPercent: computeYield(input, outputs, dto),
+        totalCost,
+        remark: dto.remark?.trim() || null,
+      },
+      userId,
+      { updateDefaultCost: !!dto.updateDefaultCost },
+    );
 
     if (dto.updateDefaultCost) {
       for (const line of outputLines) {
@@ -221,6 +182,62 @@ export class ProductionService {
         });
       }
     }
+    return batch;
+  }
+
+  /**
+   * Writes the batch and its stock movements in one transaction. `averagesCost` moves the
+   * outputs' standard cost like a delivery does (prep recipes); `updateDefaultCost` only records
+   * that the caller overwrites it.
+   */
+  async saveBatch(
+    draft: ProductionDraft,
+    userId: string,
+    options: { averagesCost?: boolean; updateDefaultCost?: boolean } = {},
+  ): Promise<ProductionBatch> {
+    const batch = await createWithCode({
+      prefix: 'PRD',
+      count: (code) => this.batchModel.countDocuments({ code }),
+      create: (code) =>
+        this.inventoryService.withTransaction(async (session) => {
+          const [doc] = await this.batchModel.create(
+            [{ ...draft, code, input: draft.inputs[0], performedBy: userId }],
+            { session },
+          );
+          const movementOf = (line: ProductionLine) => ({
+            ingredientId: line.ingredientId.toString(),
+            zoneId: draft.zoneId,
+            quantity: line.quantity,
+            unit: line.unit,
+            referenceType: 'PRODUCTION' as const,
+            referenceId: doc._id.toString(),
+            unitCost: line.unitCost,
+            performedBy: userId,
+            inputQuantity: line.inputQuantity,
+            inputUnit: line.inputUnit,
+            remark: code,
+          });
+          for (const line of draft.inputs) {
+            await this.inventoryService.decrement(
+              { ...movementOf(line), movementType: 'PRODUCTION_OUT' },
+              session,
+            );
+          }
+          for (const line of draft.outputs) {
+            const movement = {
+              ...movementOf(line),
+              movementType: 'PRODUCTION_IN' as const,
+            };
+            if (options.averagesCost) {
+              await this.inventoryService.receiveProduced(movement, session);
+            } else {
+              await this.inventoryService.increment(movement, session);
+            }
+          }
+          return doc.toObject();
+        }),
+      conflictMessage: 'ไม่สามารถสร้างเลขที่รายการแปรรูปได้ กรุณาลองใหม่',
+    });
     await this.auditLogsService.log({
       userId,
       action: 'PRODUCTION_CREATED',
@@ -229,30 +246,13 @@ export class ProductionService {
       after: {
         code: batch.code,
         zoneId: batch.zoneId,
-        input: batch.input,
-        outputs: batch.outputs,
-        updateDefaultCost: !!dto.updateDefaultCost,
+        inputs: draft.inputs,
+        outputs: draft.outputs,
+        updateDefaultCost: !!options.updateDefaultCost,
       },
     });
     return batch;
   }
-}
-
-function toLine(
-  resolved: ResolvedQuantity,
-  unitCost: number,
-  portionWeight: number | null,
-): ProductionLine {
-  return {
-    ingredientId: resolved.ingredient._id,
-    quantity: resolved.baseQuantity,
-    unit: resolved.baseUnit,
-    inputQuantity: resolved.inputQuantity,
-    inputUnit: resolved.inputUnit,
-    portionWeight,
-    unitCost,
-    totalCost: round2(unitCost * resolved.baseQuantity),
-  };
 }
 
 /** Output weight / input weight, only when the raw ingredient is weighed and every output has a portion weight. */

@@ -29,6 +29,10 @@ export class ProductionLine {
   @Prop({ type: Number, default: null })
   portionWeight!: number | null;
 
+  /** Made from a prep recipe: what the recipe says for that many batches, in the base unit. */
+  @Prop({ type: Number, default: null })
+  expectedQuantity?: number | null;
+
   /** Cost per base unit. */
   @Prop({ required: true, min: 0 })
   unitCost!: number;
@@ -44,6 +48,7 @@ export const ProductionLineSchema =
  * Converting a raw ingredient into portioned items inside one zone (e.g. 4.9 kg salmon ->
  * 10 bags ดอง + 9 bags ซาชิมิ). The raw quantity leaves as PRODUCTION_OUT and each output
  * enters as PRODUCTION_IN, all in one transaction; the raw cost is split across outputs.
+ * Or making a prep recipe: several `inputs`, one output.
  */
 @Schema({
   timestamps: { createdAt: true, updatedAt: false },
@@ -61,8 +66,20 @@ export class ProductionBatch {
   })
   zoneId!: Types.ObjectId;
 
+  /** The first of `inputs`; the only one on batches from before prep recipes. */
   @Prop({ type: ProductionLineSchema, required: true })
   input!: ProductionLine;
+
+  /** Everything taken out. Read through `withInputs`: older batches don't have it. */
+  @Prop({ type: [ProductionLineSchema], default: [] })
+  inputs!: ProductionLine[];
+
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'PrepRecipe',
+    default: null,
+  })
+  prepRecipeId!: Types.ObjectId | null;
 
   @Prop({ type: [ProductionLineSchema], required: true })
   outputs!: ProductionLine[];

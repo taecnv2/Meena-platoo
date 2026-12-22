@@ -5,12 +5,22 @@ import { RequirePermission } from '../common/decorators/require-permission.decor
 import { ZoneScope } from '../common/decorators/zone-scope.decorator';
 import type { RequestUser } from '../common/types/authenticated-request';
 import { CreateProductionDto } from './dto/create-production.dto';
+import { CreatePrepBatchDto } from './dto/prep-recipe.dto';
+import { PrepBatchesService } from './prep-batches.service';
+import {
+  PrepRecipesService,
+  type PrepRecipeView,
+} from './prep-recipes.service';
 import { ProductionService } from './production.service';
 import { ProductionBatch } from './schemas/production-batch.schema';
 
 @Controller('production')
 export class ProductionController {
-  constructor(private readonly productionService: ProductionService) {}
+  constructor(
+    private readonly productionService: ProductionService,
+    private readonly prepRecipesService: PrepRecipesService,
+    private readonly prepBatchesService: PrepBatchesService,
+  ) {}
 
   @RequirePermission(PERMISSION_CODES.PRODUCTION_READ)
   @Get()
@@ -28,6 +38,23 @@ export class ProductionController {
       dateFrom,
       dateTo,
     });
+  }
+
+  /** Declared before ':id'. The recipes in use, for cooks who may not open the recipe pages. */
+  @RequirePermission(PERMISSION_CODES.PRODUCTION_CREATE)
+  @Get('recipes')
+  findRecipes(): Promise<PrepRecipeView[]> {
+    return this.prepRecipesService.findAll({ status: 'ACTIVE' });
+  }
+
+  @RequirePermission(PERMISSION_CODES.PRODUCTION_CREATE)
+  @ZoneScope({ source: 'body', field: 'zoneId' })
+  @Post('prep')
+  createPrepBatch(
+    @Body() dto: CreatePrepBatchDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<ProductionBatch> {
+    return this.prepBatchesService.create(dto, user.id);
   }
 
   @RequirePermission(PERMISSION_CODES.PRODUCTION_READ)

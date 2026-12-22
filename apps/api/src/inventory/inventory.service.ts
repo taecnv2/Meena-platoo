@@ -383,6 +383,22 @@ export class InventoryService {
     input: MovementInput,
     session: ClientSession,
   ): Promise<StockMovement> {
+    const movement = await this.receiveProduced(input, session);
+    this.pendingReceipts.get(session)?.push({
+      movementId: String((movement as { _id?: unknown })._id),
+      ingredientId: input.ingredientId,
+      supplierId: input.supplierId ?? null,
+      unit: input.unit,
+      unitCost: input.unitCost,
+    });
+    return movement;
+  }
+
+  /** The same averaging for goods the kitchen made, which no supplier's prices are compared with. */
+  async receiveProduced(
+    input: MovementInput,
+    session: ClientSession,
+  ): Promise<StockMovement> {
     const [currentCost, onHandQuantity] = [
       await this.ingredientsService.getCost(input.ingredientId, session),
       await this.sumQuantity(input.ingredientId, session),
@@ -396,15 +412,7 @@ export class InventoryService {
     if (cost !== currentCost) {
       await this.ingredientsService.setCost(input.ingredientId, cost, session);
     }
-    const movement = await this.increment(input, session);
-    this.pendingReceipts.get(session)?.push({
-      movementId: String((movement as { _id?: unknown })._id),
-      ingredientId: input.ingredientId,
-      supplierId: input.supplierId ?? null,
-      unit: input.unit,
-      unitCost: input.unitCost,
-    });
-    return movement;
+    return this.increment(input, session);
   }
 
   private async sumQuantity(
