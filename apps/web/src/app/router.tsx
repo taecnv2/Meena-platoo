@@ -31,6 +31,7 @@ export function AppRouter() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/home" element={<HomePage />} />
+        <Route path="/whats-new" element={<Pages.WhatsNewPage />} />
       </Route>
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.DASHBOARD_READ} />}>

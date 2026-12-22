@@ -47,6 +47,7 @@ import {
   TrendingUp,
   Scale,
   MessageSquareShare,
+  Sparkles,
 } from 'lucide-react'
 import { PERMISSIONS, type PermissionCode } from './permissions'
 
@@ -68,6 +69,13 @@ export const NAV_HOME = {
   label: 'หน้าแรก',
   path: '/home',
   icon: Home,
+} as const
+
+/** Release announcements, kept for looking back; needs no permission. */
+export const NAV_WHATS_NEW = {
+  label: 'มีอะไรใหม่',
+  path: '/whats-new',
+  icon: Sparkles,
 } as const
 
 export const NAV_STANDALONE: NavItem = {
@@ -254,10 +262,23 @@ export function getVisibleNavItems(user: NavUser | null | undefined): Array<NavI
   return items
 }
 
+/** Whether a menu page or everyday job exists and is open to this user. */
+export function canOpenPath(user: NavUser | null | undefined, path: string): boolean {
+  return (
+    path === NAV_HOME.path ||
+    path === NAV_WHATS_NEW.path ||
+    getVisibleNavItems(user).some((item) => item.path === path) ||
+    QUICK_ACTIONS.some((action) => action.path === path && hasNavPermission(user, action.permission))
+  )
+}
+
 /** The nav entry (and its group) whose path best matches the current location -- longest prefix wins. */
 export function findNavItemForPath(pathname: string): { label: string; group?: string } | null {
   if (pathname === NAV_HOME.path) {
     return { label: NAV_HOME.label }
+  }
+  if (pathname === NAV_WHATS_NEW.path) {
+    return { label: NAV_WHATS_NEW.label }
   }
   if (pathname === NAV_STANDALONE.path) {
     return { label: NAV_STANDALONE.label }

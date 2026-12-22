@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { CornerDownLeft, MessageCircleQuestion, Search, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthContext'
 import { openHelpChat } from '@/features/help/openHelpChat'
-import { NAV_HOME, QUICK_ACTIONS, getVisibleNavItems, hasNavPermission } from '@/constants/nav'
+import { NAV_HOME, NAV_WHATS_NEW, QUICK_ACTIONS, getVisibleNavItems, hasNavPermission } from '@/constants/nav'
 import { cn } from '@/utils/cn'
 
 interface PaletteEntry {
@@ -51,6 +51,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     }))
     const pages = [
       { ...NAV_HOME, group: 'หน้าแรก' },
+      { ...NAV_WHATS_NEW, group: 'ประกาศอัปเดต' },
       ...getVisibleNavItems(user),
     ].map((item) => ({
       id: `page:${item.path}`,

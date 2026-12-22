@@ -1,6 +1,7 @@
 import { lazyPage, type LazyPage } from './lazyPage'
 
 export const ChangePasswordPage = lazyPage(() => import('@/pages/ChangePasswordPage'), 'ChangePasswordPage')
+export const WhatsNewPage = lazyPage(() => import('@/pages/WhatsNewPage'), 'WhatsNewPage')
 export const DashboardPage = lazyPage(() => import('@/pages/DashboardPage'), 'DashboardPage')
 export const IngredientsPage = lazyPage(() => import('@/pages/master-data/IngredientsPage'), 'IngredientsPage')
 export const PricingPage = lazyPage(() => import('@/pages/master-data/PricingPage'), 'PricingPage')
@@ -56,6 +57,7 @@ export const AuditLogListPage = lazyPage(() => import('@/pages/management/AuditL
 
 /** Pages reachable by a plain link, so hovering the link can fetch the page early. */
 const PAGE_BY_PATH: Record<string, LazyPage> = {
+  '/whats-new': WhatsNewPage,
   '/dashboard': DashboardPage,
   '/inventory/expiry': ExpiryPage,
   '/inventory/balances': StockBalancePage,
