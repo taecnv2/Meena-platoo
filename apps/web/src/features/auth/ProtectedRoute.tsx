@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { PageBoundary } from '@/app/PageBoundary'
 import { useAuth } from './AuthContext'
 import type { PermissionCode } from '@/constants/permissions'
 import { LoadingState } from '@/components/LoadingState'
@@ -30,7 +31,17 @@ export function ProtectedRoute({ permission }: ProtectedRouteProps) {
 
   const hasPermission = !permission || user?.isSuperScope || user?.permissions.includes(permission)
 
-  return <AppLayout>{hasPermission ? <Outlet /> : <ForbiddenView />}</AppLayout>
+  return (
+    <AppLayout>
+      {hasPermission ? (
+        <PageBoundary>
+          <Outlet />
+        </PageBoundary>
+      ) : (
+        <ForbiddenView />
+      )}
+    </AppLayout>
+  )
 }
 
 function ForbiddenView() {
