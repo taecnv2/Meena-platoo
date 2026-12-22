@@ -39,7 +39,13 @@ import { MenuProfitService } from './menu-profit.service';
 import { UsageVarianceService } from './usage-variance.service';
 import { ReportsController } from './reports.controller';
 import { OperationalReportsService } from './operational-reports.service';
-import { ReportsService } from './reports.service';
+import { ZoneReportService } from './services/zone-report.service';
+import { RequisitionReportService } from './services/requisition-report.service';
+import { InventoryReportService } from './services/inventory-report.service';
+import { PurchaseReportService } from './services/purchase-report.service';
+import { WasteReportService } from './services/waste-report.service';
+import { CostReportService } from './services/cost-report.service';
+import { ComparisonReportService } from './services/comparison-report.service';
 
 @Module({
   imports: [
@@ -61,7 +67,13 @@ import { ReportsService } from './reports.service';
   ],
   controllers: [ReportsController],
   providers: [
-    ReportsService,
+    ZoneReportService,
+    RequisitionReportService,
+    InventoryReportService,
+    PurchaseReportService,
+    WasteReportService,
+    CostReportService,
+    ComparisonReportService,
     OperationalReportsService,
     MenuProfitService,
     UsageVarianceService,

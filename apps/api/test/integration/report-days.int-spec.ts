@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { CostBreakdownService } from '../../src/reports/cost-breakdown.service';
 import { OperationalReportsService } from '../../src/reports/operational-reports.service';
-import { ReportsService } from '../../src/reports/reports.service';
+import { CostReportService } from '../../src/reports/services/cost-report.service';
 import { createStock, type StockFixture } from './fixtures';
 import { createTestApp, type TestApp } from './test-app';
 
@@ -41,8 +41,8 @@ describe('reports by Thai calendar day', () => {
 
   it('puts a late-night movement on its Thai day in the cost report', async () => {
     const report = await testApp.app
-      .get(ReportsService)
-      .getCostReport('2026-06-10', '2026-06-11');
+      .get(CostReportService)
+      .getReport('2026-06-10', '2026-06-11');
     expect(report.trend).toEqual([
       { date: '2026-06-10', cost: 7 },
       { date: '2026-06-11', cost: 50 },
@@ -51,8 +51,8 @@ describe('reports by Thai calendar day', () => {
 
   it('gives the cost report and the cost breakdown the same total', async () => {
     const report = await testApp.app
-      .get(ReportsService)
-      .getCostReport('2026-06-11', '2026-06-11');
+      .get(CostReportService)
+      .getReport('2026-06-11', '2026-06-11');
     const breakdown = await testApp.app
       .get(CostBreakdownService)
       .getBreakdown({ dateFrom: '2026-06-11', dateTo: '2026-06-11' });

@@ -29,12 +29,24 @@ import {
   COMPARISON_PERIOD_TYPES,
   type ComparisonPeriodType,
 } from './report-period.util';
-import { ReportsService } from './reports.service';
+import { ZoneReportService } from './services/zone-report.service';
+import { RequisitionReportService } from './services/requisition-report.service';
+import { InventoryReportService } from './services/inventory-report.service';
+import { PurchaseReportService } from './services/purchase-report.service';
+import { WasteReportService } from './services/waste-report.service';
+import { CostReportService } from './services/cost-report.service';
+import { ComparisonReportService } from './services/comparison-report.service';
 
 @Controller('reports')
 export class ReportsController {
   constructor(
-    private readonly reportsService: ReportsService,
+    private readonly zoneReport: ZoneReportService,
+    private readonly requisitionReport: RequisitionReportService,
+    private readonly inventoryReport: InventoryReportService,
+    private readonly purchaseReport: PurchaseReportService,
+    private readonly wasteReport: WasteReportService,
+    private readonly costReport: CostReportService,
+    private readonly comparisonReport: ComparisonReportService,
     private readonly operationalReportsService: OperationalReportsService,
     private readonly exportService: ExportService,
     private readonly menuProfitService: MenuProfitService,
@@ -123,7 +135,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ) {
-    return this.reportsService.getInventoryReport(dateFrom, dateTo, zoneId);
+    return this.inventoryReport.getReport(dateFrom, dateTo, zoneId);
   }
 
   @RequirePermission(PERMISSION_CODES.REPORTS_EXPORT)
@@ -135,11 +147,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ): Promise<StreamableFile> {
-    const rows = await this.reportsService.getInventoryReport(
-      dateFrom,
-      dateTo,
-      zoneId,
-    );
+    const rows = await this.inventoryReport.getReport(dateFrom, dateTo, zoneId);
     const buffer = await this.exportService.toFile(
       format,
       rows,
@@ -164,7 +172,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('supplierId') supplierId?: string,
   ) {
-    return this.reportsService.getPurchaseReport(dateFrom, dateTo, supplierId);
+    return this.purchaseReport.getReport(dateFrom, dateTo, supplierId);
   }
 
   @RequirePermission(PERMISSION_CODES.REPORTS_EXPORT)
@@ -176,7 +184,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('supplierId') supplierId?: string,
   ): Promise<StreamableFile> {
-    const report = await this.reportsService.getPurchaseReport(
+    const report = await this.purchaseReport.getReport(
       dateFrom,
       dateTo,
       supplierId,
@@ -210,7 +218,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ) {
-    return this.reportsService.getWasteReport(dateFrom, dateTo, zoneId);
+    return this.wasteReport.getReport(dateFrom, dateTo, zoneId);
   }
 
   @RequirePermission(PERMISSION_CODES.REPORTS_EXPORT)
@@ -222,11 +230,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ): Promise<StreamableFile> {
-    const report = await this.reportsService.getWasteReport(
-      dateFrom,
-      dateTo,
-      zoneId,
-    );
+    const report = await this.wasteReport.getReport(dateFrom, dateTo, zoneId);
     const buffer = await this.exportService.toFile(
       format,
       report.byIngredient,
@@ -263,7 +267,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ) {
-    return this.reportsService.getCostReport(dateFrom, dateTo, zoneId);
+    return this.costReport.getReport(dateFrom, dateTo, zoneId);
   }
 
   @RequirePermission(PERMISSION_CODES.REPORTS_EXPORT)
@@ -275,11 +279,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ): Promise<StreamableFile> {
-    const report = await this.reportsService.getCostReport(
-      dateFrom,
-      dateTo,
-      zoneId,
-    );
+    const report = await this.costReport.getReport(dateFrom, dateTo, zoneId);
     const buffer = await this.exportService.toFile(
       format,
       report.byIngredient,
@@ -301,7 +301,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ) {
-    return this.reportsService.getZoneReport(dateFrom, dateTo, zoneId);
+    return this.zoneReport.getReport(dateFrom, dateTo, zoneId);
   }
 
   @RequirePermission(PERMISSION_CODES.REPORTS_EXPORT)
@@ -313,11 +313,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ): Promise<StreamableFile> {
-    const rows = await this.reportsService.getZoneReport(
-      dateFrom,
-      dateTo,
-      zoneId,
-    );
+    const rows = await this.zoneReport.getReport(dateFrom, dateTo, zoneId);
     const buffer = await this.exportService.toFile(
       format,
       rows,
@@ -338,7 +334,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ) {
-    return this.reportsService.getRequisitionReport(dateFrom, dateTo, zoneId);
+    return this.requisitionReport.getReport(dateFrom, dateTo, zoneId);
   }
 
   @RequirePermission(PERMISSION_CODES.REPORTS_EXPORT)
@@ -350,7 +346,7 @@ export class ReportsController {
     @Query('dateTo') dateTo?: string,
     @Query('zoneId') zoneId?: string,
   ): Promise<StreamableFile> {
-    const report = await this.reportsService.getRequisitionReport(
+    const report = await this.requisitionReport.getReport(
       dateFrom,
       dateTo,
       zoneId,
@@ -386,7 +382,7 @@ export class ReportsController {
     if (!(COMPARISON_PERIOD_TYPES as readonly string[]).includes(periodType)) {
       throw new BadRequestException('periodType ไม่ถูกต้อง');
     }
-    return this.reportsService.getComparisonReport(
+    return this.comparisonReport.getReport(
       periodType as ComparisonPeriodType,
       dateFrom,
       dateTo,
@@ -405,7 +401,7 @@ export class ReportsController {
     if (!(COMPARISON_PERIOD_TYPES as readonly string[]).includes(periodType)) {
       throw new BadRequestException('periodType ไม่ถูกต้อง');
     }
-    const report = await this.reportsService.getComparisonReport(
+    const report = await this.comparisonReport.getReport(
       periodType as ComparisonPeriodType,
       dateFrom,
       dateTo,

@@ -1,16 +1,22 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import { Ingredient } from '../ingredients/schemas/ingredient.schema';
-import { PurchaseOrder } from '../purchasing/schemas/purchase-order.schema';
-import { Requisition } from '../requisitions/schemas/requisition.schema';
-import { StockMovement } from '../stock-movements/schemas/stock-movement.schema';
-import { Supplier } from '../suppliers/schemas/supplier.schema';
-import { ZoneStock } from '../inventory/schemas/zone-stock.schema';
-import { User } from '../users/schemas/user.schema';
-import { Waste } from '../waste/schemas/waste.schema';
-import { Zone } from '../zones/schemas/zone.schema';
-import { ReportsService } from './reports.service';
+import { Ingredient } from '../../ingredients/schemas/ingredient.schema';
+import { PurchaseOrder } from '../../purchasing/schemas/purchase-order.schema';
+import { Requisition } from '../../requisitions/schemas/requisition.schema';
+import { StockMovement } from '../../stock-movements/schemas/stock-movement.schema';
+import { Supplier } from '../../suppliers/schemas/supplier.schema';
+import { ZoneStock } from '../../inventory/schemas/zone-stock.schema';
+import { User } from '../../users/schemas/user.schema';
+import { Waste } from '../../waste/schemas/waste.schema';
+import { Zone } from '../../zones/schemas/zone.schema';
+import { ZoneReportService } from './zone-report.service';
+import { RequisitionReportService } from './requisition-report.service';
+import { InventoryReportService } from './inventory-report.service';
+import { PurchaseReportService } from './purchase-report.service';
+import { WasteReportService } from './waste-report.service';
+import { CostReportService } from './cost-report.service';
+import { ComparisonReportService } from './comparison-report.service';
 
 /** Chainable query mock supporting .select()/.populate()/.sort() before a terminal .lean(). */
 function queryMock<T>(result: T) {
@@ -28,8 +34,8 @@ function queryMock<T>(result: T) {
   return q;
 }
 
-describe('ReportsService', () => {
-  let service: ReportsService;
+describe('report services', () => {
+  let module: TestingModule;
   let zoneStockModel: { aggregate: jest.Mock };
   let ingredientModel: { find: jest.Mock };
   let zoneModel: { find: jest.Mock };
@@ -61,9 +67,15 @@ describe('ReportsService', () => {
       countDocuments: jest.fn().mockResolvedValue(0),
     };
 
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
-        ReportsService,
+        ZoneReportService,
+        RequisitionReportService,
+        InventoryReportService,
+        PurchaseReportService,
+        WasteReportService,
+        CostReportService,
+        ComparisonReportService,
         { provide: getModelToken(ZoneStock.name), useValue: zoneStockModel },
         { provide: getModelToken(Ingredient.name), useValue: ingredientModel },
         { provide: getModelToken(Zone.name), useValue: zoneModel },
@@ -84,8 +96,6 @@ describe('ReportsService', () => {
         { provide: getModelToken(Waste.name), useValue: wasteModel },
       ],
     }).compile();
-
-    service = module.get(ReportsService);
   });
 
   describe('getInventoryReport', () => {
@@ -128,7 +138,7 @@ describe('ReportsService', () => {
         ]),
       );
 
-      const rows = await service.getInventoryReport();
+      const rows = await module.get(InventoryReportService).getReport();
 
       expect(
         rows.find((r) => r.ingredientId === outOfStockId.toString())
@@ -174,7 +184,7 @@ describe('ReportsService', () => {
         queryMock([{ _id: supplierId, name: 'ตลาดไท' }]),
       );
 
-      const report = await service.getPurchaseReport();
+      const report = await module.get(PurchaseReportService).getReport();
 
       expect(report.totals).toEqual({
         numberOfOrders: 2,
@@ -219,11 +229,9 @@ describe('ReportsService', () => {
       ingredientModel.find.mockReturnValueOnce(queryMock([]));
       supplierModel.find.mockReturnValueOnce(queryMock([]));
 
-      await service.getPurchaseReport(
-        undefined,
-        undefined,
-        supplierId.toString(),
-      );
+      await module
+        .get(PurchaseReportService)
+        .getReport(undefined, undefined, supplierId.toString());
 
       const [movementMatch] = capturedMovementPipeline as Array<{
         $match: { referenceId?: { $in: Types.ObjectId[] } };
@@ -265,7 +273,7 @@ describe('ReportsService', () => {
         queryMock([{ _id: zoneId, name: 'Kitchen' }]),
       );
 
-      const report = await service.getWasteReport();
+      const report = await module.get(WasteReportService).getReport();
 
       expect(report.totals).toEqual({
         numberOfRecords: 3,
@@ -324,7 +332,7 @@ describe('ReportsService', () => {
         queryMock([{ _id: zoneId, name: 'Kitchen' }]),
       );
 
-      const report = await service.getCostReport();
+      const report = await module.get(CostReportService).getReport();
 
       expect(report.totalCost).toBe(500);
       expect(report.byMovementType).toEqual([
@@ -366,7 +374,7 @@ describe('ReportsService', () => {
         { _id: zoneId, count: 1, value: 50 },
       ]);
 
-      const rows = await service.getZoneReport();
+      const rows = await module.get(ZoneReportService).getReport();
 
       expect(rows).toHaveLength(2);
       const kitchenRow = rows.find((r) => r.zoneId === zoneId.toString());
@@ -412,7 +420,7 @@ describe('ReportsService', () => {
       );
       userModel.find.mockReturnValueOnce(queryMock([]));
 
-      const report = await service.getRequisitionReport();
+      const report = await module.get(RequisitionReportService).getReport();
 
       expect(report.numberOfRequests).toBe(5);
       expect(report.totalRequestedValue).toBe(400);
@@ -455,9 +463,9 @@ describe('ReportsService', () => {
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]);
 
-      const report = await service.getComparisonReport(
-        'THIS_MONTH_VS_LAST_MONTH',
-      );
+      const report = await module
+        .get(ComparisonReportService)
+        .getReport('THIS_MONTH_VS_LAST_MONTH');
 
       expect(
         report.metrics.every(
