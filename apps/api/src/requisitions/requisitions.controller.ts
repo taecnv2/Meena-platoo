@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -23,7 +25,13 @@ import { FulfillRequisitionDto } from './dto/fulfill-requisition.dto';
 import { RejectRequisitionDto } from './dto/reject-requisition.dto';
 import { ReverseRequisitionDto } from './dto/reverse-requisition.dto';
 import { buildRequisitionExportColumns } from './requisition-export.columns';
-import { RequisitionsService } from './requisitions.service';
+import { SaveRequisitionTemplateDto } from './dto/save-requisition-template.dto';
+import { RequisitionTemplatesService } from './requisition-templates.service';
+import { RequisitionTemplate } from './schemas/requisition-template.schema';
+import {
+  RequisitionsService,
+  type RequisitionAvailability,
+} from './requisitions.service';
 import {
   REQUISITION_STATUSES,
   Requisition,
@@ -44,6 +52,7 @@ function resolveStatus(status?: string): RequisitionStatus | undefined {
 export class RequisitionsController {
   constructor(
     private readonly requisitionsService: RequisitionsService,
+    private readonly templatesService: RequisitionTemplatesService,
     private readonly zonesService: ZonesService,
     private readonly exportService: ExportService,
   ) {}
@@ -99,10 +108,73 @@ export class RequisitionsController {
     return this.exportService.streamableFile(buffer, 'requisitions', format);
   }
 
+  @RequirePermission(PERMISSION_CODES.REQUISITION_CREATE)
+  @Get('source-stock')
+  getSourceStock(
+    @Query('zoneId') zoneId: string,
+  ): Promise<Array<{ ingredientId: string; quantity: number }>> {
+    return this.requisitionsService.getSourceStock(zoneId);
+  }
+
+  /** Saved request lists. Declared before ':id' so "templates" is not read as an id. */
+  @RequirePermission(PERMISSION_CODES.REQUISITION_CREATE)
+  @Get('templates')
+  findTemplates(
+    @CurrentUser() user: RequestUser,
+  ): Promise<RequisitionTemplate[]> {
+    return this.templatesService.findAll(
+      user.isSuperScope ? undefined : user.zoneIds,
+    );
+  }
+
+  @RequirePermission(PERMISSION_CODES.REQUISITION_CREATE)
+  @ZoneScope({ source: 'body', field: 'toZoneId' })
+  @Post('templates')
+  saveTemplate(
+    @Body() dto: SaveRequisitionTemplateDto,
+    @CurrentUser() user: RequestUser,
+  ): Promise<RequisitionTemplate> {
+    return this.templatesService.save(dto, user.id);
+  }
+
+  @RequirePermission(PERMISSION_CODES.REQUISITION_CREATE)
+  @ZoneScope({
+    source: 'entity',
+    field: 'toZoneId',
+    lookupService: RequisitionTemplatesService,
+  })
+  @Delete('templates/:id')
+  removeTemplate(@Param('id') id: string): Promise<{ deleted: true }> {
+    return this.templatesService.remove(id);
+  }
+
+  @RequirePermission(PERMISSION_CODES.REQUISITION_APPROVE)
+  @ZoneScope({
+    source: 'entity',
+    field: 'toZoneId',
+    lookupService: RequisitionsService,
+  })
+  @Get(':id/availability')
+  getAvailability(@Param('id') id: string): Promise<RequisitionAvailability[]> {
+    return this.requisitionsService.getAvailability(id);
+  }
+
   @RequirePermission(PERMISSION_CODES.REQUISITION_READ)
   @Get(':id')
-  findById(@Param('id') id: string): Promise<Requisition> {
-    return this.requisitionsService.findById(id);
+  async findById(
+    @Param('id') id: string,
+    @CurrentUser() user: RequestUser,
+  ): Promise<Requisition> {
+    const requisition = await this.requisitionsService.findById(id);
+    // Either end of the requisition may open it, which a single @ZoneScope can't express.
+    if (
+      !user.isSuperScope &&
+      !user.zoneIds.includes(requisition.toZoneId.toString()) &&
+      !user.zoneIds.includes(requisition.fromZoneId.toString())
+    ) {
+      throw new ForbiddenException('คุณไม่มีสิทธิ์เข้าถึงโซนนี้');
+    }
+    return requisition;
   }
 
   @RequirePermission(PERMISSION_CODES.REQUISITION_CREATE)

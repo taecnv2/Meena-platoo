@@ -3,11 +3,13 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsMongoId,
   IsNumber,
   IsOptional,
   IsPositive,
   IsString,
+  Min,
   ValidateNested,
 } from 'class-validator';
 
@@ -21,6 +23,13 @@ export class ReceivePurchaseOrderItemDto {
   @IsNumber()
   @IsPositive()
   quantity?: number;
+
+  /** Price actually billed per ordered unit. Defaults to the price on the order. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  unitCost?: number;
 }
 
 export class ReceivePurchaseOrderDto {
@@ -40,4 +49,9 @@ export class ReceivePurchaseOrderDto {
   @IsOptional()
   @IsString()
   invoiceNo?: string;
+
+  /** true = the rest will not be delivered: close the order after this receipt. */
+  @IsOptional()
+  @IsBoolean()
+  closeShortage?: boolean;
 }

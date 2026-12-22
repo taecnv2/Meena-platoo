@@ -35,7 +35,7 @@ export function RequisitionReportPage() {
 
   const ingredientColumns: Array<DataTableColumn<RequisitionReportIngredientRow>> = [
     { key: 'ingredient', header: 'วัตถุดิบ', render: (row) => row.ingredientName },
-    { key: 'quantity', header: 'จำนวน', render: (row) => formatNumber(row.quantity) },
+    { key: 'quantity', header: 'จำนวน', render: (row) => formatQuantity(row.quantity, row.unit) },
     { key: 'value', header: 'มูลค่า', render: (row) => formatCurrency(row.value) },
   ]
 

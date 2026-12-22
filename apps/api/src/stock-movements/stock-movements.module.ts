@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { IngredientsModule } from '../ingredients/ingredients.module';
+import { UsersModule } from '../users/users.module';
 import { ZonesModule } from '../zones/zones.module';
 import {
   StockMovement,
@@ -16,6 +17,7 @@ import { StockMovementsService } from './stock-movements.service';
     ]),
     IngredientsModule,
     ZonesModule,
+    UsersModule,
   ],
   controllers: [StockMovementsController],
   providers: [StockMovementsService],

@@ -45,6 +45,7 @@ type MovementWithTimestamp = StockMovement & { createdAt: Date };
 export function buildStockMovementExportColumns(
   ingredientMap: Map<string, string>,
   zoneMap: Map<string, string>,
+  userMap: Map<string, string>,
 ): Array<ExportColumn<MovementWithTimestamp>> {
   return [
     {
@@ -88,6 +89,11 @@ export function buildStockMovementExportColumns(
       key: 'reason',
       header: 'เหตุผล/หมายเหตุ',
       value: (row) => reasonLabel(row.reason) ?? row.remark ?? '-',
+    },
+    {
+      key: 'performedBy',
+      header: 'ผู้ทำรายการ',
+      value: (row) => userMap.get(row.performedBy.toString()) ?? '-',
     },
   ];
 }

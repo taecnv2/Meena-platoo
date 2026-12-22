@@ -4,6 +4,7 @@ import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { StockMovementsService } from '../stock-movements/stock-movements.service';
 import { ZonesService } from '../zones/zones.service';
 import { InventoryService } from './inventory.service';
@@ -11,11 +12,17 @@ import { ZoneStock } from './schemas/zone-stock.schema';
 
 describe('InventoryService', () => {
   let service: InventoryService;
-  let zoneStockModel: { findOneAndUpdate: jest.Mock };
+  let zoneStockModel: { findOneAndUpdate: jest.Mock; find: jest.Mock };
+  /** Quantity on hand across zones, as the summing query sees it. */
+  let onHand: number;
+  let notificationsService: { notifyByPermission: jest.Mock };
   let stockMovementsService: { record: jest.Mock };
   let ingredientsService: {
+    findById: jest.Mock;
     findByIdWithUnit: jest.Mock;
     resolveQuantity: jest.Mock;
+    getCost: jest.Mock;
+    setCost: jest.Mock;
   };
   let zonesService: {
     getWarehouseZoneId: jest.Mock;
@@ -31,7 +38,20 @@ describe('InventoryService', () => {
   const userId = new Types.ObjectId().toString();
 
   beforeEach(async () => {
-    zoneStockModel = { findOneAndUpdate: jest.fn() };
+    onHand = 0;
+    zoneStockModel = {
+      findOneAndUpdate: jest.fn(),
+      find: jest.fn(() => {
+        const query: { session: jest.Mock; lean: jest.Mock } = {
+          session: jest.fn(() => query),
+          lean: jest.fn(() => Promise.resolve([{ quantity: onHand }])),
+        };
+        return query;
+      }),
+    };
+    notificationsService = {
+      notifyByPermission: jest.fn().mockResolvedValue(undefined),
+    };
     stockMovementsService = {
       record: jest
         .fn()
@@ -40,6 +60,9 @@ describe('InventoryService', () => {
         ),
     };
     ingredientsService = {
+      findById: jest.fn().mockResolvedValue({ name: 'ปลาทู', minimumStock: 5 }),
+      getCost: jest.fn().mockResolvedValue(30),
+      setCost: jest.fn().mockResolvedValue(undefined),
       findByIdWithUnit: jest.fn().mockResolvedValue({
         _id: ingredientId,
         defaultCost: 30,
@@ -91,6 +114,7 @@ describe('InventoryService', () => {
         { provide: IngredientsService, useValue: ingredientsService },
         { provide: ZonesService, useValue: zonesService },
         { provide: AuditLogsService, useValue: auditLogsService },
+        { provide: NotificationsService, useValue: notificationsService },
       ],
     }).compile();
 
@@ -343,6 +367,69 @@ describe('InventoryService', () => {
 
       expect(connectionMock.startSession).toHaveBeenCalled();
       expect(sessionMock.endSession).toHaveBeenCalled();
+    });
+  });
+
+  describe('receiving and alerts', () => {
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+    it('averages the ingredient cost with what is already on hand', async () => {
+      onHand = 10;
+      zoneStockModel.findOneAndUpdate.mockResolvedValue({ quantity: 20 });
+
+      await service.stockIn(
+        { ingredientId, zoneId: warehouseZoneId, quantity: 10, unitCost: 40 },
+        userId,
+      );
+
+      expect(ingredientsService.setCost).toHaveBeenCalledWith(
+        ingredientId,
+        35,
+        sessionMock,
+      );
+    });
+
+    it('names the short item when one line of an issue fails', async () => {
+      ingredientsService.findByIdWithUnit.mockResolvedValue({
+        name: 'ปลาทู',
+        defaultCost: 30,
+        baseUnitId: { code: 'kg' },
+      });
+      zoneStockModel.findOneAndUpdate
+        .mockResolvedValueOnce({ quantity: 1 })
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        service.stockOutBulk(
+          {
+            zoneId,
+            items: [
+              { ingredientId, quantity: 1 },
+              { ingredientId: new Types.ObjectId().toString(), quantity: 9 },
+            ],
+          },
+          userId,
+        ),
+      ).rejects.toThrow('สต๊อก "ปลาทู" ไม่เพียงพอ');
+    });
+
+    it('alerts once when stock crosses the minimum, not while it stays low', async () => {
+      zoneStockModel.findOneAndUpdate.mockResolvedValue({ quantity: 4 });
+      onHand = 4;
+      await service.stockOut({ ingredientId, zoneId, quantity: 3 }, userId);
+      await flush();
+      expect(notificationsService.notifyByPermission).toHaveBeenCalledTimes(1);
+      expect(notificationsService.notifyByPermission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'STOCK_LOW',
+          message: 'ใกล้หมด: ปลาทู',
+        }),
+      );
+
+      onHand = 3;
+      await service.stockOut({ ingredientId, zoneId, quantity: 1 }, userId);
+      await flush();
+      expect(notificationsService.notifyByPermission).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -78,6 +78,12 @@ Permission codes follow `resource.action` (e.g. `requisition.approve`) and must 
 - A unit converts if it is the base unit, one of `Ingredient.unitConversions` (`1 unitId = factor × base`, e.g. 1 ลัง = 12 ขวด), or the same WEIGHT/VOLUME type (ratio of `Unit.conversionFactor`, e.g. G = 0.001 of KG). Anything else is a Thai `BadRequestException`.
 - Movements keep what was keyed in (`inputQuantity`/`inputUnit`); a per-entered-unit cost is divided by the factor before it becomes `unitCost` (cost per base unit). PO lines are the exception: they keep `unit`/`unitCost` in the ordered unit plus a frozen `conversionFactor`, converted on receive.
 
+**Cost, minimums and the overview**: `Ingredient.defaultCost` is a moving weighted average, recalculated on receipt by `InventoryService.receive()` (`average-cost.util.ts`) — use `receive()` rather than `increment()` for anything bought at a price. `minimumStock` is always compared with the whole-restaurant total (`common/utils/stock-status.util.ts`; at or below = low). `GET /inventory/overview` is the per-ingredient view (days left, idle, suggested minimum) and limits quantities to the caller's zones. Never sum quantities of different ingredients in a report: units differ, so report item counts or baht.
+
+**Notifications**: `NotificationsService.notifyByPermission({ permissions, zoneId, exceptUserId })` tells whoever can act on something; `STOCK_LOW` fires after commit, once per crossing of the minimum. `NotificationBell` maps `entity`/`type` to a page, so a new type needs a target there.
+
+**Blind stock counts**: `GET /stock-counts/sheet` returns ingredient ids only, and `expectedQuantity`/`difference` come back as `null` without `stockCount.approve`. Approval applies the difference, not the absolute count.
+
 **Receiving zones**: stock-in and PO receive may target the WAREHOUSE or any zone with `Zone.allowReceiving` (`ZonesService.assertCanReceive`); requisitions may be drawn from the same set (`ZonesService.isStockSource`). `@ZoneScope({ ..., optional: true })` lets a request omit the zone (service falls back to a server-chosen one) while still checking a zone that is supplied.
 
 **Production** (`production/`): one batch decrements a raw ingredient (`PRODUCTION_OUT`) and increments portion outputs (`PRODUCTION_IN`) in one transaction; the raw cost is split by `production-cost.util.ts` (by portion weight when every output has one, else per unit).

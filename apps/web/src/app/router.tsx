@@ -12,6 +12,7 @@ import { DashboardPage } from '@/pages/DashboardPage'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { IngredientsPage } from '@/pages/master-data/IngredientsPage'
+import { PricingPage } from '@/pages/master-data/PricingPage'
 import { CategoriesPage } from '@/pages/master-data/CategoriesPage'
 import { UnitsPage } from '@/pages/master-data/UnitsPage'
 import { SuppliersPage } from '@/pages/master-data/SuppliersPage'
@@ -23,6 +24,8 @@ import { AdjustmentPage } from '@/pages/inventory/AdjustmentPage'
 import { TransfersPage } from '@/pages/inventory/TransfersPage'
 import { MovementsPage } from '@/pages/inventory/MovementsPage'
 import { StockCountsPage } from '@/pages/stock-counts/StockCountsPage'
+import { CountSheetPage } from '@/pages/stock-counts/CountSheetPage'
+import { StockCountDetailPage } from '@/pages/stock-counts/StockCountDetailPage'
 import { RequisitionsListPage } from '@/pages/requisitions/RequisitionsListPage'
 import { CreateRequisitionPage } from '@/pages/requisitions/CreateRequisitionPage'
 import { RequisitionDetailPage } from '@/pages/requisitions/RequisitionDetailPage'
@@ -86,6 +89,10 @@ export function AppRouter() {
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.STOCK_COUNT_READ} />}>
         <Route path="/stock-counts" element={<StockCountsPage />} />
+        <Route path="/stock-counts/:id" element={<StockCountDetailPage />} />
+      </Route>
+      <Route element={<ProtectedRoute permission={PERMISSIONS.STOCK_COUNT_CREATE} />}>
+        <Route path="/stock-counts/new" element={<CountSheetPage />} />
       </Route>
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.REQUISITION_READ} />}>
@@ -99,6 +106,9 @@ export function AppRouter() {
       <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_READ} />}>
         <Route path="/purchasing" element={<PurchaseOrdersListPage />} />
         <Route path="/purchasing/:id" element={<PurchaseOrderDetailPage />} />
+      </Route>
+      <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_RECEIVE} />}>
+        <Route path="/purchasing/:id/receive" element={<StockInPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_CREATE} />}>
         <Route path="/purchasing/new" element={<CreatePurchaseOrderPage />} />
@@ -127,6 +137,9 @@ export function AppRouter() {
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_READ} />}>
         <Route path="/master-data/ingredients" element={<IngredientsPage />} />
+      </Route>
+      <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_UPDATE} />}>
+        <Route path="/master-data/pricing" element={<PricingPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_IMPORT} />}>
         <Route path="/master-data/import" element={<ImportIngredientsPage />} />

@@ -22,7 +22,10 @@ describe('WasteService', () => {
   };
   let inventoryService: { withTransaction: jest.Mock; decrement: jest.Mock };
   let auditLogsService: { log: jest.Mock };
-  let notificationsService: { create: jest.Mock };
+  let notificationsService: {
+    create: jest.Mock;
+    notifyByPermission: jest.Mock;
+  };
 
   const ingredientId = new Types.ObjectId().toString();
   const zoneId = new Types.ObjectId().toString();
@@ -66,7 +69,10 @@ describe('WasteService', () => {
       decrement: jest.fn().mockResolvedValue(undefined),
     };
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
-    notificationsService = { create: jest.fn().mockResolvedValue(undefined) };
+    notificationsService = {
+      create: jest.fn().mockResolvedValue(undefined),
+      notifyByPermission: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

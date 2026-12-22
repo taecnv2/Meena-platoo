@@ -93,7 +93,7 @@ export function TransfersPage() {
       toast.show('success', 'โอนสินค้าสำเร็จ')
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['transfers'] }),
-        queryClient.invalidateQueries({ queryKey: ['inventory', 'balances'] }),
+        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
         queryClient.invalidateQueries({ queryKey: ['stock-movements'] }),
       ])
       setIsCreating(false)

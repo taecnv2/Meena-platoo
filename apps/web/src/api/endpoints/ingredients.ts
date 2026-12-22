@@ -1,3 +1,4 @@
+import { axiosClient } from '../axiosClient'
 import { createCrudApi } from '../createCrudApi'
 import type { Ingredient, IngredientUnitConversion, Status } from '@/types/entities'
 
@@ -18,4 +19,14 @@ export interface CreateIngredientPayload {
 
 export type UpdateIngredientPayload = Partial<Omit<CreateIngredientPayload, 'code'>>
 
-export const ingredientsApi = createCrudApi<Ingredient, CreateIngredientPayload, UpdateIngredientPayload>('ingredients')
+export interface PricingChange {
+  ingredientId: string
+  defaultCost?: number
+  minimumStock?: number
+}
+
+export const ingredientsApi = {
+  ...createCrudApi<Ingredient, CreateIngredientPayload, UpdateIngredientPayload>('ingredients'),
+  updatePricing: (items: PricingChange[]) =>
+    axiosClient.patch<{ updated: number }>('/ingredients/bulk-pricing', { items }).then((response) => response.data),
+}

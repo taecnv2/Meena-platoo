@@ -67,7 +67,7 @@ export function AdjustmentPage() {
       reset({ ingredientId: '', zoneId: values.zoneId, quantityDelta: 0, unitId: '', reason: '', remark: '' })
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['stock-movements'] }),
-        queryClient.invalidateQueries({ queryKey: ['inventory', 'balances'] }),
+        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
       ])
     } catch (error) {
       toast.show('error', getErrorMessage(error))

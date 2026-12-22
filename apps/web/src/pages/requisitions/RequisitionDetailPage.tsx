@@ -14,12 +14,15 @@ import { Modal } from '@/components/Modal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { LoadingState } from '@/components/LoadingState'
 import { ErrorState } from '@/components/ErrorState'
+import { ProgressSteps, type ProgressStep } from '@/components/ProgressSteps'
 import { useToast } from '@/components/Toast'
+import { useUserNames } from '@/hooks/useUserNames'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { REQUISITION_STATUS_COLOR, REQUISITION_STATUS_LABEL } from '@/constants/labels'
 import { formatDateTime, formatQuantity } from '@/utils/format'
 import { formatPackBreakdown } from '@/utils/units'
+import { ApprovalPanel } from './components/ApprovalPanel'
 import type { RequisitionItem } from '@/types/entities'
 
 export function RequisitionDetailPage() {
@@ -27,6 +30,7 @@ export function RequisitionDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
+  const userNames = useUserNames()
 
   const canApprove = usePermission(PERMISSIONS.REQUISITION_APPROVE)
   const canReject = usePermission(PERMISSIONS.REQUISITION_REJECT)
@@ -38,7 +42,6 @@ export function RequisitionDetailPage() {
   const [rejectionReason, setRejectionReason] = useState('')
   const [isFulfilling, setIsFulfilling] = useState(false)
   const [fulfillQuantities, setFulfillQuantities] = useState<Record<string, number>>({})
-  const [isConfirmingApprove, setIsConfirmingApprove] = useState(false)
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
   const [isReversing, setIsReversing] = useState(false)
   const [reversalReason, setReversalReason] = useState('')
@@ -71,17 +74,16 @@ export function RequisitionDetailPage() {
   const invalidate = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['requisitions'] }),
-      queryClient.invalidateQueries({ queryKey: ['inventory', 'balances'] }),
+      queryClient.invalidateQueries({ queryKey: ['inventory'] }),
     ])
 
-  const handleApprove = async () => {
+  const handleApprove = async (items: Array<{ ingredientId: string; approvedQuantity: number }>) => {
     if (!requisition) return
     setIsMutating(true)
     try {
-      await requisitionsApi.approve(requisition._id, {})
+      await requisitionsApi.approve(requisition._id, { items })
       toast.show('success', 'อนุมัติใบเบิกสำเร็จ')
       await invalidate()
-      setIsConfirmingApprove(false)
     } catch (error) {
       toast.show('error', getErrorMessage(error))
     } finally {
@@ -195,6 +197,29 @@ export function RequisitionDetailPage() {
     )
   }
 
+  // The approval table replaces the plain item list for whoever can decide.
+  const isReviewing = canApprove && requisition.status === 'PENDING'
+  const nameOf = (userId: string | null | undefined) => (userId ? (userNames.get(userId) ?? '-') : '-')
+  const steps: ProgressStep[] = [
+    { label: 'ส่งใบเบิก', detail: `${nameOf(requisition.requestedBy)} · ${formatDateTime(requisition.createdAt)}`, state: 'done' },
+    requisition.status === 'REJECTED'
+      ? { label: 'ไม่อนุมัติ', detail: nameOf(requisition.rejectedBy), state: 'stopped' }
+      : requisition.approvedAt
+        ? { label: 'อนุมัติแล้ว', detail: `${nameOf(requisition.approvedBy)} · ${formatDateTime(requisition.approvedAt)}`, state: 'done' }
+        : requisition.status === 'CANCELLED'
+          ? { label: 'ยกเลิก', detail: nameOf(requisition.cancelledBy), state: 'stopped' }
+          : { label: 'อนุมัติ', detail: isReviewing ? 'รอคุณตรวจ' : 'รอผู้อนุมัติ', state: 'current' },
+    requisition.fulfilledAt
+      ? { label: 'จ่ายของครบแล้ว', detail: formatDateTime(requisition.fulfilledAt), state: 'done' }
+      : requisition.status === 'CANCELLED' && requisition.approvedAt
+        ? { label: 'ยกเลิก', detail: nameOf(requisition.cancelledBy), state: 'stopped' }
+        : {
+            label: requisition.status === 'PARTIALLY_FULFILLED' ? 'จ่ายของบางส่วน' : 'จ่ายของ',
+            detail: `จาก ${zoneMap.get(requisition.fromZoneId) ?? 'คลัง'}`,
+            state: ['APPROVED', 'PARTIALLY_FULFILLED'].includes(requisition.status) ? 'current' : 'waiting',
+          },
+  ]
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -208,10 +233,7 @@ export function RequisitionDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canApprove && requisition.status === 'PENDING' ? (
-            <Button onClick={() => setIsConfirmingApprove(true)}>อนุมัติ</Button>
-          ) : null}
-          {canReject && requisition.status === 'PENDING' ? (
+          {canReject && !isReviewing && requisition.status === 'PENDING' ? (
             <Button variant="danger" onClick={() => setIsRejecting(true)}>
               ปฏิเสธ
             </Button>
@@ -235,6 +257,8 @@ export function RequisitionDetailPage() {
         </div>
       </div>
 
+      <ProgressSteps steps={steps} />
+
       {requisition.status === 'REJECTED' && requisition.rejectionReason ? (
         <Card>
           <CardBody className="text-sm text-danger">เหตุผลที่ปฏิเสธ: {requisition.rejectionReason}</CardBody>
@@ -250,6 +274,20 @@ export function RequisitionDetailPage() {
         </Card>
       ) : null}
 
+      {isReviewing ? (
+        <ApprovalPanel
+          key={requisition._id}
+          requisition={requisition}
+          ingredientName={(ingredientId) => ingredientById.get(ingredientId)?.name ?? '-'}
+          unitName={(code) => unitByCode.get(code) ?? code}
+          fromZoneName={zoneMap.get(requisition.fromZoneId) ?? 'ต้นทาง'}
+          toZoneName={zoneMap.get(requisition.toZoneId) ?? 'ผู้เบิก'}
+          canReject={canReject}
+          isSaving={isMutating}
+          onApprove={(items) => void handleApprove(items)}
+          onReject={() => setIsRejecting(true)}
+        />
+      ) : (
       <Card>
         <CardHeader>
           <span className="font-medium text-text-primary">รายการวัตถุดิบ</span>
@@ -277,16 +315,7 @@ export function RequisitionDetailPage() {
           </table>
         </CardBody>
       </Card>
-
-      <ConfirmDialog
-        isOpen={isConfirmingApprove}
-        title="อนุมัติใบเบิก"
-        message={`อนุมัติใบเบิก ${requisition.code} ตามจำนวนที่ขอเบิก?`}
-        confirmLabel="อนุมัติ"
-        isLoading={isMutating}
-        onConfirm={() => void handleApprove()}
-        onCancel={() => setIsConfirmingApprove(false)}
-      />
+      )}
 
       <ConfirmDialog
         isOpen={isConfirmingCancel}

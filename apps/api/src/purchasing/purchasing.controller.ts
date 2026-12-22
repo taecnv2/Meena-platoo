@@ -64,8 +64,11 @@ export class PurchasingController {
 
   @RequirePermission(PERMISSION_CODES.PURCHASING_CREATE)
   @Patch(':id/submit')
-  submit(@Param('id') id: string): Promise<PurchaseOrder> {
-    return this.purchasingService.submit(id);
+  submit(
+    @Param('id') id: string,
+    @CurrentUser() user: RequestUser,
+  ): Promise<PurchaseOrder> {
+    return this.purchasingService.submit(id, user.id);
   }
 
   @RequirePermission(PERMISSION_CODES.PURCHASING_APPROVE)
@@ -96,6 +99,15 @@ export class PurchasingController {
     @CurrentUser() user: RequestUser,
   ): Promise<PurchaseOrder> {
     return this.purchasingService.receive(id, dto, user.id, user);
+  }
+
+  @RequirePermission(PERMISSION_CODES.PURCHASING_RECEIVE)
+  @Patch(':id/close-shortage')
+  closeShortage(
+    @Param('id') id: string,
+    @CurrentUser() user: RequestUser,
+  ): Promise<PurchaseOrder> {
+    return this.purchasingService.closeShortage(id, user.id);
   }
 
   @RequirePermission(PERMISSION_CODES.PURCHASING_CREATE)

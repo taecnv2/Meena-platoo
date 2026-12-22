@@ -55,10 +55,24 @@ export const PURCHASE_ORDER_STATUS_COLOR: Record<PurchaseOrderStatus, 'success' 
   CANCELLED: 'gray',
 }
 
+/** An order closed without its missing items is finished, but must not claim everything arrived. */
+export const purchaseOrderBadgeLabel = (order: { status: PurchaseOrderStatus; shortageClosedAt?: string | null }): string =>
+  order.shortageClosedAt ? 'ปิดยอด (รับไม่ครบ)' : PURCHASE_ORDER_STATUS_LABEL[order.status]
+
 export const STOCK_COUNT_STATUS_LABEL: Record<StockCountStatus, string> = {
   PENDING_APPROVAL: 'รออนุมัติ',
   APPROVED: 'อนุมัติแล้ว',
   CANCELLED: 'ยกเลิก',
+  REJECTED: 'ไม่อนุมัติ',
+  RECOUNT_REQUESTED: 'ขอให้นับใหม่',
+}
+
+export const STOCK_COUNT_STATUS_COLOR: Record<StockCountStatus, 'success' | 'warning' | 'danger' | 'info' | 'gray'> = {
+  PENDING_APPROVAL: 'warning',
+  APPROVED: 'success',
+  CANCELLED: 'gray',
+  REJECTED: 'danger',
+  RECOUNT_REQUESTED: 'info',
 }
 
 export const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {
@@ -174,6 +188,11 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   PRODUCTION_CREATED: 'บันทึกการแปรรูป/แบ่ง Portion',
   DATA_EXPORTED: 'ส่งออกข้อมูล',
   SUPPLIER_DELETED: 'ลบ Supplier',
+  INGREDIENT_BASE_UNIT_CHANGED: 'เปลี่ยนหน่วยหลักของวัตถุดิบ',
+  REQUISITION_REVERSED: 'ยกเลิกใบเบิกและคืนของ',
+  PURCHASE_SHORTAGE_CLOSED: 'ปิดยอดส่วนที่ขาดของใบสั่งซื้อ',
+  STOCK_COUNT_APPROVED: 'อนุมัติผลตรวจนับ',
+  STOCK_COUNT_REJECTED: 'ไม่อนุมัติผลตรวจนับ / ขอนับใหม่',
 }
 
 /** Thai names for audit-log entity types (the API stores the model name). */

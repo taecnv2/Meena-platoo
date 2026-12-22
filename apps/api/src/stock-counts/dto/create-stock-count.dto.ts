@@ -1,9 +1,11 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsMongoId,
   IsNumber,
+  IsOptional,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -24,7 +26,15 @@ export class CreateStockCountDto {
 
   @IsArray()
   @ArrayMinSize(1)
+  @ArrayUnique((item: StockCountItemInputDto) => item.ingredientId, {
+    message: 'มีวัตถุดิบซ้ำกันในรายการตรวจนับ',
+  })
   @ValidateNested({ each: true })
   @Type(() => StockCountItemInputDto)
   items!: StockCountItemInputDto[];
+
+  /** Set when repeating a count that was sent back. */
+  @IsOptional()
+  @IsMongoId()
+  recountOf?: string;
 }

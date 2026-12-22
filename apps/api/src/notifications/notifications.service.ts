@@ -1,6 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import type { PermissionCode } from '../common/constants/permissions';
+import { UsersService } from '../users/users.service';
 import {
   Notification,
   NotificationDocument,
@@ -16,6 +18,18 @@ export interface CreateNotificationInput {
   entityId?: string | null;
 }
 
+export interface NotifyByPermissionInput extends Omit<
+  CreateNotificationInput,
+  'userId'
+> {
+  /** Anyone whose role holds one of these. */
+  permissions: PermissionCode[];
+  /** Only people who can act in this zone (all-zone roles always qualify). */
+  zoneId?: string;
+  /** The person who caused it doesn't need telling. */
+  exceptUserId?: string;
+}
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -23,6 +37,7 @@ export class NotificationsService {
   constructor(
     @InjectModel(Notification.name)
     private readonly notificationModel: Model<NotificationDocument>,
+    private readonly usersService: UsersService,
   ) {}
 
   /** Best-effort write: notifying must never fail the business operation it's reporting on. */
@@ -40,6 +55,35 @@ export class NotificationsService {
     } catch (error) {
       this.logger.error(
         `Failed to create notification of type ${input.type} for user ${input.userId}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+
+  /** Same best-effort rule as create(), addressed to everyone who can act on it. */
+  async notifyByPermission(input: NotifyByPermissionInput): Promise<void> {
+    const { permissions, zoneId, exceptUserId, ...content } = input;
+    try {
+      const userIds = await this.usersService.findIdsByPermission(
+        permissions,
+        zoneId,
+      );
+      await this.notificationModel.insertMany(
+        userIds
+          .filter((userId) => userId !== exceptUserId)
+          .map((userId) => ({
+            userId,
+            type: content.type,
+            title: content.title,
+            message: content.message,
+            entity: content.entity ?? null,
+            entityId: content.entityId ?? null,
+            isRead: false,
+          })),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to notify holders of ${permissions.join('/')} about ${input.type}`,
         error instanceof Error ? error.stack : undefined,
       );
     }

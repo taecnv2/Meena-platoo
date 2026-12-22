@@ -47,6 +47,12 @@ export class UsersController {
     return this.usersService.findAll();
   }
 
+  /** Open to any signed-in user: names only, for the "who did this" columns across the app. */
+  @Get('names')
+  findNames(): Promise<Array<{ _id: string; name: string }>> {
+    return this.usersService.findNames();
+  }
+
   @RequirePermission(PERMISSION_CODES.USERS_EXPORT)
   @Get('export')
   async export(

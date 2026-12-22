@@ -59,9 +59,9 @@ export const INVENTORY_REPORT_EXPORT_COLUMNS: Array<
 export const ZONE_REPORT_EXPORT_COLUMNS: Array<ExportColumn<ZoneReportRow>> = [
   { key: 'zone', header: 'โซน', value: (row) => row.zoneName },
   {
-    key: 'stockQuantity',
-    header: 'สต๊อกคงเหลือ',
-    value: (row) => formatExportNumber(row.stockQuantity),
+    key: 'itemCount',
+    header: 'จำนวนรายการที่มีของ',
+    value: (row) => formatExportNumber(row.itemCount),
     align: 'right',
   },
   {
