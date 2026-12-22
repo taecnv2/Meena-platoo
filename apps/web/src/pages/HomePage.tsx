@@ -8,6 +8,7 @@ import { Card } from '@/components/Card'
 import { Badge } from '@/components/Badge'
 import { LoadingState } from '@/components/LoadingState'
 import { EmptyState } from '@/components/EmptyState'
+import { ErrorState } from '@/components/ErrorState'
 import { useAuth } from '@/features/auth/AuthContext'
 import { openHelpChat } from '@/features/help/openHelpChat'
 import { NAV_STANDALONE, QUICK_ACTIONS, hasNavPermission } from '@/constants/nav'
@@ -115,6 +116,10 @@ export function HomePage() {
           </div>
           {requisitionsQuery.isLoading ? (
             <LoadingState />
+          ) : requisitionsQuery.error && recent.length === 0 ? (
+            <Card>
+              <ErrorState error={requisitionsQuery.error} onRetry={() => void requisitionsQuery.refetch()} />
+            </Card>
           ) : recent.length === 0 ? (
             <Card>
               <EmptyState title="ยังไม่มีใบเบิก" description={canCreateRequisition ? 'กด “สร้างใบเบิก” ด้านบนเพื่อขอของ' : undefined} />

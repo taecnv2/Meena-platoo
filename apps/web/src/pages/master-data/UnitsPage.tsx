@@ -38,13 +38,13 @@ export function UnitsPage() {
   const canExport = usePermission(PERMISSIONS.UNITS_EXPORT)
   const [editing, setEditing] = useState<Unit | 'new' | null>(null)
 
-  const { data, isLoading } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
+  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
 
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { type: 'WEIGHT' as UnitType } })
 
   const openCreate = () => {
@@ -123,9 +123,9 @@ export function UnitsPage() {
         </ul>
       </div>
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีหน่วยนับ" />
+      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีหน่วยนับ" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่มหน่วยนับ' : 'แก้ไขหน่วยนับ'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มหน่วยนับ' : 'แก้ไขหน่วยนับ'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
           <Input label="ชื่อหน่วยนับ" error={errors.name?.message} {...register('name')} />

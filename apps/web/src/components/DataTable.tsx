@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { EmptyState } from './EmptyState'
 import { LoadingState } from './LoadingState'
+import { ErrorState } from './ErrorState'
 import { cn } from '@/utils/cn'
 
 export interface DataTableColumn<T> {
@@ -16,11 +17,17 @@ interface DataTableProps<T> {
   rowKey: (row: T) => string
   emptyMessage?: string
   isLoading?: boolean
+  /** The query's error: shown with a retry button instead of the empty message. */
+  error?: unknown
+  onRetry?: () => void
 }
 
-export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'ไม่มีข้อมูล', isLoading }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, rowKey, emptyMessage = 'ไม่มีข้อมูล', isLoading, error, onRetry }: DataTableProps<T>) {
   if (isLoading) {
     return <LoadingState />
+  }
+  if (error && rows.length === 0) {
+    return <ErrorState error={error} onRetry={onRetry} />
   }
   if (rows.length === 0) {
     return <EmptyState title={emptyMessage} />

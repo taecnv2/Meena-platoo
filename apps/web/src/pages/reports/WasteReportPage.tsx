@@ -10,6 +10,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { WASTE_REASON_LABEL } from '@/constants/labels'
@@ -23,7 +24,7 @@ export function WasteReportPage() {
   const [zoneFilter, setZoneFilter] = useState('')
 
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'waste', dateRange.dateFrom, dateRange.dateTo, zoneFilter],
     queryFn: () =>
       reportsApi.waste({
@@ -84,7 +85,9 @@ export function WasteReportPage() {
         </div>
       </div>
 
-      {isLoading || !data ? (
+      {loadError && !data ? (
+        <ErrorState error={loadError} onRetry={() => void refetch()} />
+      ) : isLoading || !data ? (
         <LoadingState />
       ) : (
         <>

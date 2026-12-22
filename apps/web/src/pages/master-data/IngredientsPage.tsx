@@ -25,15 +25,21 @@ import type { ExcelColumn } from '@/utils/excel'
 import type { Ingredient, Unit } from '@/types/entities'
 import { BaseUnitChangeModal } from './components/BaseUnitChangeModal'
 
+/** Optional number field: blank is fine, anything else must be a number that is not negative. */
+const nonNegative = z.coerce
+  .number({ invalid_type_error: 'กรุณากรอกเป็นตัวเลข' })
+  .min(0, 'ต้องไม่ติดลบ')
+  .optional()
+
 const formSchema = z
   .object({
     code: z.string().min(1, 'กรุณากรอกรหัส'),
     name: z.string().min(1, 'กรุณากรอกชื่อ'),
     categoryId: z.string().min(1, 'กรุณาเลือกหมวดหมู่'),
     baseUnitId: z.string().min(1, 'กรุณาเลือกหน่วยหลัก'),
-    minimumStock: z.coerce.number().min(0).optional(),
-    maximumStock: z.coerce.number().min(0).optional(),
-    defaultCost: z.coerce.number().min(0).optional(),
+    minimumStock: nonNegative,
+    maximumStock: nonNegative,
+    defaultCost: nonNegative,
     description: z.string().optional(),
     unitConversions: z.array(
       z.object({
@@ -89,7 +95,7 @@ export function IngredientsPage() {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
 
-  const { data, isLoading } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
+  const { data, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
 
@@ -113,7 +119,7 @@ export function IngredientsPage() {
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { unitConversions: [] } })
   const { fields: conversionFields, append: appendConversion, remove: removeConversion } = useFieldArray({
     control,
@@ -326,11 +332,13 @@ export function IngredientsPage() {
         rows={filteredRows}
         rowKey={(row) => row._id}
         isLoading={isLoading}
+        error={loadError}
+        onRetry={() => void refetch()}
         emptyMessage={isFiltered ? 'ไม่พบวัตถุดิบที่ตรงกับการค้นหา' : 'ยังไม่มีวัตถุดิบ'}
       />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่มวัตถุดิบ' : 'แก้ไขวัตถุดิบ'}>
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มวัตถุดิบ' : 'แก้ไขวัตถุดิบ'}>
+        <form noValidate onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="รหัส" disabled={editing !== 'new'} error={errors.code?.message} {...register('code')} />
           <Input label="ชื่อวัตถุดิบ" error={errors.name?.message} {...register('name')} />
           <Select
@@ -436,10 +444,34 @@ export function IngredientsPage() {
           </fieldset>
 
           <div className="grid grid-cols-2 gap-3">
-            <Input label="สต๊อกขั้นต่ำ" type="number" step="0.01" {...register('minimumStock')} />
-            <Input label="สต๊อกสูงสุด" type="number" step="0.01" {...register('maximumStock')} />
+            <Input
+              label="สต๊อกขั้นต่ำ"
+              type="number"
+              step="0.01"
+              min="0"
+              inputMode="decimal"
+              error={errors.minimumStock?.message}
+              {...register('minimumStock')}
+            />
+            <Input
+              label="สต๊อกสูงสุด"
+              type="number"
+              step="0.01"
+              min="0"
+              inputMode="decimal"
+              error={errors.maximumStock?.message}
+              {...register('maximumStock')}
+            />
           </div>
-          <Input label="ต้นทุนต่อหน่วยหลัก (บาท)" type="number" step="0.01" {...register('defaultCost')} />
+          <Input
+            label="ต้นทุนต่อหน่วยหลัก (บาท)"
+            type="number"
+            step="0.01"
+            min="0"
+            inputMode="decimal"
+            error={errors.defaultCost?.message}
+            {...register('defaultCost')}
+          />
           <Input label="แท็ก (คั่นด้วย ,)" placeholder="เช่น ผัก, ของสด" {...register('tags')} />
           <Input label="เจ้าของสินค้า (กรณีฝากขาย)" hint="เว้นว่างถ้าเป็นของร้าน" {...register('consignmentOwner')} />
           <Input label="คำอธิบาย" {...register('description')} />

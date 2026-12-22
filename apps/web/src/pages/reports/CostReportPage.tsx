@@ -10,6 +10,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { MOVEMENT_TYPE_LABEL } from '@/constants/labels'
@@ -23,7 +24,7 @@ export function CostReportPage() {
   const [zoneFilter, setZoneFilter] = useState('')
 
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'cost', dateRange.dateFrom, dateRange.dateTo, zoneFilter],
     queryFn: () =>
       reportsApi.cost({
@@ -78,7 +79,9 @@ export function CostReportPage() {
         </div>
       </div>
 
-      {isLoading || !data ? (
+      {loadError && !data ? (
+        <ErrorState error={loadError} onRetry={() => void refetch()} />
+      ) : isLoading || !data ? (
         <LoadingState />
       ) : (
         <>

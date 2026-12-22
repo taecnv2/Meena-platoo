@@ -34,7 +34,7 @@ export function MovementsPage() {
   const { data: ingredients } = useQuery({ queryKey: ['ingredients'], queryFn: ingredientsApi.list })
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
   const { data: units } = useQuery({ queryKey: ['units'], queryFn: unitsApi.list })
-  const { data: movements, isLoading } = useQuery({
+  const { data: movements, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['stock-movements', ingredientFilter, zoneFilter, typeFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       stockMovementsApi.list({
@@ -119,7 +119,7 @@ export function MovementsPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
-      <DataTable columns={columns} rows={movements ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ไม่มีประวัติการเคลื่อนไหว" />
+      <DataTable columns={columns} rows={movements ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีประวัติการเคลื่อนไหว" />
     </div>
   )
 }

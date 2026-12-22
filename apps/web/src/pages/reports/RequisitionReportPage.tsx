@@ -8,6 +8,7 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { DateRangeFilter } from '@/components/DateRangeFilter'
 import { ExportButton } from '@/components/ExportButton'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber, formatQuantity } from '@/utils/format'
@@ -22,7 +23,7 @@ export function RequisitionReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'requisition', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       reportsApi.requisition({
@@ -70,7 +71,9 @@ export function RequisitionReportPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
 
-      {isLoading || !data ? (
+      {loadError && !data ? (
+        <ErrorState error={loadError} onRetry={() => void refetch()} />
+      ) : isLoading || !data ? (
         <LoadingState />
       ) : (
         <>

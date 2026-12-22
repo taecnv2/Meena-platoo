@@ -35,7 +35,7 @@ export function AuditLogListPage() {
     queryFn: usersApi.list,
     enabled: canViewUsers,
   })
-  const { data: auditLogs, isLoading } = useQuery({
+  const { data: auditLogs, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['audit-logs', entityFilter, actionFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       auditLogsApi.list({
@@ -83,7 +83,7 @@ export function AuditLogListPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
-      <DataTable columns={columns} rows={auditLogs ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ไม่มีประวัติการใช้งาน" />
+      <DataTable columns={columns} rows={auditLogs ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีประวัติการใช้งาน" />
     </div>
   )
 }

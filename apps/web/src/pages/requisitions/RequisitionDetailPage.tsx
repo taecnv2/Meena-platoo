@@ -13,6 +13,7 @@ import { Card, CardBody, CardHeader } from '@/components/Card'
 import { Modal } from '@/components/Modal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { LoadingState } from '@/components/LoadingState'
+import { ErrorState } from '@/components/ErrorState'
 import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
@@ -43,7 +44,7 @@ export function RequisitionDetailPage() {
   const [reversalReason, setReversalReason] = useState('')
   const [isMutating, setIsMutating] = useState(false)
 
-  const { data: requisition, isLoading } = useQuery({
+  const { data: requisition, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['requisitions', id],
     queryFn: () => requisitionsApi.get(id as string),
     enabled: Boolean(id),
@@ -180,8 +181,18 @@ export function RequisitionDetailPage() {
     }
   }
 
-  if (isLoading || !requisition) {
+  if (isLoading) {
     return <LoadingState />
+  }
+  if (!requisition) {
+    return (
+      <ErrorState
+        error={loadError}
+        onRetry={() => void refetch()}
+        itemLabel="ใบเบิก"
+        backTo={{ path: '/requisitions', label: 'กลับไปรายการใบเบิก' }}
+      />
+    )
   }
 
   return (

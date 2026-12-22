@@ -14,7 +14,7 @@ export function ZoneReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
   const [dateRange, setDateRange] = useState<DateRangeValue>(() => getPresetRange('thisMonth'))
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'zone', dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       reportsApi.zone({
@@ -55,7 +55,7 @@ export function ZoneReportPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} className="max-w-lg" />
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row.zoneId} isLoading={isLoading} emptyMessage="ไม่มีข้อมูล" />
+      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row.zoneId} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีข้อมูล" />
     </div>
   )
 }

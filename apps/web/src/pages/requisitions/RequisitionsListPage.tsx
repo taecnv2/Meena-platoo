@@ -24,7 +24,7 @@ export function RequisitionsListPage() {
   const [dateRange, setDateRange] = useState<DateRangeValue>({ dateFrom: null, dateTo: null })
 
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data: requisitions, isLoading } = useQuery({
+  const { data: requisitions, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['requisitions', statusFilter, dateRange.dateFrom, dateRange.dateTo],
     queryFn: () =>
       requisitionsApi.list({
@@ -98,7 +98,7 @@ export function RequisitionsListPage() {
 
       <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
-      <DataTable columns={columns} rows={requisitions ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีใบเบิกสินค้า" />
+      <DataTable columns={columns} rows={requisitions ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีใบเบิกสินค้า" />
     </div>
   )
 }

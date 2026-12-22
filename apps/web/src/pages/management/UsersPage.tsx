@@ -40,7 +40,7 @@ export function UsersPage() {
   const [resettingUser, setResettingUser] = useState<UserAccount | null>(null)
   const [newPassword, setNewPassword] = useState('')
 
-  const { data: users, isLoading } = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
+  const { data: users, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
   const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
   const { data: defaultPasswordInfo } = useQuery({
@@ -57,7 +57,7 @@ export function UsersPage() {
     control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<CreateFormValues>({ resolver: zodResolver(createSchema) })
 
   const openCreate = () => {
@@ -156,9 +156,9 @@ export function UsersPage() {
         </div>
       </div>
 
-      <DataTable columns={columns} rows={users ?? []} rowKey={(row) => row._id} isLoading={isLoading} emptyMessage="ยังไม่มีผู้ใช้งาน" />
+      <DataTable columns={columns} rows={users ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีผู้ใช้งาน" />
 
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'เพิ่มผู้ใช้งาน' : 'แก้ไขผู้ใช้งาน'}>
+      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} isDirty={isDirty} title={editing === 'new' ? 'เพิ่มผู้ใช้งาน' : 'แก้ไขผู้ใช้งาน'}>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="flex flex-col gap-4">
           <Input label="ชื่อผู้ใช้งาน" disabled={editing !== 'new'} error={errors.username?.message} {...register('username')} />
           <Input label="อีเมล" error={errors.email?.message} {...register('email')} />

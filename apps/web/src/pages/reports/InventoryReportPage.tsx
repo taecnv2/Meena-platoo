@@ -20,7 +20,7 @@ export function InventoryReportPage() {
   const [zoneFilter, setZoneFilter] = useState('')
 
   const { data: zones } = useQuery({ queryKey: ['zones'], queryFn: zonesApi.list })
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error: loadError, refetch } = useQuery({
     queryKey: ['reports', 'inventory', dateRange.dateFrom, dateRange.dateTo, zoneFilter],
     queryFn: () =>
       reportsApi.inventory({
@@ -76,7 +76,7 @@ export function InventoryReportPage() {
         </div>
       </div>
 
-      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row.ingredientId} isLoading={isLoading} emptyMessage="ไม่มีข้อมูล" />
+      <DataTable columns={columns} rows={data ?? []} rowKey={(row) => row.ingredientId} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ไม่มีข้อมูล" />
     </div>
   )
 }
