@@ -31,10 +31,12 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
       : 'text-slate-700 hover:bg-primary/8 hover:text-primary',
   )
 
-function UserInitial({ username }: { username?: string }) {
+function UserInitial({ name }: { name?: string }) {
+  // Thai names may start with a vowel sign (เ, แ, ไ): show the first consonant instead.
+  const initial = name?.match(/[ก-ฮA-Za-z0-9]/)?.[0]
   return (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-violet text-sm font-semibold text-white">
-      {username ? username.charAt(0).toUpperCase() : '?'}
+      {initial?.toUpperCase() ?? '?'}
     </span>
   )
 }
@@ -156,10 +158,12 @@ function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () => void;
           </button>
         </div>
         <div className="flex items-center gap-2.5 px-1">
-          <UserInitial username={user?.username} />
+          <UserInitial name={user?.name || user?.username} />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-text-primary">{user?.username}</p>
-            <p className="truncate text-xs text-text-secondary">{user?.roleName}</p>
+            <p className="truncate text-sm font-semibold text-text-primary">{user?.name || user?.username}</p>
+            <p className="truncate text-xs text-text-secondary">
+              {user?.username} · {user?.roleName}
+            </p>
           </div>
           <button
             type="button"

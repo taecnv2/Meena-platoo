@@ -16,6 +16,8 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { User, UserDocument } from './schemas/user.schema';
 
 export interface AuthContext extends RequestUser {
+  /** Display name, for greeting the person; may be empty on old accounts. */
+  name: string;
   status: 'ACTIVE' | 'INACTIVE';
 }
 
@@ -104,6 +106,7 @@ export class UsersService {
     return {
       id: user._id.toString(),
       username: user.username,
+      name: user.name,
       roleId: user.roleId._id.toString(),
       roleName: user.roleId.name,
       permissions: user.roleId.permissions,
