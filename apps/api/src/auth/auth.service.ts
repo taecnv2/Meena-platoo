@@ -7,6 +7,7 @@ import { Model } from 'mongoose';
 import type { AppConfig } from '../config/configuration';
 import { parseDurationMs } from '../common/utils/duration';
 import { AuthContext, UsersService } from '../users/users.service';
+import { LoginAttemptsService } from './login-attempts.service';
 import { Session, SessionDocument } from './schemas/session.schema';
 
 export interface SessionMeta {
@@ -33,6 +34,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService<AppConfig, true>,
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   async login(
@@ -40,6 +42,7 @@ export class AuthService {
     password: string,
     meta: SessionMeta,
   ): Promise<AuthResult> {
+    await this.loginAttempts.register(username);
     const user = await this.usersService.findByUsernameWithPassword(username);
     if (!user || user.status !== 'ACTIVE') {
       throw new UnauthorizedException('ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง');
@@ -54,6 +57,7 @@ export class AuthService {
     if (!authContext) {
       throw new UnauthorizedException('ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง');
     }
+    await this.loginAttempts.clear(username);
     await this.usersService.touchLastLogin(authContext.id);
     return this.issueSession(authContext, meta);
   }

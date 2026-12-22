@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcrypt';
 import { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
+import { LoginAttemptsService } from '../auth/login-attempts.service';
 import type { AppConfig } from '../config/configuration';
 import type { RequestUser } from '../common/types/authenticated-request';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -45,6 +46,7 @@ export class UsersService {
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly configService: ConfigService<AppConfig, true>,
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   findAll(): Promise<SafeUser[]> {
@@ -189,6 +191,7 @@ export class UsersService {
     if (!updated) {
       throw new NotFoundException('ไม่พบผู้ใช้งานนี้');
     }
+    await this.loginAttempts.clear(updated.username);
   }
 
   async changePassword(
