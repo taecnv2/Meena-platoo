@@ -10,6 +10,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
 import {
+  type MovementLot,
   type MovementType,
   type ReferenceType,
   StockMovement,
@@ -24,6 +25,9 @@ import { AdjustmentDto } from './dto/adjustment.dto';
 import { BulkStockInDto, BulkStockOutDto } from './dto/bulk-stock.dto';
 import { StockInDto } from './dto/stock-in.dto';
 import { StockOutDto } from './dto/stock-out.dto';
+import { PriceAlertsService, type Receipt } from './price-alerts.service';
+import { ExpiredStockException, StockLotsService } from './stock-lots.service';
+import { businessDate } from '../common/utils/business-date.util';
 import { ZoneStock, ZoneStockDocument } from './schemas/zone-stock.schema';
 
 export interface MovementInput {
@@ -43,6 +47,12 @@ export interface MovementInput {
   weight?: number | null;
   supplierId?: string | null;
   invoiceNo?: string | null;
+  /** Goods coming in: when they expire (see StockLotsService). */
+  expiresOn?: string | null;
+  /** Dates carried over from the zone the goods left. */
+  lots?: MovementLot[];
+  /** Waste: take this lot first. */
+  preferredLotId?: string | null;
 }
 
 export interface BalanceFilter {
@@ -60,6 +70,9 @@ export class InventoryService {
     Map<string, number>
   >();
 
+  /** Purchases of each open transaction, to compare prices once it is committed. */
+  private readonly pendingReceipts = new WeakMap<ClientSession, Receipt[]>();
+
   constructor(
     @InjectModel(ZoneStock.name)
     private readonly zoneStockModel: Model<ZoneStockDocument>,
@@ -69,6 +82,8 @@ export class InventoryService {
     private readonly zonesService: ZonesService,
     private readonly auditLogsService: AuditLogsService,
     private readonly notificationsService: NotificationsService,
+    private readonly stockLotsService: StockLotsService,
+    private readonly priceAlertsService: PriceAlertsService,
   ) {}
 
   findBalances(filter: BalanceFilter): Promise<ZoneStock[]> {
@@ -82,6 +97,23 @@ export class InventoryService {
       query.zoneId = { $in: filter.zoneIds };
     }
     return this.zoneStockModel.find(query).lean();
+  }
+
+  /** What may really be used or handed over from a zone: on hand minus expired goods. */
+  async getUsableQuantities(zoneId: string): Promise<Map<string, number>> {
+    const [balances, expired] = await Promise.all([
+      this.findBalances({ zoneId }),
+      this.stockLotsService.getExpired(zoneId),
+    ]);
+    return new Map(
+      balances.map((balance) => {
+        const id = balance.ingredientId.toString();
+        return [
+          id,
+          Math.max(0, roundQuantity(balance.quantity - (expired.get(id) ?? 0))),
+        ];
+      }),
+    );
   }
 
   /** Used by StockCountsService to snapshot "expected" quantities when a count is created. */
@@ -101,13 +133,22 @@ export class InventoryService {
   }
 
   async stockIn(dto: StockInDto, userId: string): Promise<StockMovement> {
-    const { ingredientId, quantity, unitId, unitCost, weight, remark } = dto;
     const [movement] = await this.stockInBulk(
       {
         zoneId: dto.zoneId,
         supplierId: dto.supplierId,
         invoiceNo: dto.invoiceNo,
-        items: [{ ingredientId, quantity, unitId, unitCost, weight, remark }],
+        items: [
+          {
+            ingredientId: dto.ingredientId,
+            quantity: dto.quantity,
+            unitId: dto.unitId,
+            unitCost: dto.unitCost,
+            weight: dto.weight,
+            remark: dto.remark,
+            expiresOn: dto.expiresOn,
+          },
+        ],
       },
       userId,
     );
@@ -120,6 +161,7 @@ export class InventoryService {
     userId: string,
   ): Promise<StockMovement[]> {
     await this.zonesService.assertCanReceive(dto.zoneId);
+    assertNotExpired(dto.items);
     const lines = await Promise.all(
       dto.items.map(async (item) => ({
         item,
@@ -154,6 +196,7 @@ export class InventoryService {
               weight: item.weight ?? null,
               supplierId: dto.supplierId ?? null,
               invoiceNo: dto.invoiceNo?.trim() || null,
+              expiresOn: item.expiresOn ?? null,
             },
             session,
           ),
@@ -217,7 +260,11 @@ export class InventoryService {
             ),
           );
         } catch (error) {
-          if (error instanceof ConflictException && lines.length > 1) {
+          if (
+            error instanceof ConflictException &&
+            !(error instanceof ExpiredStockException) &&
+            lines.length > 1
+          ) {
             throw new ConflictException(
               `สต๊อก "${resolved.ingredient.name}" ไม่เพียงพอ ยังไม่ได้ตัดสต๊อกรายการใดเลย`,
             );
@@ -335,7 +382,15 @@ export class InventoryService {
     if (cost !== currentCost) {
       await this.ingredientsService.setCost(input.ingredientId, cost, session);
     }
-    return this.increment(input, session);
+    const movement = await this.increment(input, session);
+    this.pendingReceipts.get(session)?.push({
+      movementId: String((movement as { _id?: unknown })._id),
+      ingredientId: input.ingredientId,
+      supplierId: input.supplierId ?? null,
+      unit: input.unit,
+      unitCost: input.unitCost,
+    });
+    return movement;
   }
 
   private async sumQuantity(
@@ -359,9 +414,10 @@ export class InventoryService {
       { $inc: { quantity: input.quantity } },
       { upsert: true, returnDocument: 'after', session },
     );
+    const lots = await this.stockLotsService.add(input, session);
     this.trackChange(input, input.quantity, session);
     return this.stockMovementsService.record(
-      { ...input, totalCost: round2(input.unitCost * input.quantity) },
+      { ...input, lots, totalCost: round2(input.unitCost * input.quantity) },
       session,
     );
   }
@@ -387,9 +443,14 @@ export class InventoryService {
     if (!updated) {
       throw new ConflictException('สต๊อกไม่เพียงพอ');
     }
+    const lots = await this.stockLotsService.take(
+      input,
+      roundQuantity(updated.quantity + input.quantity),
+      session,
+    );
     this.trackChange(input, -input.quantity, session);
     return this.stockMovementsService.record(
-      { ...input, totalCost: round2(input.unitCost * input.quantity) },
+      { ...input, lots, totalCost: round2(input.unitCost * input.quantity) },
       session,
     );
   }
@@ -404,6 +465,7 @@ export class InventoryService {
       await session.withTransaction(async () => {
         // Fresh on every attempt: MongoDB may run the callback again after a write conflict.
         this.pendingChanges.set(session, new Map());
+        this.pendingReceipts.set(session, []);
         result = await fn(session);
       });
       const changes = this.pendingChanges.get(session);
@@ -411,10 +473,44 @@ export class InventoryService {
         // After commit and not awaited: an alert must never slow down or fail the stock change.
         void this.notifyStockRunningLow(changes);
       }
+      const receipts = this.pendingReceipts.get(session);
+      if (receipts?.length) {
+        void this.priceAlertsService.check(receipts);
+      }
       return result as T;
     } finally {
       await session.endSession();
     }
+  }
+
+  /** Puts an expiry date on stock that has none (goods from before tracking was switched on). */
+  async dateUndatedStock(input: {
+    ingredientId: string;
+    zoneId: string;
+    quantity: number;
+    expiresOn: string;
+  }): Promise<void> {
+    const rule = await this.ingredientsService.getExpiryRule(
+      input.ingredientId,
+    );
+    if (!rule.trackExpiry) {
+      throw new BadRequestException(
+        'วัตถุดิบนี้ไม่ได้เปิดใช้วันหมดอายุ เปิดได้ที่หน้าตั้งค่าการสั่งซื้อ',
+      );
+    }
+    await this.withTransaction(async (session) => {
+      // Writing the row (updatedAt) makes stock movements of the same item wait for this.
+      const stock = await this.zoneStockModel.findOneAndUpdate(
+        { ingredientId: input.ingredientId, zoneId: input.zoneId },
+        { $set: { updatedAt: new Date() } },
+        { returnDocument: 'after', session },
+      );
+      await this.stockLotsService.dateUndated(
+        input,
+        stock?.quantity ?? 0,
+        session,
+      );
+    });
   }
 
   private trackChange(
@@ -484,6 +580,14 @@ export class InventoryService {
         error instanceof Error ? error.stack : undefined,
       );
     }
+  }
+}
+
+/** Goods that are already past their date must not be taken in as usable stock. */
+export function assertNotExpired(items: Array<{ expiresOn?: string }>): void {
+  const today = businessDate();
+  if (items.some((item) => item.expiresOn && item.expiresOn < today)) {
+    throw new BadRequestException('มีรายการที่วันหมดอายุผ่านไปแล้ว');
   }
 }
 

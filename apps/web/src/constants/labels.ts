@@ -191,12 +191,16 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   INGREDIENT_BASE_UNIT_CHANGED: 'เปลี่ยนหน่วยหลักของวัตถุดิบ',
   REQUISITION_REVERSED: 'ยกเลิกใบเบิกและคืนของ',
   PURCHASE_SHORTAGE_CLOSED: 'ปิดยอดส่วนที่ขาดของใบสั่งซื้อ',
+  STOCK_EXPIRY_SET: 'ใส่วันหมดอายุให้ของในสต๊อก',
+  STOCK_EXPIRY_CHANGED: 'แก้วันหมดอายุ',
+  STOCK_SETTINGS_UPDATED: 'แก้เกณฑ์เตือนราคาและวันหมดอายุ',
   STOCK_COUNT_APPROVED: 'อนุมัติผลตรวจนับ',
   STOCK_COUNT_REJECTED: 'ไม่อนุมัติผลตรวจนับ / ขอนับใหม่',
 }
 
 /** Thai names for audit-log entity types (the API stores the model name). */
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
+  StockSettings: 'เกณฑ์การแจ้งเตือน',
   User: 'ผู้ใช้งาน',
   Role: 'บทบาท',
   Zone: 'โซน',

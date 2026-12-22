@@ -13,6 +13,10 @@ import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { IngredientsPage } from '@/pages/master-data/IngredientsPage'
 import { PricingPage } from '@/pages/master-data/PricingPage'
+import { OrderSetupPage } from '@/pages/master-data/OrderSetupPage'
+import { ExpiryPage } from '@/pages/inventory/ExpiryPage'
+import { ReorderPage } from '@/pages/purchasing/ReorderPage'
+import { PriceComparisonPage } from '@/pages/purchasing/PriceComparisonPage'
 import { CategoriesPage } from '@/pages/master-data/CategoriesPage'
 import { UnitsPage } from '@/pages/master-data/UnitsPage'
 import { SuppliersPage } from '@/pages/master-data/SuppliersPage'
@@ -73,6 +77,7 @@ export function AppRouter() {
       </Route>
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.INVENTORY_READ} />}>
+        <Route path="/inventory/expiry" element={<ExpiryPage />} />
         <Route path="/inventory/balances" element={<StockBalancePage />} />
         <Route path="/inventory/movements" element={<MovementsPage />} />
       </Route>
@@ -105,12 +110,14 @@ export function AppRouter() {
 
       <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_READ} />}>
         <Route path="/purchasing" element={<PurchaseOrdersListPage />} />
+        <Route path="/purchasing/prices" element={<PriceComparisonPage />} />
         <Route path="/purchasing/:id" element={<PurchaseOrderDetailPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_RECEIVE} />}>
         <Route path="/purchasing/:id/receive" element={<StockInPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.PURCHASING_CREATE} />}>
+        <Route path="/purchasing/reorder" element={<ReorderPage />} />
         <Route path="/purchasing/new" element={<CreatePurchaseOrderPage />} />
       </Route>
 
@@ -140,6 +147,7 @@ export function AppRouter() {
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_UPDATE} />}>
         <Route path="/master-data/pricing" element={<PricingPage />} />
+        <Route path="/master-data/order-setup" element={<OrderSetupPage />} />
       </Route>
       <Route element={<ProtectedRoute permission={PERMISSIONS.INGREDIENTS_IMPORT} />}>
         <Route path="/master-data/import" element={<ImportIngredientsPage />} />

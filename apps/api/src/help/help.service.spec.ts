@@ -76,6 +76,10 @@ describe('searchArticles', () => {
     ['ของเหลือเท่าไหร่', 'stock-balance'],
     ['หาเมนูไม่เจอ', 'search-menu'],
     ['ดูแดชบอร์ดภาพรวมร้าน', 'dashboard'],
+    ['ดูของใกล้หมดอายุที่ไหน', 'expiry'],
+    ['วันนี้ต้องสั่งอะไรบ้าง', 'reorder'],
+    ['เทียบราคาเจ้าไหนถูกสุด', 'price-compare'],
+    ['ปลาเก็บได้กี่วันตั้งตรงไหน', 'order-setup'],
   ])('"%s" → %s', (question, expectedId) => {
     const [best] = searchArticles(question, HELP_ARTICLES);
     expect(best?.article.id).toBe(expectedId);

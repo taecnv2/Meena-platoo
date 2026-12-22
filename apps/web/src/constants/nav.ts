@@ -36,6 +36,10 @@ import {
   Wine,
   Home,
   BadgeDollarSign,
+  CalendarClock,
+  ShoppingBasket,
+  LineChart,
+  BellRing,
 } from 'lucide-react'
 import { PERMISSIONS, type PermissionCode } from './permissions'
 
@@ -75,6 +79,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'รับสินค้า', path: '/inventory/stock-in', permission: PERMISSIONS.INVENTORY_CREATE, icon: PackagePlus },
       { label: 'จ่ายสินค้า', path: '/inventory/stock-out', permission: PERMISSIONS.INVENTORY_CREATE, icon: PackageMinus },
       { label: 'โอนสินค้า', path: '/inventory/transfers', permission: PERMISSIONS.TRANSFER_READ, icon: ArrowLeftRight },
+      { label: 'วันหมดอายุ', path: '/inventory/expiry', permission: PERMISSIONS.INVENTORY_READ, icon: CalendarClock },
       { label: 'แปรรูป / แบ่ง Portion', path: '/production', permission: PERMISSIONS.PRODUCTION_READ, icon: ChefHat },
       { label: 'ปรับปรุงสต๊อก', path: '/inventory/adjust', permission: PERMISSIONS.INVENTORY_ADJUST, icon: SlidersHorizontal },
       { label: 'ตรวจนับสต๊อก', path: '/stock-counts', permission: PERMISSIONS.STOCK_COUNT_READ, icon: ClipboardCheck },
@@ -93,8 +98,10 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'จัดซื้อ',
     icon: ShoppingCart,
     items: [
+      { label: 'ควรสั่งซื้อ', path: '/purchasing/reorder', permission: PERMISSIONS.PURCHASING_CREATE, icon: ShoppingBasket },
       { label: 'ใบสั่งซื้อ', path: '/purchasing', permission: PERMISSIONS.PURCHASING_READ, icon: ListChecks },
       { label: 'สร้างใบสั่งซื้อ', path: '/purchasing/new', permission: PERMISSIONS.PURCHASING_CREATE, icon: FilePlus },
+      { label: 'เทียบราคา Supplier', path: '/purchasing/prices', permission: PERMISSIONS.PURCHASING_READ, icon: LineChart },
     ],
   },
   {
@@ -124,6 +131,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'วัตถุดิบ', path: '/master-data/ingredients', permission: PERMISSIONS.INGREDIENTS_READ, icon: Wheat },
       { label: 'ตั้งราคาและขั้นต่ำ', path: '/master-data/pricing', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BadgeDollarSign },
+      { label: 'ตั้งค่าสั่งซื้อและวันหมดอายุ', path: '/master-data/order-setup', permission: PERMISSIONS.INGREDIENTS_UPDATE, icon: BellRing },
       { label: 'นำเข้าจาก Excel', path: '/master-data/import', permission: PERMISSIONS.INGREDIENTS_IMPORT, icon: FileSpreadsheet },
       { label: 'หมวดหมู่', path: '/master-data/categories', permission: PERMISSIONS.CATEGORIES_READ, icon: Tags },
       { label: 'หน่วยนับ', path: '/master-data/units', permission: PERMISSIONS.UNITS_READ, icon: Ruler },

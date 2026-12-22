@@ -8,6 +8,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { StockMovementsService } from '../stock-movements/stock-movements.service';
 import { ZonesService } from '../zones/zones.service';
 import { InventoryService } from './inventory.service';
+import { PriceAlertsService } from './price-alerts.service';
+import { ExpiredStockException, StockLotsService } from './stock-lots.service';
 import { ZoneStock } from './schemas/zone-stock.schema';
 
 describe('InventoryService', () => {
@@ -29,6 +31,12 @@ describe('InventoryService', () => {
     assertCanReceive: jest.Mock;
   };
   let auditLogsService: { log: jest.Mock };
+  let stockLotsService: {
+    add: jest.Mock;
+    take: jest.Mock;
+    getExpired: jest.Mock;
+  };
+  let priceAlertsService: { check: jest.Mock };
   let sessionMock: { withTransaction: jest.Mock; endSession: jest.Mock };
   let connectionMock: { startSession: jest.Mock };
 
@@ -96,6 +104,12 @@ describe('InventoryService', () => {
         return Promise.resolve({ _id: id });
       }),
     };
+    stockLotsService = {
+      add: jest.fn().mockResolvedValue([]),
+      take: jest.fn().mockResolvedValue([]),
+      getExpired: jest.fn().mockResolvedValue(new Map()),
+    };
+    priceAlertsService = { check: jest.fn().mockResolvedValue(undefined) };
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
     sessionMock = {
       withTransaction: jest.fn(async (fn: () => Promise<void>) => {
@@ -115,10 +129,96 @@ describe('InventoryService', () => {
         { provide: ZonesService, useValue: zonesService },
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: NotificationsService, useValue: notificationsService },
+        { provide: StockLotsService, useValue: stockLotsService },
+        { provide: PriceAlertsService, useValue: priceAlertsService },
       ],
     }).compile();
 
     service = module.get(InventoryService);
+  });
+
+  describe('expiry dates', () => {
+    const lots = [
+      {
+        expiresOn: '2026-12-24',
+        receivedOn: '2026-12-20',
+        supplierId: null,
+        quantity: 3,
+      },
+    ];
+
+    it('hands the stock level before the removal to the lots and records what they gave', async () => {
+      zoneStockModel.findOneAndUpdate.mockResolvedValue({ quantity: 7 });
+      stockLotsService.take.mockResolvedValue(lots);
+      await service.stockOut({ ingredientId, zoneId, quantity: 3 }, userId);
+      expect(stockLotsService.take).toHaveBeenCalledWith(
+        expect.objectContaining({ quantity: 3, movementType: 'STOCK_OUT' }),
+        10,
+        sessionMock,
+      );
+      expect(stockMovementsService.record).toHaveBeenCalledWith(
+        expect.objectContaining({ lots }),
+        sessionMock,
+      );
+    });
+
+    it('keeps the expired-goods message when one of many lines is blocked', async () => {
+      zoneStockModel.findOneAndUpdate.mockResolvedValue({ quantity: 7 });
+      stockLotsService.take.mockRejectedValue(
+        new ExpiredStockException('หมดอายุแล้ว'),
+      );
+      await expect(
+        service.stockOutBulk(
+          {
+            zoneId,
+            items: [
+              { ingredientId, quantity: 1 },
+              { ingredientId: new Types.ObjectId().toString(), quantity: 1 },
+            ],
+          },
+          userId,
+        ),
+      ).rejects.toThrow('หมดอายุแล้ว');
+    });
+
+    it('refuses to receive goods that are already expired', async () => {
+      await expect(
+        service.stockIn(
+          { ingredientId, zoneId, quantity: 1, expiresOn: '2020-01-01' },
+          userId,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(zoneStockModel.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('leaves expired goods out of what a zone can hand over', async () => {
+      jest
+        .spyOn(service, 'findBalances')
+        .mockResolvedValue([{ ingredientId, quantity: 5 }] as never);
+      stockLotsService.getExpired.mockResolvedValue(
+        new Map([[ingredientId, 2]]),
+      );
+      await expect(service.getUsableQuantities(zoneId)).resolves.toEqual(
+        new Map([[ingredientId, 3]]),
+      );
+    });
+
+    it('checks prices of a purchase after it is saved', async () => {
+      zoneStockModel.findOneAndUpdate.mockResolvedValue({ quantity: 7 });
+      await service.stockIn(
+        {
+          ingredientId,
+          zoneId: warehouseZoneId,
+          quantity: 1,
+          unitCost: 40,
+          supplierId: userId,
+        },
+        userId,
+      );
+      expect(priceAlertsService.check).toHaveBeenCalledWith([
+        expect.objectContaining({ ingredientId, unitCost: 40 }),
+      ]);
+    });
   });
 
   describe('increment', () => {

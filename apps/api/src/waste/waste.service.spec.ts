@@ -5,6 +5,7 @@ import { Types } from 'mongoose';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { StockLotsService } from '../inventory/stock-lots.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { WasteService } from './waste.service';
 import { Waste } from './schemas/waste.schema';
@@ -82,6 +83,7 @@ describe('WasteService', () => {
         { provide: InventoryService, useValue: inventoryService },
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: NotificationsService, useValue: notificationsService },
+        { provide: StockLotsService, useValue: { findById: jest.fn() } },
       ],
     }).compile();
 

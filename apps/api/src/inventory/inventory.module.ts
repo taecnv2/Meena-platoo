@@ -25,6 +25,11 @@ import {
   StockMovement,
   StockMovementSchema,
 } from '../stock-movements/schemas/stock-movement.schema';
+import { StockSettingsModule } from '../stock-settings/stock-settings.module';
+import { StockLot, StockLotSchema } from './schemas/stock-lot.schema';
+import { PriceAlertsService } from './price-alerts.service';
+import { StockExpiryService } from './stock-expiry.service';
+import { StockLotsService } from './stock-lots.service';
 import { StockOverviewService } from './stock-overview.service';
 import { BaseUnitChangeService } from './base-unit-change.service';
 import { InventoryController } from './inventory.controller';
@@ -35,6 +40,7 @@ import { ZoneStock, ZoneStockSchema } from './schemas/zone-stock.schema';
   imports: [
     MongooseModule.forFeature([
       { name: ZoneStock.name, schema: ZoneStockSchema },
+      { name: StockLot.name, schema: StockLotSchema },
       // Read-only here: BaseUnitChangeService checks for open documents before converting.
       { name: Unit.name, schema: UnitSchema },
       { name: Requisition.name, schema: RequisitionSchema },
@@ -50,9 +56,22 @@ import { ZoneStock, ZoneStockSchema } from './schemas/zone-stock.schema';
     ZonesModule,
     AuditLogsModule,
     NotificationsModule,
+    StockSettingsModule,
   ],
   controllers: [InventoryController],
-  providers: [InventoryService, BaseUnitChangeService, StockOverviewService],
-  exports: [InventoryService],
+  providers: [
+    InventoryService,
+    BaseUnitChangeService,
+    StockOverviewService,
+    StockLotsService,
+    StockExpiryService,
+    PriceAlertsService,
+  ],
+  exports: [
+    InventoryService,
+    StockLotsService,
+    StockExpiryService,
+    StockOverviewService,
+  ],
 })
 export class InventoryModule {}

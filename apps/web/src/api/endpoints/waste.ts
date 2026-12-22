@@ -7,6 +7,8 @@ export interface CreateWastePayload {
   quantity: number
   unitId?: string
   reason: WasteReason
+  /** The dated lot being thrown away. */
+  stockLotId?: string
   remark?: string
 }
 

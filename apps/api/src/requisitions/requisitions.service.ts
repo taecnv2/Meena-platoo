@@ -176,10 +176,10 @@ export class RequisitionsService {
     if (!(await this.zonesService.isStockSource(zoneId))) {
       throw new BadRequestException('โซนนี้ไม่ได้เปิดให้เบิกสินค้า');
     }
-    const balances = await this.inventoryService.findBalances({ zoneId });
-    return balances.map((balance) => ({
-      ingredientId: balance.ingredientId.toString(),
-      quantity: roundQuantity(balance.quantity),
+    const usable = await this.inventoryService.getUsableQuantities(zoneId);
+    return [...usable].map(([ingredientId, quantity]) => ({
+      ingredientId,
+      quantity,
     }));
   }
 
@@ -188,9 +188,8 @@ export class RequisitionsService {
     const requisition = await this.findById(id);
     const ids = requisition.items.map((item) => item.ingredientId.toString());
     const [quantities, requesterQuantities, others] = await Promise.all([
-      this.inventoryService.getQuantities(
+      this.inventoryService.getUsableQuantities(
         requisition.fromZoneId.toString(),
-        ids,
       ),
       this.inventoryService.getQuantities(requisition.toZoneId.toString(), ids),
       this.requisitionModel
@@ -481,9 +480,8 @@ export class RequisitionsService {
   private async assertEnoughToApprove(
     requisition: RequisitionDocument,
   ): Promise<void> {
-    const quantities = await this.inventoryService.getQuantities(
+    const quantities = await this.inventoryService.getUsableQuantities(
       requisition.fromZoneId.toString(),
-      requisition.items.map((item) => item.ingredientId.toString()),
     );
     for (const item of requisition.items) {
       const id = item.ingredientId.toString();

@@ -1,6 +1,6 @@
 import { axiosClient } from '../axiosClient'
 import { downloadFile } from '../downloadFile'
-import type { StockMovement, StockOutReason, StockOverview, ZoneStock } from '@/types/entities'
+import type { ExpiryOverview, StockMovement, StockOutReason, StockOverview, ZoneStock } from '@/types/entities'
 
 /** `quantity`/`unitCost` are in `unitId` (default: the ingredient's base unit); the API converts to base. */
 export interface StockInPayload {
@@ -10,6 +10,8 @@ export interface StockInPayload {
   unitId?: string
   unitCost?: number
   weight?: number
+  /** 'YYYY-MM-DD'; only used for ingredients that track expiry. */
+  expiresOn?: string
   supplierId?: string
   invoiceNo?: string
   remark?: string
@@ -85,6 +87,12 @@ export const inventoryApi = {
   balances: (params?: { zoneId?: string; ingredientId?: string }) =>
     axiosClient.get<ZoneStock[]>('/inventory/balances', { params }).then((response) => response.data),
   overview: () => axiosClient.get<StockOverview>('/inventory/overview').then((response) => response.data),
+  lots: () => axiosClient.get<ExpiryOverview>('/inventory/lots').then((response) => response.data),
+  setLotExpiry: (lotId: string, payload: { expiresOn: string; reason: string }) =>
+    axiosClient.patch(`/inventory/lots/${lotId}`, payload).then(() => undefined),
+  /** Dates stock that has no expiry yet; `quantity` in the base unit. */
+  dateStock: (payload: { ingredientId: string; zoneId: string; quantity: number; expiresOn: string }) =>
+    axiosClient.post('/inventory/lots', payload).then(() => undefined),
   stockInBulk: (payload: BulkStockInPayload) =>
     axiosClient.post<StockMovement[]>('/inventory/stock-in/bulk', payload).then((response) => response.data),
   stockOutBulk: (payload: BulkStockOutPayload) =>
