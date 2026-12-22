@@ -21,10 +21,12 @@ import { PageHeader } from '@/components/PageHeader'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useZones } from '@/hooks/useMasterData'
 import { FormModal } from '@/components/FormModal'
+import { Badge } from '@/components/Badge'
 import { StatusBadge } from '@/components/StatusBadge'
 import { EditAction, RowAction } from '@/components/RowAction'
 import { useCrudEditor } from '@/hooks/useCrudEditor'
 import { useSaveAction } from '@/hooks/useSaveAction'
+import { describeZoneAccess } from './zoneAccess'
 
 const createSchema = z.object({
   username: z.string().min(3, 'อย่างน้อย 3 ตัวอักษร'),
@@ -53,7 +55,7 @@ export function UsersPage() {
     enabled: canCreate,
   })
 
-  const roleMap = useMemo(() => new Map((roles ?? []).map((r) => [r._id, r.name])), [roles])
+  const roleById = useMemo(() => new Map((roles ?? []).map((r) => [r._id, r])), [roles])
 
   const form = useForm<CreateFormValues>({ resolver: zodResolver(createSchema) })
   const {
@@ -114,15 +116,14 @@ export function UsersPage() {
   const columns: Array<DataTableColumn<UserAccount>> = [
     { key: 'username', header: 'ชื่อผู้ใช้งาน', render: (row) => row.username },
     { key: 'name', header: 'ชื่อ-นามสกุล', render: (row) => row.name },
-    { key: 'role', header: 'บทบาท', render: (row) => roleMap.get(row.roleId) ?? '-' },
+    { key: 'role', header: 'บทบาท', render: (row) => roleById.get(row.roleId)?.name ?? '-' },
     {
       key: 'zones',
       header: 'โซน',
-      render: (row) =>
-        row.zoneIds
-          .map((id) => zoneMap.get(id))
-          .filter(Boolean)
-          .join(', ') || 'ทั้งหมด',
+      render: (row) => {
+        const access = describeZoneAccess(row.zoneIds, roleById.get(row.roleId), zoneMap)
+        return access.isMissing ? <Badge color="warning">{access.text}</Badge> : access.text
+      },
     },
     { key: 'status', header: 'สถานะ', render: (row) => <StatusBadge status={row.status} /> },
     {
@@ -193,6 +194,9 @@ export function UsersPage() {
         />
         <div>
           <p className="mb-1.5 text-sm font-medium text-text-primary">โซนที่เข้าถึงได้</p>
+          <p className="mb-2 text-sm text-text-secondary">
+            ไม่ติ๊กเลย = ใช้งานโซนใดไม่ได้ และรายงานตามโซนจะว่าง (ยกเว้นบทบาทที่เข้าถึงได้ทุกโซน)
+          </p>
           <Controller
             control={control}
             name="zoneIds"

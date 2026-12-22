@@ -65,7 +65,7 @@ export class UsersController {
       this.zonesService.findAll(),
     ]);
     const roleMap = new Map(
-      (roles as Array<WithId<Role>>).map((r) => [r._id.toString(), r.name]),
+      (roles as Array<WithId<Role>>).map((r) => [r._id.toString(), r]),
     );
     const zoneMap = new Map(
       (zones as Array<WithId<Zone>>).map((z) => [z._id.toString(), z.name]),
