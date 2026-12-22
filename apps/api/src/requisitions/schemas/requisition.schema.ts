@@ -46,7 +46,12 @@ export type RequisitionStatus = (typeof REQUISITION_STATUSES)[number];
  * A Zone requesting ingredients (plan.md §24). Never mutates ZoneStock directly --
  * fulfillment creates a Transfer, which is what actually moves inventory (§22 Rules 2/3).
  */
-@Schema({ timestamps: true, collection: 'requisitions' })
+@Schema({
+  timestamps: true,
+  collection: 'requisitions',
+  // Two people deciding on the same document at once: the second save is refused.
+  optimisticConcurrency: true,
+})
 export class Requisition {
   @Prop({ required: true, unique: true, index: true })
   code!: string;

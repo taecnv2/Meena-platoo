@@ -26,7 +26,12 @@ export type WasteStatus = (typeof WASTE_STATUSES)[number];
  * StockMovement is written) once a manager approves it (plan.md §33 role matrix --
  * WASTE_CREATE and WASTE_APPROVE are held by different roles).
  */
-@Schema({ timestamps: true, collection: 'waste' })
+@Schema({
+  timestamps: true,
+  collection: 'waste',
+  // Two people deciding on the same document at once: the second save is refused.
+  optimisticConcurrency: true,
+})
 export class Waste {
   @Prop({ required: true, unique: true, index: true })
   code!: string;

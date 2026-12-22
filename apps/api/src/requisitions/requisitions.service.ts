@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { QueryFilter, Model, Types } from 'mongoose';
+import { ClientSession, QueryFilter, Model, Types } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -16,6 +16,10 @@ import { roundQuantity } from '../ingredients/unit-conversion.util';
 import { TransfersService } from '../transfers/transfers.service';
 import { ZonesService } from '../zones/zones.service';
 import { ApproveRequisitionDto } from './dto/approve-requisition.dto';
+import {
+  ALREADY_HANDLED_MESSAGE,
+  saveOrConflict,
+} from '../common/utils/save-document.util';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
 import { FulfillRequisitionDto } from './dto/fulfill-requisition.dto';
 import { RejectRequisitionDto } from './dto/reject-requisition.dto';
@@ -249,7 +253,7 @@ export class RequisitionsService {
     requisition.status = 'APPROVED';
     requisition.approvedBy = new Types.ObjectId(userId);
     requisition.approvedAt = new Date();
-    await requisition.save();
+    await saveOrConflict(requisition);
     const approved = requisition.toObject();
     await this.auditLogsService.log({
       userId,
@@ -291,7 +295,7 @@ export class RequisitionsService {
     requisition.status = 'REJECTED';
     requisition.rejectedBy = new Types.ObjectId(userId);
     requisition.rejectionReason = dto.rejectionReason;
-    await requisition.save();
+    await saveOrConflict(requisition);
     const rejected = requisition.toObject();
     await this.notificationsService.create({
       userId: rejected.requestedBy.toString(),
@@ -313,7 +317,7 @@ export class RequisitionsService {
     }
     requisition.status = 'CANCELLED';
     requisition.cancelledBy = new Types.ObjectId(userId);
-    await requisition.save();
+    await saveOrConflict(requisition);
     return requisition.toObject();
   }
 
@@ -344,23 +348,43 @@ export class RequisitionsService {
       }
     }
 
-    await this.transfersService.executeTransfer({
-      fromZoneId: requisition.fromZoneId.toString(),
-      toZoneId: requisition.toZoneId.toString(),
-      items: dto.items,
-      requisitionId: id,
-      performedBy: userId,
-    });
+    await this.transfersService.executeTransfer(
+      {
+        fromZoneId: requisition.fromZoneId.toString(),
+        toZoneId: requisition.toZoneId.toString(),
+        items: dto.items,
+        requisitionId: id,
+        performedBy: userId,
+      },
+      (session) => this.recordHandover(id, dto, session),
+    );
+    return this.findById(id);
+  }
 
-    dto.items.forEach((fulfillItem) => {
+  /** Books what was handed over, in the transaction that moves it, against the latest figures. */
+  private async recordHandover(
+    id: string,
+    dto: FulfillRequisitionDto,
+    session: ClientSession,
+  ): Promise<void> {
+    const requisition = await this.requisitionModel.findById(id, null, {
+      session,
+    });
+    if (
+      !requisition ||
+      !['APPROVED', 'PARTIALLY_FULFILLED'].includes(requisition.status)
+    ) {
+      throw new ConflictException(ALREADY_HANDLED_MESSAGE);
+    }
+    for (const { ingredientId, quantity } of dto.items) {
       const item = requisition.items.find(
-        (i) => i.ingredientId.toString() === fulfillItem.ingredientId,
+        (i) => i.ingredientId.toString() === ingredientId,
       );
-      if (item) {
-        item.fulfilledQuantity += fulfillItem.quantity;
+      if (!item || quantity > item.approvedQuantity - item.fulfilledQuantity) {
+        throw new ConflictException(ALREADY_HANDLED_MESSAGE);
       }
-    });
-
+      item.fulfilledQuantity += quantity;
+    }
     const allFulfilled = requisition.items.every(
       (item) => item.fulfilledQuantity >= item.approvedQuantity,
     );
@@ -368,8 +392,7 @@ export class RequisitionsService {
     if (allFulfilled) {
       requisition.fulfilledAt = new Date();
     }
-    await requisition.save();
-    return requisition.toObject();
+    await saveOrConflict(requisition, session);
   }
 
   /**
@@ -423,7 +446,13 @@ export class RequisitionsService {
         async (session, transfer) => {
           const now = new Date();
           const updated = await this.requisitionModel.updateOne(
-            { _id: id, status, reversedAt: null },
+            {
+              _id: id,
+              status,
+              reversedAt: null,
+              // More handed over since it was read would be left behind.
+              __v: requisition.__v,
+            },
             {
               $set: {
                 status: 'CANCELLED',
@@ -433,6 +462,7 @@ export class RequisitionsService {
                 reversalReason: reason,
                 reversalTransferId: transfer._id,
               },
+              $inc: { __v: 1 },
             },
             { session },
           );
