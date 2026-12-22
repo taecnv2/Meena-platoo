@@ -10,6 +10,7 @@ import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { StockLotsService } from '../inventory/stock-lots.service';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateWasteDto } from './dto/create-waste.dto';
@@ -35,6 +36,7 @@ export class WasteService {
     private readonly ingredientsService: IngredientsService,
     private readonly auditLogsService: AuditLogsService,
     private readonly notificationsService: NotificationsService,
+    private readonly stockLotsService: StockLotsService,
   ) {}
 
   findAll(filter: FindWasteFilter): Promise<Waste[]> {
@@ -84,6 +86,13 @@ export class WasteService {
       dto.quantity,
       dto.unitId,
     );
+    if (dto.stockLotId) {
+      await this.assertLotCanBeDiscarded(
+        dto.stockLotId,
+        dto,
+        resolved.baseQuantity,
+      );
+    }
 
     for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt += 1) {
       const code = await this.generateCode();
@@ -96,6 +105,7 @@ export class WasteService {
           unit: resolved.baseUnit,
           reason: dto.reason,
           unitCost: resolved.ingredient.defaultCost,
+          stockLotId: dto.stockLotId ?? null,
           status: 'PENDING_APPROVAL',
           reportedBy: userId,
           remark: dto.remark ?? null,
@@ -159,6 +169,7 @@ export class WasteService {
           performedBy: userId,
           reason: waste.reason,
           remark: waste.remark,
+          preferredLotId: waste.stockLotId?.toString() ?? null,
         },
         session,
       ),
@@ -207,6 +218,30 @@ export class WasteService {
       entityId: rejected._id.toString(),
     });
     return rejected;
+  }
+
+  private async assertLotCanBeDiscarded(
+    lotId: string,
+    dto: CreateWasteDto,
+    quantity: number,
+  ): Promise<void> {
+    const lot = await this.stockLotsService.findById(lotId);
+    if (
+      lot.zoneId.toString() !== dto.zoneId ||
+      lot.ingredientId.toString() !== dto.ingredientId
+    ) {
+      throw new BadRequestException('ล็อตนี้ไม่ตรงกับวัตถุดิบหรือโซนที่เลือก');
+    }
+    if (quantity > lot.quantity) {
+      throw new BadRequestException(`ล็อตนี้เหลือ ${lot.quantity}`);
+    }
+    const reported = await this.wasteModel.exists({
+      stockLotId: lotId,
+      status: 'PENDING_APPROVAL',
+    });
+    if (reported) {
+      throw new ConflictException('ล็อตนี้แจ้งเป็นของเสียแล้ว รออนุมัติอยู่');
+    }
   }
 
   private async generateCode(): Promise<string> {

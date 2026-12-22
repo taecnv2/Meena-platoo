@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, QueryFilter, Model } from 'mongoose';
 import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import {
+  MovementLot,
   MovementType,
   ReferenceType,
   StockMovement,
@@ -27,6 +28,7 @@ export interface RecordMovementInput {
   weight?: number | null;
   supplierId?: string | null;
   invoiceNo?: string | null;
+  lots?: MovementLot[];
 }
 
 export interface FindMovementsFilter {
@@ -70,6 +72,7 @@ export class StockMovementsService {
           weight: input.weight ?? null,
           supplierId: input.supplierId ?? null,
           invoiceNo: input.invoiceNo ?? null,
+          ...(input.lots?.length ? { lots: input.lots } : {}),
         },
       ],
       { session },

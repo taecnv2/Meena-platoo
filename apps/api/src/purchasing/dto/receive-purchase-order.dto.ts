@@ -12,6 +12,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/decorators/is-calendar-date.decorator';
 
 export class ReceivePurchaseOrderItemDto {
   @IsMongoId()
@@ -30,6 +31,11 @@ export class ReceivePurchaseOrderItemDto {
   @IsNumber()
   @Min(0)
   unitCost?: number;
+
+  /** 'YYYY-MM-DD', for ingredients that track expiry. Defaults to today + the shelf life. */
+  @IsOptional()
+  @IsCalendarDate()
+  expiresOn?: string;
 }
 
 export class ReceivePurchaseOrderDto {

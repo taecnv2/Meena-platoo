@@ -11,7 +11,10 @@ import { buildDateRangeQuery } from '../common/utils/date-range.util';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { roundQuantity } from '../ingredients/unit-conversion.util';
-import { InventoryService } from '../inventory/inventory.service';
+import {
+  assertNotExpired,
+  InventoryService,
+} from '../inventory/inventory.service';
 import { PERMISSION_CODES } from '../common/constants/permissions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ZonesService } from '../zones/zones.service';
@@ -225,7 +228,9 @@ export class PurchasingService {
       unit: string;
       unitCost: number;
       conversionFactor: number;
+      expiresOn: string | null;
     }> = [];
+    assertNotExpired(dto.items);
     for (const receiveItem of dto.items) {
       const item = purchaseOrder.items.find(
         (i) => i.ingredientId.toString() === receiveItem.ingredientId,
@@ -248,6 +253,7 @@ export class PurchasingService {
         unit: item.unit,
         unitCost: receiveItem.unitCost ?? item.unitCost,
         conversionFactor: item.conversionFactor ?? 1,
+        expiresOn: receiveItem.expiresOn ?? null,
       });
     }
 
@@ -287,6 +293,7 @@ export class PurchasingService {
             inputUnit: item.unit,
             supplierId,
             invoiceNo,
+            expiresOn: item.expiresOn,
           },
           session,
         );

@@ -10,7 +10,7 @@ export interface CreatePurchaseOrderPayload {
 
 export interface ReceivePurchaseOrderPayload {
   /** Both in the line's ordered unit; default to what is outstanding and the ordered price. */
-  items: Array<{ ingredientId: string; quantity?: number; unitCost?: number }>
+  items: Array<{ ingredientId: string; quantity?: number; unitCost?: number; expiresOn?: string }>
   /** Zone to receive into (must allow receiving). Defaults to the PO's delivery zone (WAREHOUSE). */
   zoneId?: string
   invoiceNo?: string

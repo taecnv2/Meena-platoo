@@ -50,7 +50,7 @@ describe('TransfersService', () => {
       withTransaction: jest.fn((fn: (session: unknown) => Promise<unknown>) =>
         fn(sessionMock),
       ),
-      decrement: jest.fn().mockResolvedValue(undefined),
+      decrement: jest.fn().mockResolvedValue({}),
       increment: jest.fn().mockResolvedValue(undefined),
     };
     ingredientsService = {
@@ -133,7 +133,7 @@ describe('TransfersService', () => {
       const callOrder: string[] = [];
       inventoryService.decrement.mockImplementation(() => {
         callOrder.push('decrement');
-        return Promise.resolve(undefined);
+        return Promise.resolve({});
       });
       inventoryService.increment.mockImplementation(() => {
         callOrder.push('increment');

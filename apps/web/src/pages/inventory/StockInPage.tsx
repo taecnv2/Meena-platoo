@@ -28,11 +28,12 @@ import { useUserNames } from '@/hooks/useUserNames'
 import { useAccessibleZoneIds } from '@/hooks/useZoneAccess'
 import { PERMISSIONS } from '@/constants/permissions'
 import { WAREHOUSE_ZONE_CODE } from '@/constants/zones'
+import { addDays, daysBetween, formatCalendarDate, today } from '@/utils/calendarDate'
 import { cn } from '@/utils/cn'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { formatCurrency, formatDateTime, formatNumber, formatQuantity } from '@/utils/format'
 import { getUnitOptions } from '@/utils/units'
-import type { PurchaseOrder, StockMovement } from '@/types/entities'
+import type { Ingredient, PurchaseOrder, StockMovement } from '@/types/entities'
 import { buildUnitNameByCode, formatKeyedQuantity, toOptionalNumber } from './components/inventoryFormat'
 
 interface ReceiveLine {
@@ -42,6 +43,8 @@ interface ReceiveLine {
   unitCost: string
   weight: string
   remark: string
+  /** Fresh goods; undefined = the usual shelf life counted from today. */
+  expiresOn?: string
   /** Set on lines that come from the purchase order: what is still to arrive, in the ordered unit. */
   ordered?: { remaining: number; unitName: string; factor: number }
 }
@@ -210,9 +213,20 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
     }
     return value > 0 ? undefined : 'ใส่จำนวนที่มากกว่า 0'
   }
+  /** '' = the date was cleared; null = this ingredient has no expiry date. */
+  const expiryOf = (line: ReceiveLine): string | null => {
+    const ingredient = ingredientMap.get(line.ingredientId)
+    return ingredient?.trackExpiry ? (line.expiresOn ?? usualExpiry(ingredient)) : null
+  }
+  const expiryError = (line: ReceiveLine): string | undefined => {
+    const date = expiryOf(line)
+    if (date === null || (line.ordered && !(Number(line.quantity) > 0))) return undefined
+    if (!date) return 'ใส่วันหมดอายุ'
+    return date < today() ? 'วันนี้ผ่านไปแล้ว' : undefined
+  }
   const arrivedOrderLines = lines.filter((line) => line.ordered && Number(line.quantity) > 0)
   const extraLines = lines.filter((line) => !line.ordered)
-  const hasErrors = lines.some((line) => quantityError(line) || isBadAmount(line.unitCost) || isBadAmount(line.weight))
+  const hasErrors = lines.some((line) => quantityError(line) || expiryError(line) || isBadAmount(line.unitCost) || isBadAmount(line.weight))
   const shortLines = orderLines.flatMap((orderLine) => {
     const line = lines.find((row) => row.ingredientId === orderLine.ingredientId)
     const missing = round((orderLine.ordered?.remaining ?? 0) - (Number(line?.quantity) || 0))
@@ -239,6 +253,7 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
             ingredientId: line.ingredientId,
             quantity: Number(line.quantity),
             unitCost: toOptionalNumber(line.unitCost),
+            expiresOn: expiryOf(line) || undefined,
           })),
         })
         orderSaved = true
@@ -254,6 +269,7 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
             quantity: Number(line.quantity),
             unitCost: toOptionalNumber(line.unitCost),
             weight: toOptionalNumber(line.weight),
+            expiresOn: expiryOf(line) || undefined,
             remark: line.remark.trim() || undefined,
           })),
         })
@@ -380,6 +396,9 @@ function ReceiveForm({ order, orderLines = [] }: { order?: PurchaseOrder; orderL
                     unitName={unitOf(line).name}
                     lastCost={lastCostOf(line)}
                     total={lineTotal(line)}
+                    shelfLifeDays={ingredientMap.get(line.ingredientId)?.shelfLifeDays ?? null}
+                    expiresOn={expiryOf(line)}
+                    expiryError={showErrors || line.expiresOn !== undefined ? expiryError(line) : undefined}
                     quantityError={showErrors || line.ordered ? quantityError(line) : undefined}
                     onChange={(patch) => updateLine(line.ingredientId, patch)}
                     onRemove={line.ordered ? undefined : () => removeLine(line.ingredientId)}
@@ -481,13 +500,30 @@ interface ReceiveLineRowProps {
   unitName: string
   lastCost: number | null
   total: number
+  shelfLifeDays: number | null
+  /** null = no expiry date needed. */
+  expiresOn: string | null
+  expiryError?: string
   quantityError?: string
   unitField: ReactNode
   onChange: (patch: Partial<ReceiveLine>) => void
   onRemove?: () => void
 }
 
-function ReceiveLineRow({ line, name, unitName, lastCost, total, quantityError, unitField, onChange, onRemove }: ReceiveLineRowProps) {
+function ReceiveLineRow({
+  line,
+  name,
+  unitName,
+  lastCost,
+  total,
+  shelfLifeDays,
+  expiresOn,
+  expiryError,
+  quantityError,
+  unitField,
+  onChange,
+  onRemove,
+}: ReceiveLineRowProps) {
   const [isOpen, setIsOpen] = useState(false)
   const id = line.ingredientId
   return (
@@ -557,6 +593,15 @@ function ReceiveLineRow({ line, name, unitName, lastCost, total, quantityError, 
           <span className="num flex min-h-11 items-center font-semibold">{formatCurrency(total)}</span>
         </div>
       </div>
+      {expiresOn !== null ? (
+        <ExpiryField
+          id={id}
+          value={expiresOn}
+          shelfLifeDays={shelfLifeDays}
+          error={expiryError}
+          onChange={(value) => onChange({ expiresOn: value })}
+        />
+      ) : null}
       {isOpen ? (
         <div className="grid grid-cols-1 gap-3 sm:max-w-xl sm:grid-cols-2">
           <Input
@@ -573,6 +618,64 @@ function ReceiveLineRow({ line, name, unitName, lastCost, total, quantityError, 
         </div>
       ) : null}
     </li>
+  )
+}
+
+function usualExpiry(ingredient: Ingredient): string {
+  return ingredient.shelfLifeDays ? addDays(today(), ingredient.shelfLifeDays) : ''
+}
+
+interface ExpiryFieldProps {
+  id: string
+  value: string
+  shelfLifeDays: number | null
+  error?: string
+  onChange: (value: string) => void
+}
+
+/** Expiry date, already filled with the usual shelf life; one tap shortens it for goods that arrive less fresh. */
+function ExpiryField({ id, value, shelfLifeDays, error, onChange }: ExpiryFieldProps) {
+  const choices = shelfLifeDays
+    ? [shelfLifeDays, shelfLifeDays - 2, shelfLifeDays - 4].filter((days, index) => index === 0 || days > 0)
+    : []
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-primary-light/40 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="sm:w-48">
+        <Input
+          id={`expiry-${id}`}
+          label="วันหมดอายุ"
+          type="date"
+          min={today()}
+          value={value}
+          error={error}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {choices.map((days, index) => {
+          const date = addDays(today(), days)
+          return (
+            <button
+              key={days}
+              type="button"
+              aria-pressed={value === date}
+              onClick={() => onChange(date)}
+              className={cn(
+                'min-h-11 rounded-full border px-4 text-sm font-medium transition-colors',
+                value === date ? 'border-primary bg-primary text-white' : 'border-slate-300/80 bg-white/80 text-text-primary hover:bg-white',
+              )}
+            >
+              {index === 0 ? `ปกติ ${days} วัน` : `${days} วัน`}
+            </button>
+          )
+        })}
+      </div>
+      {value && !error ? (
+        <span className="text-sm text-text-secondary sm:pb-3">
+          {formatCalendarDate(value)} (อีก {formatNumber(daysBetween(today(), value))} วัน)
+        </span>
+      ) : null}
+    </div>
   )
 }
 

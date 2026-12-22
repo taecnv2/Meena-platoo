@@ -29,6 +29,11 @@ export class CreateWasteDto {
   @IsEnum(WASTE_REASONS)
   reason!: WasteReason;
 
+  /** The dated lot being thrown away, when reported from the expiry page. */
+  @IsOptional()
+  @IsMongoId()
+  stockLotId?: string;
+
   @IsOptional()
   @IsString()
   remark?: string;

@@ -16,10 +16,19 @@ const NEEDS_ACTION: NotificationType[] = [
   'STOCK_COUNT_RECOUNT',
 ]
 
+const ABOUT_STOCK: NotificationType[] = ['STOCK_LOW', 'STOCK_EXPIRING', 'REORDER_DUE', 'PRICE_UP']
+
 /** The page where this notification is dealt with. */
 function targetPath({ type, entity, entityId }: AppNotification): string | null {
-  if (type === 'STOCK_LOW') {
-    return '/inventory/balances'
+  switch (type) {
+    case 'STOCK_LOW':
+      return '/inventory/balances'
+    case 'STOCK_EXPIRING':
+      return '/inventory/expiry'
+    case 'REORDER_DUE':
+      return '/purchasing/reorder'
+    case 'PRICE_UP':
+      return entityId ? `/purchasing/prices?ingredientId=${entityId}` : '/purchasing/prices'
   }
   switch (entity) {
     case 'Requisition':
@@ -39,8 +48,8 @@ function groupNotifications(notifications: AppNotification[]) {
   const unread = notifications.filter((item) => !item.isRead)
   return [
     { title: 'รอคุณจัดการ', items: unread.filter((item) => NEEDS_ACTION.includes(item.type)) },
-    { title: 'ของในร้าน', items: unread.filter((item) => item.type === 'STOCK_LOW') },
-    { title: 'ความคืบหน้า', items: unread.filter((item) => !NEEDS_ACTION.includes(item.type) && item.type !== 'STOCK_LOW') },
+    { title: 'ของในร้าน', items: unread.filter((item) => ABOUT_STOCK.includes(item.type)) },
+    { title: 'ความคืบหน้า', items: unread.filter((item) => !NEEDS_ACTION.includes(item.type) && !ABOUT_STOCK.includes(item.type)) },
     { title: 'อ่านแล้ว', items: notifications.filter((item) => item.isRead) },
   ].filter((group) => group.items.length > 0)
 }

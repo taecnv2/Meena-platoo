@@ -95,6 +95,13 @@ export interface Ingredient {
   tags?: string[]
   /** Third-party owner of consignment stock (e.g. "ไวน์พี่มี่"); null/undefined = restaurant-owned. */
   consignmentOwner?: string | null
+  /** Who it is normally bought from; null = whoever it was last bought from. */
+  preferredSupplierId?: string | null
+  /** Days between ordering and delivery (default 1). */
+  leadTimeDays?: number
+  /** Fresh goods that carry an expiry date from receipt on. */
+  trackExpiry?: boolean
+  shelfLifeDays?: number | null
 }
 
 export interface ZoneStock {
@@ -127,6 +134,39 @@ export interface StockOverview {
   usageDays: number
   isWholeRestaurant: boolean
   rows: StockOverviewRow[]
+}
+
+/** Part of the stock with a known expiry date. Dates are 'YYYY-MM-DD'. */
+export interface ExpiryLot {
+  id: string
+  ingredientId: string
+  zoneId: string
+  supplierId: string | null
+  receivedOn: string
+  expiresOn: string
+  /** Base unit. */
+  quantity: number
+  value: number
+  /** Negative once expired. */
+  daysLeft: number
+  status: 'EXPIRED' | 'EXPIRING' | 'OK'
+  /** Likely left over when it expires; null without usage history. */
+  atRiskQuantity: number | null
+  atRiskValue: number | null
+  isWastePending: boolean
+}
+
+export interface UndatedStock {
+  ingredientId: string
+  zoneId: string
+  quantity: number
+}
+
+export interface ExpiryOverview {
+  today: string
+  warningDays: number
+  lots: ExpiryLot[]
+  undated: UndatedStock[]
 }
 
 export const MOVEMENT_TYPES = [
@@ -446,6 +486,9 @@ export const AUDIT_ACTIONS = [
   'INGREDIENT_BASE_UNIT_CHANGED',
   'REQUISITION_REVERSED',
   'PURCHASE_SHORTAGE_CLOSED',
+  'STOCK_EXPIRY_SET',
+  'STOCK_EXPIRY_CHANGED',
+  'STOCK_SETTINGS_UPDATED',
   'STOCK_COUNT_APPROVED',
   'STOCK_COUNT_REJECTED',
 ] as const
@@ -480,6 +523,9 @@ export const NOTIFICATION_TYPES = [
   'STOCK_COUNT_REJECTED',
   'STOCK_COUNT_RECOUNT',
   'STOCK_LOW',
+  'STOCK_EXPIRING',
+  'REORDER_DUE',
+  'PRICE_UP',
 ] as const
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
 

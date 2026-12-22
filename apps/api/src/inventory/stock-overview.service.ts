@@ -42,6 +42,8 @@ export interface StockOverviewRow {
   status: StockStatus;
   daysLeft: number | null;
   averageDailyUsage: number;
+  /** Same without waste: what forecasts use, so throwing goods away never makes the system buy more. */
+  averageDailyConsumption: number;
   suggestedMinimum: number | null;
   /** Has stock but nothing moved during the whole usage window. */
   isIdle: boolean;
@@ -83,6 +85,7 @@ export class StockOverviewService {
         this.movementModel.aggregate<{
           _id: { ingredientId: Types.ObjectId; unit: string };
           used: number;
+          wasted: number;
         }>([
           { $match: { createdAt: { $gte: from } } },
           {
@@ -95,6 +98,11 @@ export class StockOverviewService {
                     '$quantity',
                     0,
                   ],
+                },
+              },
+              wasted: {
+                $sum: {
+                  $cond: [{ $eq: ['$movementType', 'WASTE'] }, '$quantity', 0],
                 },
               },
             },
@@ -127,6 +135,9 @@ export class StockOverviewService {
     const allowed = zoneIds ? new Set(zoneIds) : null;
     const usedById = new Map(
       activity.map((row) => [usageKey(row._id), row.used]),
+    );
+    const consumedById = new Map(
+      activity.map((row) => [usageKey(row._id), row.used - row.wasted]),
     );
     const costById = new Map(
       purchases.map((row) => [usageKey(row._id), row.cost]),
@@ -173,6 +184,9 @@ export class StockOverviewService {
         status: resolveStockStatus(total, ingredient.minimumStock),
         daysLeft: daysLeft(total, averageDailyUsage),
         averageDailyUsage: Math.round(averageDailyUsage * 100) / 100,
+        averageDailyConsumption: roundQuantity(
+          (consumedById.get(key) ?? 0) / usageDays,
+        ),
         suggestedMinimum: suggestedMinimum(averageDailyUsage),
         isIdle: hasFullWindow && total > 0 && !movedIds.has(id),
         isStocked: everyZone.length > 0,

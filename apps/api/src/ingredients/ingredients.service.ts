@@ -13,6 +13,7 @@ import {
 } from './dto/create-ingredient.dto';
 import { UpdateIngredientDto } from './dto/update-ingredient.dto';
 import type { BulkPricingItemDto } from './dto/bulk-pricing.dto';
+import type { BulkPurchasingItemDto } from './dto/bulk-purchasing.dto';
 import type { BaseUnitChangeFields } from './base-unit-change.util';
 import { Ingredient, IngredientDocument } from './schemas/ingredient.schema';
 import { resolveConversionFactor, roundQuantity } from './unit-conversion.util';
@@ -61,6 +62,19 @@ export interface PricingChange {
   ingredientId: string;
   before: PricingFields;
   after: PricingFields;
+}
+
+export interface PurchasingFields {
+  preferredSupplierId: string | null;
+  leadTimeDays: number;
+  trackExpiry: boolean;
+  shelfLifeDays: number | null;
+}
+
+export interface PurchasingChange {
+  ingredientId: string;
+  before: PurchasingFields;
+  after: PurchasingFields;
 }
 
 @Injectable()
@@ -241,6 +255,83 @@ export class IngredientsService {
       );
     }
     return changes;
+  }
+
+  /** Supplier, delivery time and expiry rules for many ingredients; only the fields sent change. */
+  async updatePurchasing(
+    items: BulkPurchasingItemDto[],
+  ): Promise<PurchasingChange[]> {
+    const current = await this.ingredientModel
+      .find({ _id: { $in: items.map((item) => item.ingredientId) } })
+      .select('name preferredSupplierId leadTimeDays trackExpiry shelfLifeDays')
+      .lean();
+    if (current.length !== items.length) {
+      throw new NotFoundException('ไม่พบวัตถุดิบบางรายการ กรุณาโหลดหน้าใหม่');
+    }
+    const byId = new Map(current.map((row) => [row._id.toString(), row]));
+    const changes: PurchasingChange[] = [];
+    for (const { ingredientId, ...sent } of items) {
+      const row = byId.get(ingredientId)!;
+      const before: PurchasingFields = {
+        preferredSupplierId: row.preferredSupplierId?.toString() ?? null,
+        leadTimeDays: row.leadTimeDays ?? 1,
+        trackExpiry: row.trackExpiry ?? false,
+        shelfLifeDays: row.shelfLifeDays ?? null,
+      };
+      const after: PurchasingFields = {
+        preferredSupplierId:
+          sent.preferredSupplierId === undefined
+            ? before.preferredSupplierId
+            : sent.preferredSupplierId,
+        leadTimeDays: sent.leadTimeDays ?? before.leadTimeDays,
+        trackExpiry: sent.trackExpiry ?? before.trackExpiry,
+        shelfLifeDays:
+          sent.shelfLifeDays === undefined
+            ? before.shelfLifeDays
+            : sent.shelfLifeDays,
+      };
+      if (after.trackExpiry && !after.shelfLifeDays) {
+        throw new BadRequestException(
+          `กรุณาใส่จำนวนวันที่เก็บได้ของ "${row.name}"`,
+        );
+      }
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        changes.push({ ingredientId, before, after });
+      }
+    }
+    if (changes.length > 0) {
+      await this.ingredientModel.bulkWrite(
+        changes.map(({ ingredientId, after }) => ({
+          updateOne: {
+            filter: { _id: new Types.ObjectId(ingredientId) },
+            update: {
+              $set: {
+                ...after,
+                preferredSupplierId: after.preferredSupplierId
+                  ? new Types.ObjectId(after.preferredSupplierId)
+                  : null,
+              },
+            },
+          },
+        })),
+      );
+    }
+    return changes;
+  }
+
+  async getExpiryRule(
+    id: string,
+    session?: ClientSession,
+  ): Promise<{ trackExpiry: boolean; shelfLifeDays: number | null }> {
+    const ingredient = await this.ingredientModel
+      .findById(id)
+      .select('trackExpiry shelfLifeDays')
+      .session(session ?? null)
+      .lean();
+    return {
+      trackExpiry: ingredient?.trackExpiry ?? false,
+      shelfLifeDays: ingredient?.shelfLifeDays ?? null,
+    };
   }
 
   /** Current cost read inside the caller's transaction (see InventoryService.receive). */

@@ -30,7 +30,7 @@ describe('RequisitionsService', () => {
     findById: jest.Mock;
   };
   let auditLogsService: { log: jest.Mock };
-  let inventoryService: { getQuantities: jest.Mock };
+  let inventoryService: { getUsableQuantities: jest.Mock };
   let notificationsService: {
     create: jest.Mock;
     notifyByPermission: jest.Mock;
@@ -116,7 +116,7 @@ describe('RequisitionsService', () => {
       findById: jest.fn().mockResolvedValue({ name: 'Front of House' }),
     };
     inventoryService = {
-      getQuantities: jest
+      getUsableQuantities: jest
         .fn()
         .mockResolvedValue(new Map([[ingredientId, 100]])),
     };
@@ -222,7 +222,7 @@ describe('RequisitionsService', () => {
     it('refuses to approve more than the source zone holds', async () => {
       const doc = buildRequisitionDoc();
       requisitionModel.findById.mockResolvedValueOnce(doc);
-      inventoryService.getQuantities.mockResolvedValueOnce(
+      inventoryService.getUsableQuantities.mockResolvedValueOnce(
         new Map([[ingredientId, 6]]),
       );
 

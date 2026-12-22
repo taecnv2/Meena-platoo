@@ -7,6 +7,7 @@ import {
   IsString,
   Min,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/decorators/is-calendar-date.decorator';
 
 export class StockInDto {
   @IsMongoId()
@@ -38,6 +39,11 @@ export class StockInDto {
   @IsNumber()
   @Min(0)
   weight?: number;
+
+  /** 'YYYY-MM-DD', for ingredients that track expiry. Defaults to today + the shelf life. */
+  @IsOptional()
+  @IsCalendarDate()
+  expiresOn?: string;
 
   @IsOptional()
   @IsMongoId()

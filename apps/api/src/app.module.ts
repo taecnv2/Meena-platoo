@@ -23,6 +23,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { TransfersModule } from './transfers/transfers.module';
 import { RequisitionsModule } from './requisitions/requisitions.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
+import { ProcurementModule } from './procurement/procurement.module';
 import { StockCountsModule } from './stock-counts/stock-counts.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { WasteModule } from './waste/waste.module';
@@ -56,6 +57,7 @@ import { HelpModule } from './help/help.module';
     TransfersModule,
     RequisitionsModule,
     PurchasingModule,
+    ProcurementModule,
     StockCountsModule,
     DashboardModule,
     WasteModule,
