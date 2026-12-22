@@ -15,6 +15,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { formatQuantity } from '@/utils/format'
 import { formatPackBreakdown } from '@/utils/units'
 import type { ZoneStock } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function StockBalancePage() {
   const canExport = usePermission(PERMISSIONS.INVENTORY_EXPORT)
@@ -90,10 +91,7 @@ export function StockBalancePage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">สต๊อกคงเหลือ</h1>
-          <p className="text-sm text-text-secondary">ดูจำนวนวัตถุดิบคงเหลือแยกตาม Zone</p>
-        </div>
+        <PageHeader title="สต๊อกคงเหลือ" description="ดูจำนวนวัตถุดิบคงเหลือแยกตาม Zone" />
         {canExport ? (
           <ExportButton onExport={(format) => inventoryApi.exportFile(format, zoneFilter ? { zoneId: zoneFilter } : undefined)} />
         ) : null}

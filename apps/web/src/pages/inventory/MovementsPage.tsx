@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { stockMovementsApi } from '@/api/endpoints/inventory'
@@ -74,10 +75,7 @@ export function MovementsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">ประวัติการเคลื่อนไหวสต๊อก</h1>
-          <p className="text-sm text-text-secondary">ประวัติการรับ-จ่าย-โอน-ปรับปรุง-แปรรูปสต๊อกทั้งหมด</p>
-        </div>
+        <PageHeader title="ประวัติการเคลื่อนไหวสต๊อก" description="ประวัติการรับ-จ่าย-โอน-ปรับปรุง-แปรรูปสต๊อกทั้งหมด" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>

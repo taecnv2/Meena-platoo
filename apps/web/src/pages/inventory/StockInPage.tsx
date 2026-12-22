@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -161,12 +162,9 @@ export function StockInPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">รับสินค้า</h1>
-        <p className="text-sm text-text-secondary">
+      <PageHeader title="รับสินค้า" description="
           บันทึกการรับวัตถุดิบเข้าคลังสินค้าหรือ Zone ที่รับของได้ เลือกหน่วยที่รับจริงได้ (เช่น ลัง) ระบบจะแปลงเป็นหน่วยหลักให้
-        </p>
-      </div>
+        " />
       {isZonesError ? (
         <Card className="max-w-lg">
           <CardBody>

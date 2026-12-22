@@ -15,6 +15,7 @@ import { PURCHASE_ORDER_STATUS_COLOR, PURCHASE_ORDER_STATUS_LABEL } from '@/cons
 import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { PURCHASE_ORDER_STATUSES, type PurchaseOrder, type PurchaseOrderStatus } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function PurchaseOrdersListPage() {
   const canCreate = usePermission(PERMISSIONS.PURCHASING_CREATE)
@@ -58,11 +59,8 @@ export function PurchaseOrdersListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายการใบสั่งซื้อ</h1>
-          <p className="text-sm text-text-secondary">ใบสั่งซื้อวัตถุดิบทั้งหมดจาก Supplier</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายการใบสั่งซื้อ" description="ใบสั่งซื้อวัตถุดิบทั้งหมดจาก Supplier" />
         {canCreate ? (
           <Link to="/purchasing/new">
             <Button>

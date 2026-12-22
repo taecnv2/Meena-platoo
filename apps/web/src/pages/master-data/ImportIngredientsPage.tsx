@@ -17,6 +17,7 @@ import { formatNumber } from '@/utils/format'
 import type { ExcelColumn } from '@/utils/excel'
 import { readSpreadsheet } from '@/utils/excel'
 import type { ImportIngredientRow, ImportResult } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 type TemplateRow = Array<string | number>
 
@@ -182,12 +183,9 @@ export function ImportIngredientsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">นำเข้าวัตถุดิบจาก Excel</h1>
-        <p className="text-sm text-text-secondary">
+      <PageHeader title="นำเข้าวัตถุดิบจาก Excel" description="
           เพิ่มหรืออัปเดตวัตถุดิบหลายรายการพร้อมกันจากไฟล์ Excel และตั้งยอดยกมาได้ในครั้งเดียว ระบบจะให้ตรวจสอบก่อนบันทึกจริงเสมอ
-        </p>
-      </div>
+        " />
 
       <Card>
         <CardHeader>

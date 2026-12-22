@@ -16,6 +16,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatNumber } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { PurchaseReportIngredientRow, PurchaseReportSupplierRow } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function PurchaseReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
@@ -47,11 +48,8 @@ export function PurchaseReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายงานจัดซื้อ</h1>
-          <p className="text-sm text-text-secondary">สรุปการสั่งซื้อและรับสินค้าตาม Supplier และวัตถุดิบ</p>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายงานจัดซื้อ" description="สรุปการสั่งซื้อและรับสินค้าตาม Supplier และวัตถุดิบ" />
         {canExport ? (
           <ExportButton
             onExport={(format) =>

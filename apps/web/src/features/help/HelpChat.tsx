@@ -143,11 +143,11 @@ export function HelpChat() {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-24 right-4 z-30 flex items-center gap-2 rounded-full bg-gradient-to-br from-primary to-accent px-4 py-3 text-sm font-medium text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 active:scale-95 lg:bottom-4 print:hidden"
+          className="fixed bottom-4 right-4 z-30 hidden items-center gap-2 rounded-full bg-gradient-to-br from-primary to-accent px-4 py-3 text-sm font-medium text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 active:scale-95 lg:flex print:hidden"
           aria-label="ถามวิธีใช้งาน"
         >
           <MessageCircleQuestion className="size-5" />
-          <span className="hidden sm:inline">ถามวิธีใช้งาน</span>
+          <span>ถามวิธีใช้งาน</span>
         </button>
       ) : null}
 

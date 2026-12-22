@@ -17,6 +17,7 @@ import { useToast } from '@/components/Toast'
 import { usePermission } from '@/hooks/usePermission'
 import { PERMISSIONS } from '@/constants/permissions'
 import type { Role } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   name: z.string().min(1, 'กรุณากรอกชื่อบทบาท'),
@@ -91,8 +92,8 @@ export function RolesPage() {
             key: 'actions',
             header: '',
             render: (row: Role) => (
-              <button type="button" className="text-primary hover:underline" onClick={() => openEdit(row)}>
-                <Pencil className="inline size-4" /> แก้ไข
+              <button type="button" className="row-action text-primary" onClick={() => openEdit(row)}>
+                <Pencil className="size-4" /> แก้ไข
               </button>
             ),
           } satisfies DataTableColumn<Role>,
@@ -102,20 +103,20 @@ export function RolesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">บทบาท</h1>
-          <p className="text-sm text-text-secondary">จัดการบทบาทและสิทธิ์การใช้งาน</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {canExport ? <ExportButton onExport={(format) => rolesApi.exportFile(format)} /> : null}
-          {canCreate ? (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" /> เพิ่มบทบาท
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <PageHeader
+        title="บทบาท"
+        description="จัดการบทบาทและสิทธิ์การใช้งาน"
+        actions={
+          <>
+            {canExport ? <ExportButton onExport={(format) => rolesApi.exportFile(format)} /> : null}
+            {canCreate ? (
+              <Button onClick={openCreate}>
+                <Plus className="size-4" /> เพิ่มบทบาท
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       <DataTable columns={columns} rows={roles ?? []} rowKey={(row) => row._id} isLoading={isLoading} error={loadError} onRetry={() => void refetch()} emptyMessage="ยังไม่มีบทบาท" />
 

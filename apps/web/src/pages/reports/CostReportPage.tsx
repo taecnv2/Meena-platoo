@@ -17,6 +17,7 @@ import { MOVEMENT_TYPE_LABEL } from '@/constants/labels'
 import { formatCurrency } from '@/utils/format'
 import { getPresetRange, type DateRangeValue } from '@/utils/dateRange'
 import type { CostReportIngredientRow, CostReportZoneRow, MovementType } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 export function CostReportPage() {
   const canExport = usePermission(PERMISSIONS.REPORTS_EXPORT)
@@ -46,13 +47,10 @@ export function CostReportPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">รายงานต้นทุน</h1>
-          <p className="text-sm text-text-secondary">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader title="รายงานต้นทุน" description="
             ต้นทุนวัตถุดิบที่ใช้ไป (เบิกใช้ + ของเสีย + ปรับปรุงสต๊อกออก) แยกตามวัตถุดิบและ Zone
-          </p>
-        </div>
+          " />
         {canExport ? (
           <ExportButton
             onExport={(format) =>

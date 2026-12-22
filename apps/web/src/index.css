@@ -84,9 +84,59 @@ body {
   color: transparent;
 }
 
+/* Text action inside a table row (แก้ไข, ปิดใช้งาน...): looks like a link, with a 40px tap area. */
+@utility row-action {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.75rem;
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  &:hover {
+    background-color: rgb(37 99 235 / 0.08);
+  }
+}
+
 @utility num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Small item tables that turn into labelled cards on a phone: put the column name in each
+ * cell's data-label. The first cell is the card title.
+ */
+@media (max-width: 639px) {
+  .table-stack thead {
+    display: none;
+  }
+  .table-stack tbody tr {
+    display: grid;
+    gap: 0.25rem;
+    padding-block: 0.75rem;
+  }
+  .table-stack tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0;
+    text-align: end;
+  }
+  .table-stack tbody td::before {
+    content: attr(data-label);
+    color: var(--color-text-secondary);
+    text-align: start;
+  }
+  .table-stack tbody td:first-child {
+    font-weight: 600;
+    text-align: start;
+  }
+  .table-stack tbody td:first-child::before {
+    content: none;
+  }
 }
 
 @keyframes live-pulse {
@@ -98,10 +148,11 @@ body {
   }
 }
 
+/* Movement only, no fade: if an animation is paused (background tab, low-power mode) the
+   element must still be fully readable. */
 @keyframes rise-in {
   from {
     transform: translateY(10px);
-    opacity: 0.4;
   }
 }
 

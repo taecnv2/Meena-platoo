@@ -27,6 +27,7 @@ import { WASTE_REASON_LABEL, WASTE_STATUS_COLOR, WASTE_STATUS_LABEL } from '@/co
 import { formatDateTime, formatQuantity } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { WASTE_REASONS, WASTE_STATUSES, type Waste, type WasteStatus } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const formSchema = z.object({
   zoneId: z.string().min(1, 'กรุณาเลือก Zone'),
@@ -160,10 +161,7 @@ export function WastePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">ของเสีย</h1>
-        <p className="text-sm text-text-secondary">บันทึกและอนุมัติของเสียในแต่ละ Zone</p>
-      </div>
+      <PageHeader title="ของเสีย" description="บันทึกและอนุมัติของเสียในแต่ละ Zone" />
 
       {canCreate ? (
         <Card className="max-w-2xl">

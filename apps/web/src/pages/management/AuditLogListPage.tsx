@@ -11,6 +11,7 @@ import { AUDIT_ACTION_LABEL } from '@/constants/labels'
 import { formatDateTime } from '@/utils/format'
 import type { DateRangeValue } from '@/utils/dateRange'
 import { AUDIT_ACTIONS, type AuditAction, type AuditLog } from '@/types/entities'
+import { PageHeader } from '@/components/PageHeader'
 
 const AUDIT_ENTITIES = [
   'User',
@@ -59,10 +60,7 @@ export function AuditLogListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">ประวัติการใช้งาน</h1>
-        <p className="text-sm text-text-secondary">บันทึกการกระทำสำคัญทั้งหมดในระบบ</p>
-      </div>
+      <PageHeader title="ประวัติการใช้งาน" description="บันทึกการกระทำสำคัญทั้งหมดในระบบ" />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
