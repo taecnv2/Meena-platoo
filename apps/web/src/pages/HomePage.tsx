@@ -64,7 +64,7 @@ export function HomePage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <section className="flex flex-col gap-1 px-1 pt-1">
-        <span className="text-sm text-text-secondary">สวัสดี {user?.username}</span>
+        <span className="text-sm text-text-secondary">สวัสดี {user?.name || user?.username}</span>
         <h1 className="text-2xl font-extrabold text-text-primary sm:text-3xl">วันนี้ต้องการทำอะไร?</h1>
         {myZones.length > 0 ? (
           <div className="mt-1 flex flex-wrap gap-2">

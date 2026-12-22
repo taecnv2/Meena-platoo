@@ -254,6 +254,9 @@ describe('WasteService', () => {
       expect(doc.status).toBe('APPROVED');
       expect(doc.approvedBy).toEqual(new Types.ObjectId(userId));
       expect(doc.approvedAt).toBeInstanceOf(Date);
+      expect(auditLogsService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ userId, action: 'WASTE_APPROVED' }),
+      );
     });
 
     it('propagates ConflictException from insufficient stock without changing status', async () => {
@@ -268,6 +271,7 @@ describe('WasteService', () => {
       );
       expect(doc.status).toBe('PENDING_APPROVAL');
       expect(doc.save).not.toHaveBeenCalled();
+      expect(auditLogsService.log).not.toHaveBeenCalled();
     });
 
     it('records rejectedBy/rejectionReason and moves PENDING_APPROVAL to REJECTED', async () => {
@@ -283,6 +287,9 @@ describe('WasteService', () => {
       expect(doc.status).toBe('REJECTED');
       expect(doc.rejectedBy).toEqual(new Types.ObjectId(userId));
       expect(doc.rejectionReason).toBe('ข้อมูลไม่ถูกต้อง');
+      expect(auditLogsService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ userId, action: 'WASTE_REJECTED' }),
+      );
     });
   });
 });

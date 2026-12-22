@@ -106,7 +106,7 @@ export function DashboardPage() {
         <div className="flex flex-col gap-1">
           <span className="text-sm text-text-secondary">{longDate.format(now)}</span>
           <h1 className="text-2xl font-extrabold text-text-primary sm:text-3xl">
-            {greeting(now)} คุณ {user?.username}
+            {greeting(now)} คุณ {user?.name || user?.username}
           </h1>
           {summary ? (
             <p className="text-[0.95rem] text-slate-600">
