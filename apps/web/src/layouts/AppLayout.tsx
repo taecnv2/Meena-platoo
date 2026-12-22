@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, ChevronRight, FileText, LogOut, Menu, MessageCircleQuestion, Package, Search, X } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { ChevronRight, Menu, MessageCircleQuestion, Search, X } from 'lucide-react'
 import { loadOptional } from '@/app/lazyPage'
 import { preloadPath } from '@/app/pages'
 import { BrandLogo } from '@/components/BrandLogo'
@@ -9,225 +9,12 @@ import { CommandPalette } from '@/components/CommandPalette'
 import { HelpChat } from '@/features/help/HelpChat'
 import { openHelpChat } from '@/features/help/openHelpChat'
 import { useAuth } from '@/features/auth/AuthContext'
-import { NAV_GROUPS, NAV_HOME, NAV_STANDALONE, NAV_WHATS_NEW, QUICK_ACTIONS, findNavItemForPath, hasNavPermission } from '@/constants/nav'
-import { usePendingCounts } from '@/hooks/usePendingCounts'
-import { PERMISSIONS } from '@/constants/permissions'
-import { cn } from '@/utils/cn'
+import { QUICK_ACTIONS, findNavItemForPath, hasNavPermission } from '@/constants/nav'
+import { usePinnedNav } from '@/features/pinned-nav/usePinnedNav'
+import { MobileTabBar } from './MobileTabBar'
+import { SidebarContent } from './SidebarContent'
 
 const AnnouncementArea = lazy(() => loadOptional(() => import('@/features/announcements/AnnouncementArea')))
-
-const COLLAPSED_GROUPS_KEY = 'meena.nav.collapsedGroups'
-
-function readCollapsedGroups(): Set<string> {
-  try {
-    const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY)
-    return new Set(raw ? (JSON.parse(raw) as string[]) : [])
-  } catch {
-    return new Set()
-  }
-}
-
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    'flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all',
-    isActive
-      ? 'bg-gradient-to-r from-primary to-accent text-white shadow-md shadow-primary/30'
-      : 'text-slate-700 hover:bg-primary/8 hover:text-primary',
-  )
-
-function UserInitial({ name }: { name?: string }) {
-  // Thai names may start with a vowel sign (เ, แ, ไ): show the first consonant instead.
-  const initial = name?.match(/[ก-ฮA-Za-z0-9]/)?.[0]
-  return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-violet text-sm font-semibold text-white">
-      {initial?.toUpperCase() ?? '?'}
-    </span>
-  )
-}
-
-function SidebarContent({ onNavigate, onOpenSearch }: { onNavigate?: () => void; onOpenSearch: () => void }) {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-  const pendingCounts = usePendingCounts()
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(readCollapsedGroups)
-
-  const toggleGroup = (label: string) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev)
-      if (next.has(label)) {
-        next.delete(label)
-      } else {
-        next.add(label)
-      }
-      localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...next]))
-      return next
-    })
-  }
-
-  const handleLogout = () => {
-    void logout().then(() => navigate('/login'))
-  }
-
-  return (
-    <div className="flex h-full min-h-0 w-full flex-col">
-      <div className="px-5 pb-3 pt-5">
-        <BrandLogo variant="full" />
-      </div>
-      <div className="px-3 pb-2">
-        <button
-          type="button"
-          onClick={() => {
-            onNavigate?.()
-            onOpenSearch()
-          }}
-          className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white/80 px-3 text-sm text-text-secondary transition-colors hover:border-primary/40 hover:text-primary"
-        >
-          <Search className="size-4 shrink-0" />
-          <span className="flex-1 text-left">ค้นหาเมนู</span>
-          <kbd className="num hidden rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 lg:inline">⌘K</kbd>
-        </button>
-      </div>
-
-      <nav aria-label="เมนูหลัก" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
-        <NavLink to={NAV_HOME.path} className={navLinkClass} onClick={onNavigate}>
-          <NAV_HOME.icon className="size-4 shrink-0" />
-          {NAV_HOME.label}
-        </NavLink>
-        {hasNavPermission(user, NAV_STANDALONE.permission) ? (
-          <NavLink to={NAV_STANDALONE.path} className={navLinkClass} onClick={onNavigate}>
-            <NAV_STANDALONE.icon className="size-4 shrink-0" />
-            {NAV_STANDALONE.label}
-          </NavLink>
-        ) : null}
-        {NAV_GROUPS.map((group) => {
-          const items = group.items.filter((item) => hasNavPermission(user, item.permission))
-          if (items.length === 0) {
-            return null
-          }
-          const isExpanded = !collapsedGroups.has(group.label)
-          return (
-            <div key={group.label} className="mt-2">
-              <button
-                type="button"
-                onClick={() => toggleGroup(group.label)}
-                aria-expanded={isExpanded}
-                className="flex min-h-9 w-full items-center gap-2 rounded-xl px-3 text-xs font-semibold tracking-wide text-slate-500 hover:text-slate-800"
-              >
-                <group.icon className="size-4 shrink-0" />
-                <span className="flex-1 text-left">{group.label}</span>
-                <ChevronDown className={cn('size-4 shrink-0 transition-transform', !isExpanded && '-rotate-90')} />
-              </button>
-              <div
-                className="grid transition-[grid-template-rows] duration-200 ease-in-out"
-                style={{ gridTemplateRows: isExpanded ? '1fr' : '0fr' }}
-              >
-                <div className="overflow-hidden">
-                  <div className="flex flex-col gap-0.5 py-1">
-                    {items.map((item) => (
-                      <NavLink key={item.path} to={item.path} end className={navLinkClass} onClick={onNavigate}>
-                        <item.icon className="size-4 shrink-0" />
-                        <span className="flex-1">{item.label}</span>
-                        {pendingCounts[item.path] > 0 ? (
-                          <span
-                            className="num rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800"
-                            aria-label={`รออนุมัติ ${pendingCounts[item.path]} รายการ`}
-                          >
-                            {pendingCounts[item.path]}
-                          </span>
-                        ) : null}
-                      </NavLink>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )
-        })}
-      </nav>
-
-      <div className="flex flex-col gap-3 border-t border-slate-200/70 p-3">
-        <NavLink to={NAV_WHATS_NEW.path} className={navLinkClass} onClick={onNavigate}>
-          <NAV_WHATS_NEW.icon className="size-4 shrink-0" />
-          {NAV_WHATS_NEW.label}
-        </NavLink>
-        <div className="hidden flex-col gap-2 rounded-2xl bg-gradient-to-br from-primary/12 lg:flex to-violet/12 p-3">
-          <span className="text-sm font-semibold text-text-primary">ใช้งานไม่เป็น?</span>
-          <span className="text-xs leading-relaxed text-slate-600">พิมพ์ถามเป็นภาษาไทยได้เลย เช่น “รับของเข้าห้องเย็นยังไง”</span>
-          <button
-            type="button"
-            onClick={() => {
-              onNavigate?.()
-              openHelpChat()
-            }}
-            className="flex h-10 items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold text-primary shadow-sm hover:bg-primary-light"
-          >
-            <MessageCircleQuestion className="size-4" />
-            ถามวิธีใช้งาน
-          </button>
-        </div>
-        <div className="flex items-center gap-2.5 px-1">
-          <UserInitial name={user?.name || user?.username} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-text-primary">{user?.name || user?.username}</p>
-            <p className="truncate text-xs text-text-secondary">
-              {user?.username} · {user?.roleName}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            aria-label="ออกจากระบบ"
-            title="ออกจากระบบ"
-            className="flex size-10 items-center justify-center rounded-xl text-text-secondary hover:bg-danger-light hover:text-danger"
-          >
-            <LogOut className="size-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const tabClass = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium transition-colors',
-    isActive ? 'text-primary' : 'text-slate-500 hover:text-slate-800',
-  )
-
-function MobileTabBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void; onOpenMenu: () => void }) {
-  const { user } = useAuth()
-  return (
-    <nav
-      aria-label="เมนูลัด"
-      className="glass-strong fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex rounded-3xl p-1 lg:hidden print:hidden"
-    >
-      <NavLink to={NAV_HOME.path} className={tabClass}>
-        <NAV_HOME.icon className="size-5" />
-        {NAV_HOME.label}
-      </NavLink>
-      {hasNavPermission(user, PERMISSIONS.INVENTORY_READ) ? (
-        <NavLink to="/inventory/balances" className={tabClass}>
-          <Package className="size-5" />
-          สต๊อก
-        </NavLink>
-      ) : null}
-      {hasNavPermission(user, PERMISSIONS.REQUISITION_READ) ? (
-        <NavLink to="/requisitions" end className={tabClass}>
-          <FileText className="size-5" />
-          ใบเบิก
-        </NavLink>
-      ) : null}
-      <button type="button" onClick={onOpenSearch} className={tabClass({ isActive: false })}>
-        <Search className="size-5" />
-        ค้นหา
-      </button>
-      <button type="button" onClick={onOpenMenu} className={tabClass({ isActive: false })}>
-        <Menu className="size-5" />
-        เมนู
-      </button>
-    </nav>
-  )
-}
 
 /** Fetches the page behind a menu or button link as soon as it is pointed at, touched or focused. */
 function preloadLinkTarget(event: { target: EventTarget }) {
@@ -242,6 +29,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const pinnedNav = usePinnedNav()
   const current = findNavItemForPath(location.pathname)
 
   useEffect(() => {
@@ -264,6 +52,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }, [user])
 
   const openSearch = () => setIsSearchOpen(true)
+  const closeMobileNav = () => {
+    pinnedNav.finishEditing()
+    setIsMobileNavOpen(false)
+  }
 
   return (
     <div
@@ -272,22 +64,22 @@ export function AppLayout({ children }: { children: ReactNode }) {
       className="flex h-dvh gap-4 lg:p-4 print:block print:h-auto print:p-0"
     >
       <aside className="glass hidden w-68 shrink-0 overflow-hidden rounded-3xl lg:flex print:hidden">
-        <SidebarContent onOpenSearch={openSearch} />
+        <SidebarContent pinnedNav={pinnedNav} onOpenSearch={openSearch} />
       </aside>
 
       {isMobileNavOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden print:hidden">
-          <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={() => setIsMobileNavOpen(false)} />
+          <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm" onClick={closeMobileNav} />
           <div className="glass-strong animate-rise relative m-3 mb-[calc(0.75rem+env(safe-area-inset-bottom))] flex w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-3xl">
             <button
               type="button"
               className="absolute right-3 top-4 z-10 flex size-10 items-center justify-center rounded-xl text-text-secondary hover:bg-slate-100"
-              onClick={() => setIsMobileNavOpen(false)}
+              onClick={closeMobileNav}
               aria-label="ปิดเมนู"
             >
               <X className="size-5" />
             </button>
-            <SidebarContent onNavigate={() => setIsMobileNavOpen(false)} onOpenSearch={openSearch} />
+            <SidebarContent pinnedNav={pinnedNav} onNavigate={closeMobileNav} onOpenSearch={openSearch} />
           </div>
         </div>
       ) : null}
@@ -346,7 +138,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <MobileTabBar onOpenSearch={openSearch} onOpenMenu={() => setIsMobileNavOpen(true)} />
+      <MobileTabBar pins={pinnedNav.pins} onOpenSearch={openSearch} onOpenMenu={() => setIsMobileNavOpen(true)} />
       <CommandPalette isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
       <HelpChat />
     </div>

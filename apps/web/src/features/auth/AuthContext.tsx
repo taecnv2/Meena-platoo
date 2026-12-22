@@ -11,6 +11,8 @@ interface AuthContextValue {
   login: (username: string, password: string) => Promise<AuthUser>
   logout: () => Promise<void>
   completePasswordChange: () => void
+  /** Does nothing if someone else has signed in since. */
+  setPinnedNav: (userId: string, paths: string[]) => void
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -69,9 +71,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser((prev) => (prev ? { ...prev, mustChangePassword: false } : prev))
   }, [])
 
+  const setPinnedNav = useCallback((userId: string, paths: string[]) => {
+    setUser((prev) => (prev?.id === userId ? { ...prev, pinnedNavPaths: paths } : prev))
+  }, [])
+
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, isAuthenticated: user !== null, login, logout, completePasswordChange }}
+      value={{ user, isLoading, isAuthenticated: user !== null, login, logout, completePasswordChange, setPinnedNav }}
     >
       {children}
     </AuthContext.Provider>

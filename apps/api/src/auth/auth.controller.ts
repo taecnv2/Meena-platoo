@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Req,
   Res,
   UnauthorizedException,
@@ -17,6 +18,7 @@ import type { RequestUser } from '../common/types/authenticated-request';
 import { AuthService, type AuthResult } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { PinNavDto } from './dto/pin-nav.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -69,6 +71,16 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: RequestUser): RequestUser {
     return user;
+  }
+
+  /** Open to any signed-in user: it only changes the caller's own menu. */
+  @Put('me/pinned-nav')
+  async pinNav(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: PinNavDto,
+  ): Promise<{ success: true }> {
+    await this.authService.setPinnedNav(user.id, dto.paths);
+    return { success: true };
   }
 
   @AllowPasswordChangePending()

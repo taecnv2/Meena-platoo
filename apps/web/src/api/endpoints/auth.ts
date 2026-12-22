@@ -12,6 +12,7 @@ export const authApi = {
   refresh: refreshSession,
   logout: () => axiosClient.post('/auth/logout').then((response) => response.data),
   me: () => axiosClient.get<AuthUser>('/auth/me').then((response) => response.data),
+  pinNav: (paths: string[]) => axiosClient.put('/auth/me/pinned-nav', { paths }).then((response) => response.data),
   changePassword: (currentPassword: string, newPassword: string) =>
     axiosClient.post('/auth/change-password', { currentPassword, newPassword }).then((response) => response.data),
 }

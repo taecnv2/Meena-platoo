@@ -101,6 +101,10 @@ export class AuthService {
     );
   }
 
+  setPinnedNav(userId: string, paths: string[]): Promise<void> {
+    return this.usersService.setPinnedNav(userId, paths);
+  }
+
   async logout(rawToken: string | undefined): Promise<void> {
     if (!rawToken) {
       return;
@@ -170,6 +174,7 @@ export class AuthService {
       zoneIds: authContext.zoneIds,
       isSuperScope: authContext.isSuperScope,
       mustChangePassword: authContext.mustChangePassword,
+      pinnedNavPaths: authContext.pinnedNavPaths,
     };
 
     return { accessToken, refreshToken, user };
