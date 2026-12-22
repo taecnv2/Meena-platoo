@@ -464,13 +464,24 @@ export class InventoryService {
       {
         ingredientId: input.ingredientId,
         zoneId: input.zoneId,
-        quantity: { $gte: input.quantity },
+        quantity: { $gte: input.quantity - FLOAT_NOISE },
       },
       { $inc: { quantity: -input.quantity } },
       { returnDocument: 'after', session },
     );
     if (!updated) {
       throw new ConflictException('สต๊อกไม่เพียงพอ');
+    }
+    const exact = Math.max(roundQuantity(updated.quantity), 0);
+    if (
+      exact !== updated.quantity &&
+      Math.abs(exact - updated.quantity) < FLOAT_NOISE
+    ) {
+      await this.zoneStockModel.updateOne(
+        { _id: updated._id },
+        { $set: { quantity: exact } },
+        { session },
+      );
     }
     const lots = await this.stockLotsService.take(
       input,
@@ -626,6 +637,12 @@ export function assertNotExpired(items: Array<{ expiresOn?: string }>): void {
 }
 
 const NAMES_IN_MESSAGE = 5;
+
+/**
+ * 0.3 - 0.2 leaves 0.09999999999999998: near enough to 0.1 to use up. Far below the smallest
+ * quantity we store (0.0001), so it never lets anyone take more than there is.
+ */
+const FLOAT_NOISE = 1e-6;
 
 function summarizeNames(names: string[]): string {
   const rest = names.length - NAMES_IN_MESSAGE;
