@@ -1,3 +1,4 @@
+import { inZones } from '../../common/utils/zone-access.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -54,16 +55,14 @@ export class CostReportService {
   async getReport(
     dateFrom?: string,
     dateTo?: string,
-    zoneId?: string,
+    zoneIds?: string[],
   ): Promise<CostReport> {
     const range = activityRange(dateFrom, dateTo);
     const match: Record<string, unknown> = {
       movementType: { $in: COST_MOVEMENT_TYPES },
       createdAt: { $gte: range.from, $lte: range.to },
+      ...inZones(zoneIds),
     };
-    if (zoneId) {
-      match.zoneId = new Types.ObjectId(zoneId);
-    }
 
     const [[facetResult], ingredients, zones] = await Promise.all([
       this.stockMovementModel.aggregate<{

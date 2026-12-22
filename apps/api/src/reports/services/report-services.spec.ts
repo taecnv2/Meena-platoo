@@ -105,8 +105,8 @@ describe('report services', () => {
       const normalId = new Types.ObjectId();
 
       zoneStockModel.aggregate.mockResolvedValueOnce([
-        { _id: lowStockId, quantity: 5, value: 40 },
-        { _id: normalId, quantity: 10, value: 100 },
+        { _id: lowStockId, quantity: 5, restaurantQuantity: 5, value: 40 },
+        { _id: normalId, quantity: 10, restaurantQuantity: 10, value: 100 },
         // outOfStockId has no ZoneStock row at all -> defaults to 0
       ]);
       stockMovementModel.aggregate

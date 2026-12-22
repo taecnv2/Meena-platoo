@@ -1,3 +1,4 @@
+import { inZones } from '../../common/utils/zone-access.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -60,22 +61,19 @@ export class WasteReportService {
   async getReport(
     dateFrom?: string,
     dateTo?: string,
-    zoneId?: string,
+    zoneIds?: string[],
   ): Promise<WasteReport> {
     const range = activityRange(dateFrom, dateTo);
     const approvedMatch: Record<string, unknown> = {
       status: 'APPROVED',
       createdAt: { $gte: range.from, $lte: range.to },
+      ...inZones(zoneIds),
     };
     const pendingMatch: Record<string, unknown> = {
       status: 'PENDING_APPROVAL',
       createdAt: { $gte: range.from, $lte: range.to },
+      ...inZones(zoneIds),
     };
-    if (zoneId) {
-      const zoneObjectId = new Types.ObjectId(zoneId);
-      approvedMatch.zoneId = zoneObjectId;
-      pendingMatch.zoneId = zoneObjectId;
-    }
 
     const [[facetResult], pendingCount, ingredients, zones] = await Promise.all(
       [

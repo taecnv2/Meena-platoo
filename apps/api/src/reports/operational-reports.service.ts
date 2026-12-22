@@ -1,3 +1,4 @@
+import { inZones } from '../common/utils/zone-access.util';
 import { round2 } from '../common/utils/number.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -145,7 +146,10 @@ export class OperationalReportsService {
   async getLedger(params: {
     dateFrom?: string;
     dateTo?: string;
+    /** The zone the user picked, if any. */
     zoneId?: string;
+    /** Zones the figures cover; undefined = the whole restaurant. */
+    zoneIds?: string[];
     categoryId?: string;
   }): Promise<LedgerReport> {
     const { dateFrom, dateTo } = params;
@@ -160,11 +164,6 @@ export class OperationalReportsService {
       );
     }
 
-    for (const id of [params.zoneId, params.categoryId]) {
-      if (id && !Types.ObjectId.isValid(id)) {
-        throw new BadRequestException('ตัวกรองโซน หรือหมวดหมู่ไม่ถูกต้อง');
-      }
-    }
     const ingredientFilter: Record<string, unknown> = {};
     if (params.categoryId) {
       ingredientFilter.categoryId = new Types.ObjectId(params.categoryId);
@@ -177,12 +176,10 @@ export class OperationalReportsService {
       this.categoryModel.find().select('name').lean(),
     ]);
     const ingredientIds = ingredients.map((ingredient) => ingredient._id);
-    const zoneMatch = params.zoneId
-      ? { zoneId: new Types.ObjectId(params.zoneId) }
-      : {};
+    const zoneMatch = inZones(params.zoneIds);
     // Restaurant-wide (no zone) a transfer is just a move between zones -- it nets to zero,
     // so it is left out instead of inflating both the in and out columns.
-    const typeMatch = params.zoneId
+    const typeMatch = params.zoneIds
       ? {}
       : { movementType: { $nin: TRANSFER_TYPES } };
     const signedQuantity = {

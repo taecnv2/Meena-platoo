@@ -1,3 +1,4 @@
+import { inZones } from '../../common/utils/zone-access.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -49,16 +50,14 @@ export class InventoryReportService {
   async getReport(
     dateFrom?: string,
     dateTo?: string,
-    zoneId?: string,
+    zoneIds?: string[],
   ): Promise<InventoryReportRow[]> {
     const range = activityRange(dateFrom, dateTo);
-    const stockMatch: Record<string, unknown> = {};
-    const movementZoneFilter: Record<string, unknown> = {};
-    if (zoneId) {
-      const zoneObjectId = new Types.ObjectId(zoneId);
-      stockMatch.zoneId = zoneObjectId;
-      movementZoneFilter.zoneId = zoneObjectId;
-    }
+    const zoneFilter = inZones(zoneIds);
+    // The minimum is for the whole restaurant, whichever zones the report shows.
+    const isShown = zoneIds
+      ? { $in: ['$zoneId', inZones(zoneIds).zoneId.$in] }
+      : true;
 
     const [
       stockByIngredient,
@@ -68,10 +67,10 @@ export class InventoryReportService {
     ] = await Promise.all([
       this.zoneStockModel.aggregate<{
         _id: Types.ObjectId;
+        restaurantQuantity: number;
         quantity: number;
         value: number;
       }>([
-        { $match: stockMatch },
         {
           $lookup: {
             from: 'ingredients',
@@ -84,9 +83,16 @@ export class InventoryReportService {
         {
           $group: {
             _id: '$ingredientId',
-            quantity: { $sum: '$quantity' },
+            restaurantQuantity: { $sum: '$quantity' },
+            quantity: { $sum: { $cond: [isShown, '$quantity', 0] } },
             value: {
-              $sum: { $multiply: ['$quantity', '$ingredient.defaultCost'] },
+              $sum: {
+                $cond: [
+                  isShown,
+                  { $multiply: ['$quantity', '$ingredient.defaultCost'] },
+                  0,
+                ],
+              },
             },
           },
         },
@@ -100,7 +106,7 @@ export class InventoryReportService {
           $match: {
             movementType: { $in: IN_MOVEMENT_TYPES },
             createdAt: { $gte: range.from, $lte: range.to },
-            ...movementZoneFilter,
+            ...zoneFilter,
           },
         },
         {
@@ -122,7 +128,7 @@ export class InventoryReportService {
               $in: OUT_MOVEMENT_TYPES,
             },
             createdAt: { $gte: range.from, $lte: range.to },
-            ...movementZoneFilter,
+            ...zoneFilter,
           },
         },
         {
@@ -152,7 +158,7 @@ export class InventoryReportService {
       const movementOut = movementOutMap.get(id);
       const totalQuantity = round2(stock?.quantity ?? 0);
       const stockStatus = resolveStockStatus(
-        totalQuantity,
+        round2(stock?.restaurantQuantity ?? 0),
         ingredient.minimumStock,
       );
       return {

@@ -1,3 +1,4 @@
+import { inZones } from '../../common/utils/zone-access.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -52,11 +53,10 @@ export class ZoneReportService {
   async getReport(
     dateFrom?: string,
     dateTo?: string,
-    zoneId?: string,
+    zoneIds?: string[],
   ): Promise<ZoneReportRow[]> {
     const range = activityRange(dateFrom, dateTo);
-    const zoneMatch = zoneId ? { _id: new Types.ObjectId(zoneId) } : {};
-    const zones = await this.zoneModel.find(zoneMatch).lean();
+    const zones = await this.zoneModel.find(inZones(zoneIds, '_id')).lean();
 
     const [
       stockByZone,

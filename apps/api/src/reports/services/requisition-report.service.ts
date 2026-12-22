@@ -1,3 +1,4 @@
+import { inZones } from '../../common/utils/zone-access.util';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -28,14 +29,12 @@ export class RequisitionReportService {
     private readonly userModel: Model<UserDocument>,
   ) {}
 
-  async getReport(dateFrom?: string, dateTo?: string, zoneId?: string) {
+  async getReport(dateFrom?: string, dateTo?: string, zoneIds?: string[]) {
     const range = activityRange(dateFrom, dateTo);
     const match: Record<string, unknown> = {
       createdAt: { $gte: range.from, $lte: range.to },
+      ...inZones(zoneIds, 'toZoneId'),
     };
-    if (zoneId) {
-      match.toZoneId = new Types.ObjectId(zoneId);
-    }
 
     const [facetResult] = await this.requisitionModel.aggregate<{
       totals: Array<{
