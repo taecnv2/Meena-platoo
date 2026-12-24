@@ -25,6 +25,13 @@ export type Announcement =
  */
 export const ANNOUNCEMENTS: Announcement[] = [
   {
+    id: '2026-12-24-server-start-wait',
+    date: '2026-12-24',
+    kind: 'new',
+    title: 'เข้าระบบครั้งแรกของวัน รอได้เลย ไม่ต้องกดซ้ำ',
+    summary: 'ถ้าไม่มีใครใช้งานมาสักพัก ระบบต้องใช้เวลาเริ่มทำงานประมาณ 1 นาที หน้าจอจะบอกและพาเข้าให้เองเมื่อพร้อม',
+  },
+  {
     id: '2026-12-23-weekday-forecast',
     date: '2026-12-23',
     kind: 'changed',

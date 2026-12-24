@@ -14,7 +14,7 @@ export function getErrorMessage(error: unknown, fallback = 'เกิดข้�
     }
     if (error.response.status === 429) {
       // Sent by the hosting layer, not the API, with a body that is not ours (rateLimit.ts).
-      return 'ระบบมีผู้ใช้งานหนาแน่นชั่วคราว กรุณารอสักครู่แล้วลองใหม่อีกครั้ง'
+      return 'ระบบกำลังเริ่มทำงาน กรุณารอประมาณ 1 นาทีแล้วลองใหม่อีกครั้ง'
     }
     const body = error.response?.data as ApiErrorBody | undefined
     if (body?.message) {

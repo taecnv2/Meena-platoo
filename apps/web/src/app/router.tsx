@@ -4,6 +4,7 @@ import { RequirePasswordChange } from '@/features/auth/RequirePasswordChange'
 import { useAuth } from '@/features/auth/AuthContext'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { LoadingState } from '@/components/LoadingState'
+import { ServerWakingNotice } from '@/components/ServerWakingNotice'
 import { PageBoundary } from './PageBoundary'
 import * as Pages from './pages'
 import { PERMISSIONS } from '@/constants/permissions'
@@ -181,8 +182,9 @@ function RootRedirect() {
   const { user, isLoading, isAuthenticated } = useAuth()
   if (isLoading) {
     return (
-      <div className="flex h-dvh items-center justify-center">
+      <div className="flex h-dvh flex-col items-center justify-center">
         <LoadingState />
+        <ServerWakingNotice />
       </div>
     )
   }
