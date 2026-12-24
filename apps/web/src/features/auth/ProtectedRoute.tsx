@@ -3,6 +3,7 @@ import { PageBoundary } from '@/app/PageBoundary'
 import { useAuth } from './AuthContext'
 import type { PermissionCode } from '@/constants/permissions'
 import { LoadingState } from '@/components/LoadingState'
+import { ServerWakingNotice } from '@/components/ServerWakingNotice'
 import { AppLayout } from '@/layouts/AppLayout'
 
 interface ProtectedRouteProps {
@@ -15,8 +16,9 @@ export function ProtectedRoute({ permission }: ProtectedRouteProps) {
 
   if (isLoading) {
     return (
-      <div className="flex h-dvh items-center justify-center">
+      <div className="flex h-dvh flex-col items-center justify-center">
         <LoadingState label="กำลังตรวจสอบสิทธิ์การใช้งาน..." />
+        <ServerWakingNotice />
       </div>
     )
   }

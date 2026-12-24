@@ -26,6 +26,7 @@ import { Input } from '@/components/Input'
 import { BrandLogo } from '@/components/BrandLogo'
 import { useAuth } from '@/features/auth/AuthContext'
 import { getErrorMessage } from '@/api/errors'
+import { ServerWakingNotice } from '@/components/ServerWakingNotice'
 import { getDefaultRouteForUser } from '@/constants/nav'
 import { cn } from '@/utils/cn'
 
@@ -190,6 +191,7 @@ function LoginForm() {
       <Button type="submit" size="lg" isLoading={isSubmitting} className="mt-1 w-full">
         เข้าสู่ระบบ
       </Button>
+      {isSubmitting ? <ServerWakingNotice /> : null}
       <p className="flex items-start gap-2 text-xs leading-relaxed text-text-secondary">
         <Lock className="mt-0.5 size-3.5 shrink-0 text-success" />
         เชื่อมต่อแบบเข้ารหัส · ลืมรหัสผ่าน ติดต่อเจ้าของร้านเพื่อรีเซ็ต

@@ -5,13 +5,17 @@ import { isAxiosError } from 'axios'
  * `/api` rewrite -> Render's edge), and so far only on `/auth/login` and `/auth/refresh`.
  * Such a request never reached the API, so sending it again is safe -- even for refresh,
  * whose cookie was not rotated.
+ *
+ * The usual cause is Render's free plan: the API sleeps after 15 idle minutes, takes 35-60
+ * seconds to start, and until then the edge may answer 429 (`x-render-routing:
+ * hibernate-rate-limited`). The retries therefore have to outlast a start-up.
  */
 
-/** Waits before each retry, used when the reply has no usable Retry-After. */
-export const RATE_LIMIT_RETRY_DELAYS_MS = [1000, 2500]
+/** Waits before each retry, used when the reply has no usable Retry-After. About a minute in all. */
+export const RATE_LIMIT_RETRY_DELAYS_MS = [1000, 2500, 5000, 10_000, 15_000, 15_000, 15_000]
 
 /** Upper bound for one wait, whatever Retry-After asks for: the user is waiting on a spinner. */
-const MAX_RETRY_WAIT_MS = 5000
+const MAX_RETRY_WAIT_MS = 15_000
 
 export function isRateLimited(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 429
@@ -49,6 +53,8 @@ export function logRateLimited(error: unknown): void {
     'x-vercel-id': pick('x-vercel-id'),
     'x-vercel-error': pick('x-vercel-error'),
     'rndr-id': pick('rndr-id'),
+    'x-render-routing': pick('x-render-routing'),
+    'cf-mitigated': pick('cf-mitigated'),
     'x-render-origin-server': pick('x-render-origin-server'),
     'cf-ray': pick('cf-ray'),
     'retry-after': pick('retry-after'),
